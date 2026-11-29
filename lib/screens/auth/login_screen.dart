@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../core/validators.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/fill_scroll_view.dart';
+import '../../widgets/form_error_banner.dart';
 import 'sign_up_screen.dart';
-
-final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,15 +27,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  String? _validateEmail(String? value) {
-    final email = value?.trim() ?? '';
-    if (email.isEmpty) return 'Please enter your email.';
-    if (!_emailPattern.hasMatch(email)) {
-      return 'Please enter a valid email address.';
-    }
-    return null;
   }
 
   Future<void> _signIn() async {
@@ -70,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     final email = _emailController.text.trim();
-    if (_validateEmail(email) != null) {
+    if (validateEmail(email) != null) {
       show('Enter your email above, then tap “Forgot password?” again.');
       return;
     }
@@ -178,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
             autofillHints: const [AutofillHints.email],
             autocorrect: false,
             decoration: const InputDecoration(labelText: 'Email'),
-            validator: _validateEmail,
+            validator: validateEmail,
           ),
           const SizedBox(height: AppSpacing.section),
           TextFormField(
@@ -209,28 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: AppSpacing.section),
           if (_error != null) ...[
-            Container(
-              key: const Key('login-error'),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.errorBackground,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: AppColors.error),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _error!,
-                      style: text.bodyMedium?.copyWith(
-                        color: AppColors.errorText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            FormErrorBanner(key: const Key('login-error'), message: _error!),
             const SizedBox(height: AppSpacing.section),
           ],
           FilledButton(
