@@ -4,11 +4,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/screens/auth/login_screen.dart';
 import 'package:sts_kehadiran/screens/auth/sign_up_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/sign_up_service.dart';
+import 'package:sts_kehadiran/widgets/accent_marks.dart';
+import 'package:sts_kehadiran/widgets/auth_background.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_profile_service.dart';
@@ -22,6 +25,7 @@ final _confirm = find.byKey(const Key('sign-up-confirm-password'));
 final _submit = find.byKey(const Key('sign-up-submit'));
 final _progress = find.byKey(const Key('sign-up-progress'));
 final _error = find.byKey(const Key('sign-up-error'));
+final _logIn = find.byKey(const Key('sign-up-login'));
 
 const _newEmail = 'aina@school.edu.my';
 const _newPassword = 'secret123';
@@ -298,7 +302,135 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Please enter your full name.'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        // Text never sits on a wave: at the top of the scroll the heading
+        // starts below the top wave, and at the end the footer ends above
+        // the bottom wave.
+        await tester.drag(
+          find.byKey(const Key('sign-up-scroll')),
+          const Offset(0, 3000),
+        );
+        await tester.pumpAndSettle();
+        final heading = tester.getRect(
+          find.byKey(const Key('sign-up-heading')),
+        );
+        expect(
+          heading.top,
+          greaterThan(AuthWavesPainter.topDepth(size.height)),
+        );
+        await tester.drag(
+          find.byKey(const Key('sign-up-scroll')),
+          const Offset(0, -3000),
+        );
+        await tester.pumpAndSettle();
+        final footer = tester.getRect(find.byKey(const Key('sign-up-footer')));
+        expect(
+          footer.bottom,
+          lessThan(size.height - AuthWavesPainter.bottomDepth(size.height)),
+        );
+        expect(_logIn.hitTestable(), findsOneWidget);
       });
     }
   }
+
+  testWidgets('Open keyboard does not overflow and the form scrolls', (
+    tester,
+  ) async {
+    setScreen(tester, const Size(360, 640));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await _openSignUp(tester);
+    await tester.showKeyboard(_confirm);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.drag(
+      find.byKey(const Key('sign-up-scroll')),
+      const Offset(0, -3000),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_submit).bottom, lessThanOrEqualTo(640 - 300));
+    expect(_logIn.hitTestable(), findsOneWidget);
+  });
+
+  group('Accessibility', () {
+    testWidgets('each field is announced by its label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openSignUp(tester);
+      for (final (field, label) in [
+        (_name, 'Full Name'),
+        (_email, 'Email'),
+        (_password, 'Password'),
+        (_confirm, 'Confirm Password'),
+      ]) {
+        final node = tester.getSemantics(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        );
+        expect(node.label, contains(label), reason: label);
+        expect(node.flagsCollection.isTextField, isTrue, reason: label);
+      }
+      expect(find.bySemanticsLabel(RegExp('Title')), findsWidgets);
+      // The password rule is read out with the password field.
+      expect(find.bySemanticsLabel(RegExp('At least 8 characters')), findsOne);
+      semantics.dispose();
+    });
+
+    testWidgets('waves and accent marks are decoration only', (tester) async {
+      await _openSignUp(tester);
+      // Accent marks are hidden from screen readers.
+      final accent = find.byType(AccentMarks);
+      expect(accent, findsOneWidget);
+      expect(
+        find.descendant(of: accent, matching: find.byType(ExcludeSemantics)),
+        findsOneWidget,
+      );
+      // The waves scroll with the form; the fixed background has none and
+      // no corner icons.
+      final waves = tester.widget<CustomPaint>(
+        find.byKey(const Key('sign-up-waves')),
+      );
+      expect(waves.painter, isA<AuthWavesPainter>());
+      expect(waves.painter!.hitTest(Offset.zero), isFalse);
+      expect(waves.painter!.semanticsBuilder, isNull);
+      final scenery = find.descendant(
+        of: find.byType(SignUpScreen),
+        matching: find.byKey(const Key('auth-scenery')),
+      );
+      expect(
+        find.descendant(of: scenery, matching: find.byType(CustomPaint)),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.calendar_month_outlined), findsNothing);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('meets tap target, label and contrast guidelines '
+          'at text x$scale', (tester) async {
+        final semantics = tester.ensureSemantics();
+        setScreen(tester, const Size(390, 844), textScale: scale);
+        await _openSignUp(tester);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('field errors use the theme error colour', (tester) async {
+      // AppColors.error is checked for 4.5:1 against both background
+      // colours and the field fill in theme_test.dart.
+      await _openSignUp(tester);
+      await _tapSubmit(tester);
+      await tester.pumpAndSettle();
+      for (final message in [
+        'Please choose your title.',
+        'Please enter your full name.',
+        'Please enter your email.',
+        'Please enter a password.',
+        'Please confirm your password.',
+      ]) {
+        final text = tester.widget<Text>(find.text(message));
+        expect(text.style?.color, AppColors.error, reason: message);
+      }
+    });
+  });
 }
