@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/core/theme.dart';
@@ -74,5 +76,59 @@ void main() {
     );
     // The rest of the app keeps its own field style.
     expect(theme.inputDecorationTheme.fillColor, AppColors.background);
+  });
+
+  group('login redesign', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    test('text colours reach 4.5:1 on every login surface', () {
+      // Headings and links on the background and the card.
+      for (final surface in [
+        AppColors.sky,
+        AppColors.skyDeep,
+        AppColors.loginCard,
+        AppColors.loginField,
+      ]) {
+        expect(contrast(AppColors.navy, surface), greaterThanOrEqualTo(4.5));
+        expect(contrast(AppColors.blue, surface), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(AppColors.navyMuted, surface),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      // Button label on both ends of the button gradient.
+      for (final colour in AppGradients.loginButton.colors) {
+        expect(contrast(AppColors.onBlue, colour), greaterThanOrEqualTo(4.5));
+      }
+    });
+
+    test('the photo wash keeps navy text readable over a black photo', () {
+      // Worst case: every layer of the fade composited over pure black.
+      for (final layer in AppGradients.loginPhotoFade.colors) {
+        final over = Color.alphaBlend(layer, Colors.black);
+        expect(contrast(AppColors.navy, over), greaterThanOrEqualTo(4.5));
+      }
+    });
+
+    test('field outlines reach 3:1 against the card', () {
+      expect(
+        contrast(AppColors.loginFieldBorder, AppColors.loginCard),
+        greaterThanOrEqualTo(3),
+      );
+    });
+
+    test('login card fields are pill-shaped and at least 56 dp tall', () {
+      final fields = AppTheme.loginCard(theme).inputDecorationTheme;
+      final border = fields.enabledBorder! as OutlineInputBorder;
+      expect(
+        border.borderRadius,
+        BorderRadius.circular(AppSizes.controlHeight / 2),
+      );
+      expect(fields.constraints?.minHeight, AppSizes.controlHeight);
+      expect(fields.fillColor, AppColors.loginField);
+    });
   });
 }
