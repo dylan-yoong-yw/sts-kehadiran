@@ -11,9 +11,10 @@ import '../core/theme.dart';
 class LoginBackground extends StatelessWidget {
   const LoginBackground({super.key, required this.child});
 
-  /// Background photo. It may be missing from the bundle; the gradient is
-  /// shown on its own until it is added.
-  static const photo = AssetImage('assets/images/school_building.webp');
+  /// The school gate photo. A JPEG at quality 70 (the wash hides any
+  /// compression); the full-size original is docs/designs/sts_background.png.
+  /// If it ever fails to load, the gradient is shown on its own.
+  static const photo = AssetImage('assets/images/sts_background.jpg');
 
   final Widget child;
 
@@ -43,8 +44,13 @@ class _Scenery extends StatelessWidget {
       final size = box.biggest;
       // The photo covers the band where the background gradient is still
       // plain sky, so its fade lands on the same colour.
-      final photoHeight = size.height * AppGradients.loginSky.stops!.first;
       final dpr = MediaQuery.devicePixelRatioOf(context);
+      // Whole device pixels: a part-covered last row would let the photo
+      // show through the fade as a thin dark line.
+      final photoHeight =
+          (size.height * AppGradients.loginSky.stops!.first * dpr)
+              .floorToDouble() /
+          dpr;
       // Faint icons scale with the screen but stay recognisable. They sit
       // under the waves, which overlap their lower edge.
       final iconSize = (size.shortestSide * 0.2).clamp(56.0, 96.0);

@@ -61,10 +61,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # sts_logo.png (school crest) and school_building.webp (login background
-  # photo). Listed as a folder so the photo can be dropped in on its own.
+  # Listed one by one so nothing else placed in the folder ends up in the
+  # app. Source files (full-size photo, original crest) are in docs/designs.
   assets:
-    - assets/images/
+    - assets/images/sts_logo.png
+    - assets/images/sts_background.jpg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

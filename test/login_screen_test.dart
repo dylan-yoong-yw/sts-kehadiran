@@ -133,6 +133,18 @@ void main() {
     }
   });
 
+  test('The crest and background photo are bundled and kept light', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final image in [LoginScreen.crest, LoginBackground.photo]) {
+      final bytes = await rootBundle.load(image.assetName);
+      expect(
+        bytes.lengthInBytes,
+        lessThan(250 * 1024),
+        reason: image.assetName,
+      );
+    }
+  });
+
   group('Accessibility', () {
     testWidgets('the crest is announced with its label', (tester) async {
       final semantics = tester.ensureSemantics();
