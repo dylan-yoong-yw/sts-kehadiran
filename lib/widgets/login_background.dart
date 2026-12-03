@@ -11,9 +11,9 @@ import '../core/theme.dart';
 class LoginBackground extends StatelessWidget {
   const LoginBackground({super.key, required this.child});
 
-  /// The school gate photo. A JPEG at quality 70 (the wash hides any
-  /// compression); the full-size original is docs/designs/sts_background.png.
-  /// If it ever fails to load, the gradient is shown on its own.
+  /// The school gate photo, a JPEG at quality 70 (the wash hides any
+  /// compression). If it ever fails to load, the gradient is shown on its
+  /// own.
   static const photo = AssetImage('assets/images/sts_background.jpg');
 
   final Widget child;

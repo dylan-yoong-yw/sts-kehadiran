@@ -62,7 +62,7 @@ flutter:
   uses-material-design: true
 
   # Listed one by one so nothing else placed in the folder ends up in the
-  # app. Source files (full-size photo, original crest) are in docs/designs.
+  # app.
   assets:
     - assets/images/sts_logo.png
     - assets/images/sts_background.jpg
