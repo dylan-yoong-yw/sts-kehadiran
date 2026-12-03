@@ -83,11 +83,13 @@ abstract final class AppGradients {
     colors: [Colors.white, AppColors.loginGreen],
   );
 
-  /// Login screen background behind the photo and card.
+  /// Login screen background behind the photo and card. It stays plain
+  /// [AppColors.sky] down to the first stop, the band the photo covers.
   static const loginSky = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppColors.sky, AppColors.skyDeep],
+    stops: [0.45, 1],
   );
 
   /// Laid over the school photo: a light wash at the top that fades into
