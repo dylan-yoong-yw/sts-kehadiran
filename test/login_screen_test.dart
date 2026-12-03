@@ -9,6 +9,7 @@ import 'package:sts_kehadiran/screens/auth/login_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 import 'package:sts_kehadiran/screens/auth/sign_up_screen.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
+import 'package:sts_kehadiran/widgets/login_background.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'helpers/test_app.dart';
@@ -47,14 +48,17 @@ void main() {
     await pumpApp(tester, FakeAuthService());
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(TeacherShell), findsNothing);
-    expect(find.text('STS KEHADIRAN'), findsOneWidget);
+    expect(find.text('STS Kehadiran'), findsOneWidget);
+    expect(find.text('School Attendance & Class Reminder App'), findsNothing);
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Please sign in to your account'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Username'), findsNothing);
     expect(find.text('Password'), findsOneWidget);
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Log In'), findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);
-    expect(find.text('Don’t have an account yet?'), findsOneWidget);
-    expect(find.text('Sign up'), findsOneWidget);
+    expect(find.text('Don’t have an account?'), findsOneWidget);
+    expect(find.text('Sign Up'), findsOneWidget);
   });
 
   testWidgets('Title uses the theme display style', (tester) async {
@@ -80,12 +84,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Background is the theme login gradient', (tester) async {
+  testWidgets('Background is the theme login sky gradient', (tester) async {
     await pumpApp(tester, FakeAuthService());
     final box = tester.widget<DecoratedBox>(
       find.byKey(const Key('login-background')),
     );
-    expect((box.decoration as BoxDecoration).gradient, AppGradients.login);
+    expect((box.decoration as BoxDecoration).gradient, AppGradients.loginSky);
   });
 
   for (final size in phoneSizes) {
@@ -127,6 +131,76 @@ void main() {
       ).style;
       expect(style.fontSize, greaterThanOrEqualTo(16));
     }
+  });
+
+  test('The crest and background photo are bundled and kept light', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final image in [LoginScreen.crest, LoginBackground.photo]) {
+      final bytes = await rootBundle.load(image.assetName);
+      expect(
+        bytes.lengthInBytes,
+        lessThan(250 * 1024),
+        reason: image.assetName,
+      );
+    }
+  });
+
+  group('Accessibility', () {
+    testWidgets('the crest is announced with its label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester, FakeAuthService());
+      expect(find.bySemanticsLabel(LoginScreen.crestLabel), findsOneWidget);
+      final crest = tester.getSize(find.byKey(const Key('login-crest')));
+      expect(crest, const Size.square(AppSizes.crest));
+      semantics.dispose();
+    });
+
+    testWidgets('waves and corner icons are decoration only', (tester) async {
+      await pumpApp(tester, FakeAuthService());
+      final scenery = find.byKey(const Key('login-scenery'));
+      expect(tester.widget<ExcludeSemantics>(scenery).excluding, isTrue);
+      for (final part in [
+        find.byKey(const Key('login-waves')),
+        find.byIcon(Icons.assignment_turned_in_outlined),
+        find.byIcon(Icons.calendar_month_outlined),
+      ]) {
+        expect(find.descendant(of: scenery, matching: part), findsOneWidget);
+        // Taps pass through to the form.
+        expect(part.hitTestable(), findsNothing);
+      }
+      final waves = tester.widget<CustomPaint>(
+        find.byKey(const Key('login-waves')),
+      );
+      expect(waves.painter, isA<LoginWavesPainter>());
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('meets tap target, label and contrast guidelines '
+          'at text x$scale', (tester) async {
+        final semantics = tester.ensureSemantics();
+        setScreen(tester, const Size(390, 844), textScale: scale);
+        await pumpApp(tester, FakeAuthService());
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the gradient button is as tall as the fields', (tester) async {
+      await pumpApp(tester, FakeAuthService());
+      final field = tester.getSize(
+        find.descendant(of: _email, matching: find.byType(InputDecorator)),
+      );
+      expect(tester.getSize(_submit).height, field.height);
+      final box = tester.widget<DecoratedBox>(
+        find.ancestor(of: _submit, matching: find.byType(DecoratedBox)).first,
+      );
+      expect(
+        (box.decoration as BoxDecoration).gradient,
+        AppGradients.loginButton,
+      );
+    });
   });
 
   testWidgets('Signed-in users go straight to the dashboard', (tester) async {
@@ -186,7 +260,7 @@ void main() {
     await _fillAndSubmit(tester);
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Login'), findsNothing);
+    expect(find.text('Log In'), findsNothing);
     await tester.tap(_submit, warnIfMissed: false);
     await tester.pump();
     expect(service.signInAttempts, 1);
@@ -327,7 +401,7 @@ void main() {
     expect(_signUp.hitTestable(), findsOneWidget);
   });
 
-  testWidgets('On a tall phone the form is centred and the footer pinned', (
+  testWidgets('On a tall phone the content is centred without scrolling', (
     tester,
   ) async {
     setScreen(tester, const Size(412, 915));
@@ -342,15 +416,17 @@ void main() {
     );
     expect(scroll.position.maxScrollExtent, 0);
 
-    final titleTop = tester.getTopLeft(find.byKey(const Key('login-title'))).dy;
-    final formBottom = tester.getBottomLeft(_forgot).dy;
-    // Equal space above and below the form: vertically centred above the
-    // footer (the 16 dp top spacer and 24 dp form padding cancel out).
+    // Equal space above the crest and below the card.
+    final crestTop = tester.getTopLeft(find.byKey(const Key('login-crest'))).dy;
+    final cardBottom = tester
+        .getBottomLeft(find.byKey(const Key('login-card')))
+        .dy;
+    expect(crestTop, moreOrLessEquals(915 - cardBottom));
+    // The sign-up prompt now sits inside the card, under the form.
     expect(
-      titleTop - AppSpacing.section,
-      moreOrLessEquals(tester.getTopLeft(_footer).dy - formBottom),
+      tester.getTopLeft(_footer).dy,
+      greaterThan(tester.getRect(_forgot).bottom),
     );
-    // Footer sits at the bottom of the screen, above its 16 dp margin.
-    expect(tester.getBottomLeft(_footer).dy, moreOrLessEquals(915 - 16));
+    expect(tester.getBottomLeft(_footer).dy, lessThan(cardBottom));
   });
 }
