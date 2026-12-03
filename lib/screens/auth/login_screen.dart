@@ -185,16 +185,6 @@ class _LoginScreenState extends State<LoginScreen> {
           style: text.displaySmall?.copyWith(color: AppColors.navy),
         ),
       ),
-      const SizedBox(height: 4),
-      Text(
-        'School Attendance & Class Reminder App',
-        key: const Key('login-subtitle'),
-        textAlign: TextAlign.center,
-        style: text.bodyLarge?.copyWith(
-          color: AppColors.navy,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
     ],
   );
 

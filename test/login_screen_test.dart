@@ -49,7 +49,7 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(TeacherShell), findsNothing);
     expect(find.text('STS Kehadiran'), findsOneWidget);
-    expect(find.text('School Attendance & Class Reminder App'), findsOneWidget);
+    expect(find.text('School Attendance & Class Reminder App'), findsNothing);
     expect(find.text('Login'), findsOneWidget);
     expect(find.text('Please sign in to your account'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
