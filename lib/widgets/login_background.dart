@@ -45,7 +45,8 @@ class _Scenery extends StatelessWidget {
       // plain sky, so its fade lands on the same colour.
       final photoHeight = size.height * AppGradients.loginSky.stops!.first;
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      // Faint icons scale with the screen but stay recognisable.
+      // Faint icons scale with the screen but stay recognisable. They sit
+      // under the waves, which overlap their lower edge.
       final iconSize = (size.shortestSide * 0.2).clamp(56.0, 96.0);
       final iconColor = AppColors.blue.withValues(alpha: 0.14);
       return Stack(
@@ -79,15 +80,9 @@ class _Scenery extends StatelessWidget {
               ],
             ),
           ),
-          Positioned.fill(
-            child: CustomPaint(
-              key: const Key('login-waves'),
-              painter: const LoginWavesPainter(),
-            ),
-          ),
           Positioned(
             left: AppSpacing.screen,
-            bottom: size.height * 0.07,
+            bottom: size.height * 0.04,
             child: Transform.rotate(
               angle: -0.18,
               child: Icon(
@@ -99,7 +94,7 @@ class _Scenery extends StatelessWidget {
           ),
           Positioned(
             right: AppSpacing.screen,
-            bottom: size.height * 0.11,
+            bottom: size.height * 0.08,
             child: Transform.rotate(
               angle: 0.18,
               child: Icon(
@@ -107,6 +102,12 @@ class _Scenery extends StatelessWidget {
                 size: iconSize,
                 color: iconColor,
               ),
+            ),
+          ),
+          Positioned.fill(
+            child: CustomPaint(
+              key: const Key('login-waves'),
+              painter: const LoginWavesPainter(),
             ),
           ),
         ],
@@ -165,9 +166,9 @@ class LoginWavesPainter extends CustomPainter {
       ..lineTo(w, h)
       ..close();
     canvas
-      ..drawPath(bottom(h * 0.12, h * 0.02), mist)
-      ..drawPath(bottom(h * 0.055 + 6, h * 0.07), yellow)
-      ..drawPath(bottom(h * 0.055, h * 0.07), blue);
+      ..drawPath(bottom(h * 0.1, h * 0.025), mist)
+      ..drawPath(bottom(h * 0.03 + 6, h * 0.06), yellow)
+      ..drawPath(bottom(h * 0.03, h * 0.06), blue);
   }
 
   @override

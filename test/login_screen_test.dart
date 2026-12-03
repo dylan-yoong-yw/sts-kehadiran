@@ -9,6 +9,7 @@ import 'package:sts_kehadiran/screens/auth/login_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 import 'package:sts_kehadiran/screens/auth/sign_up_screen.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
+import 'package:sts_kehadiran/widgets/login_background.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'helpers/test_app.dart';
@@ -130,6 +131,64 @@ void main() {
       ).style;
       expect(style.fontSize, greaterThanOrEqualTo(16));
     }
+  });
+
+  group('Accessibility', () {
+    testWidgets('the crest is announced with its label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester, FakeAuthService());
+      expect(find.bySemanticsLabel(LoginScreen.crestLabel), findsOneWidget);
+      final crest = tester.getSize(find.byKey(const Key('login-crest')));
+      expect(crest, const Size.square(AppSizes.crest));
+      semantics.dispose();
+    });
+
+    testWidgets('waves and corner icons are decoration only', (tester) async {
+      await pumpApp(tester, FakeAuthService());
+      final scenery = find.byKey(const Key('login-scenery'));
+      expect(tester.widget<ExcludeSemantics>(scenery).excluding, isTrue);
+      for (final part in [
+        find.byKey(const Key('login-waves')),
+        find.byIcon(Icons.assignment_turned_in_outlined),
+        find.byIcon(Icons.calendar_month_outlined),
+      ]) {
+        expect(find.descendant(of: scenery, matching: part), findsOneWidget);
+        // Taps pass through to the form.
+        expect(part.hitTestable(), findsNothing);
+      }
+      final waves = tester.widget<CustomPaint>(
+        find.byKey(const Key('login-waves')),
+      );
+      expect(waves.painter, isA<LoginWavesPainter>());
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('meets tap target, label and contrast guidelines '
+          'at text x$scale', (tester) async {
+        final semantics = tester.ensureSemantics();
+        setScreen(tester, const Size(390, 844), textScale: scale);
+        await pumpApp(tester, FakeAuthService());
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the gradient button is as tall as the fields', (tester) async {
+      await pumpApp(tester, FakeAuthService());
+      final field = tester.getSize(
+        find.descendant(of: _email, matching: find.byType(InputDecorator)),
+      );
+      expect(tester.getSize(_submit).height, field.height);
+      final box = tester.widget<DecoratedBox>(
+        find.ancestor(of: _submit, matching: find.byType(DecoratedBox)).first,
+      );
+      expect(
+        (box.decoration as BoxDecoration).gradient,
+        AppGradients.loginButton,
+      );
+    });
   });
 
   testWidgets('Signed-in users go straight to the dashboard', (tester) async {
