@@ -155,6 +155,40 @@ void main() {
     expect(auth.createdAccounts, isEmpty);
   });
 
+  testWidgets('The keyboard next key moves field to field and backspace '
+      'still deletes', (tester) async {
+    // Regression: "next" on Password used to land on the show/hide button,
+    // where typing and backspace did nothing.
+    await _openSignUp(tester);
+    bool focused(Finder field) =>
+        _editable(tester, field).focusNode.hasPrimaryFocus;
+
+    await tester.ensureVisible(_name);
+    await tester.tap(_name);
+    await tester.pump();
+    for (final (from, to) in [
+      (_name, _email),
+      (_email, _password),
+      (_password, _confirm),
+    ]) {
+      await tester.enterText(from, 'abcd');
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(focused(to), isTrue, reason: '$from -> $to');
+    }
+    await tester.enterText(_confirm, 'abcd');
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(_editable(tester, _confirm).controller.text, 'abc');
+
+    // Back in Password, backspace deletes too.
+    await tester.tap(_password);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(_editable(tester, _password).controller.text, 'abc');
+  });
+
   testWidgets('Each password field has its own show/hide toggle', (
     tester,
   ) async {

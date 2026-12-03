@@ -44,6 +44,20 @@ class PasswordField extends StatefulWidget {
 class _PasswordFieldState extends State<PasswordField> {
   bool _obscure = true;
 
+  /// The show/hide button stays tappable but is skipped by "next" and Tab,
+  /// so the keyboard's next key moves on to the following field instead of
+  /// parking focus on this button (where typing and backspace do nothing).
+  final _toggleFocus = FocusNode(
+    skipTraversal: true,
+    debugLabel: 'Password visibility toggle',
+  );
+
+  @override
+  void dispose() {
+    _toggleFocus.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => TextFormField(
     controller: widget.controller,
@@ -61,6 +75,7 @@ class _PasswordFieldState extends State<PasswordField> {
         padding: const EdgeInsetsDirectional.only(end: 4),
         child: IconButton(
           key: widget.toggleKey,
+          focusNode: _toggleFocus,
           tooltip: _obscure ? widget.showTooltip : widget.hideTooltip,
           onPressed: () => setState(() => _obscure = !_obscure),
           icon: Icon(
