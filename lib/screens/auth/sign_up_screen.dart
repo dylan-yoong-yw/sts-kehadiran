@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,8 +7,11 @@ import '../../core/theme.dart';
 import '../../core/validators.dart';
 import '../../services/auth_service.dart';
 import '../../services/sign_up_service.dart';
-import '../../widgets/fill_scroll_view.dart';
+import '../../widgets/accent_marks.dart';
+import '../../widgets/auth_background.dart';
 import '../../widgets/form_error_banner.dart';
+import '../../widgets/gradient_button.dart';
+import '../../widgets/password_field.dart';
 
 /// Teacher registration (FR-01), opened from the "Sign up" link on the
 /// login screen.
@@ -30,7 +35,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   String? _title;
-  bool _obscurePasswords = true;
   bool _busy = false;
   String? _error;
 
@@ -75,90 +79,85 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
-    final linkStyle = text.labelLarge?.copyWith(
-      decoration: TextDecoration.underline,
-    );
     return PopScope(
       // Stay put while the account is being created, so the result (or an
       // error) is never lost.
       canPop: !_busy,
-      child: DecoratedBox(
-        key: const Key('sign-up-background'),
-        decoration: BoxDecoration(gradient: AppGradients.login),
+      child: AuthBackground(
+        backgroundKey: const Key('sign-up-background'),
+        showIcons: false,
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            foregroundColor: AppColors.darkGreen,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            automaticallyImplyLeading: !_busy,
-          ),
-          body: SafeArea(
-            top: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: FillScrollView(
-                  scrollKey: const Key('sign-up-scroll'),
-                  sections: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: Theme(
-                        data: AppTheme.loginForm(theme),
-                        child: _buildForm(text),
+          body: Builder(
+            builder: (context) {
+              // The form lives in the band between the two waves, which
+              // stay fixed like on login. Its top follows the wave at the
+              // form's left edge; with the keyboard open the bottom wave is
+              // hidden, so the band runs down to the keyboard.
+              final screen = MediaQuery.sizeOf(context);
+              final insets = MediaQuery.paddingOf(context);
+              final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+              final top = math.max(
+                AuthWavesPainter.topDepthAt(AppSpacing.screen, screen),
+                insets.top,
+              );
+              final bottom = keyboardOpen
+                  ? 0.0
+                  : math.max(
+                      AuthWavesPainter.bottomDepth(screen.height),
+                      insets.bottom,
+                    );
+              return Padding(
+                key: const Key('sign-up-band'),
+                padding: EdgeInsets.only(top: top, bottom: bottom),
+                child: _FadeEdges(
+                  child: LayoutBuilder(
+                    builder: (context, band) => SingleChildScrollView(
+                      key: const Key('sign-up-scroll'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screen,
+                        vertical: _bandPadding,
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: AppSpacing.section,
-                      ),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'Already have an account?',
-                            textAlign: TextAlign.center,
-                            style: text.bodyLarge,
+                      // Centred when it fits; scrolls only when it must
+                      // (short phones, large text, keyboard open).
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: math.max(
+                            0,
+                            band.maxHeight - _bandPadding * 2,
                           ),
-                          TextButton(
-                            key: const Key('sign-up-login'),
-                            onPressed: _busy
-                                ? null
-                                : () => Navigator.of(context).maybePop(),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.darkGreen,
-                              textStyle: linkStyle,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: Theme(
+                              data: AppTheme.authForm(theme),
+                              child: _buildForm(text),
                             ),
-                            child: const Text('Log in'),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
+  /// Space between the form and the band's edges; the edge fade stays
+  /// inside it, so nothing is faded unless the form is scrolled.
+  static const _bandPadding = 12.0;
+
   Widget _buildForm(TextTheme text) {
     const gap = SizedBox(height: AppSpacing.section);
-    final passwordToggle = IconButton(
-      key: const Key('sign-up-toggle-password'),
-      tooltip: _obscurePasswords ? 'Show password' : 'Hide password',
-      onPressed: () => setState(() => _obscurePasswords = !_obscurePasswords),
-      icon: Icon(
-        _obscurePasswords
-            ? Icons.visibility_outlined
-            : Icons.visibility_off_outlined,
-        color: AppColors.dateChipIcon,
-      ),
+    final linkStyle = text.labelLarge?.copyWith(
+      decoration: TextDecoration.underline,
     );
+    final title = text.displaySmall!.copyWith(color: AppColors.navy);
     return Form(
       key: _formKey,
       child: AutofillGroup(
@@ -167,27 +166,45 @@ class _SignUpScreenState extends State<SignUpScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text(
-                'Create your account',
-                key: const Key('sign-up-heading'),
-                textAlign: TextAlign.center,
-                style: text.headlineSmall?.copyWith(color: AppColors.darkGreen),
+              // Shrinks only when the title would not fit on one line
+              // (narrow phones with very large system text).
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Create Account',
+                      key: const Key('sign-up-heading'),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: title,
+                    ),
+                    Transform.translate(
+                      offset: Offset(2, -title.fontSize! * 0.3),
+                      child: AccentMarks(
+                        key: const Key('sign-up-accent'),
+                        size: title.fontSize! * 0.8,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Teachers can sign up here. Your school admin will then '
-              'assign your classes.',
-              textAlign: TextAlign.center,
-              style: text.bodyLarge?.copyWith(color: AppColors.muted),
-            ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               key: const Key('sign-up-title'),
               initialValue: _title,
               isExpanded: true,
               style: text.bodyLarge,
-              decoration: const InputDecoration(labelText: 'Title'),
+              icon: const Icon(Icons.keyboard_arrow_down),
+              iconEnabledColor: AppColors.navyMuted,
+              borderRadius: BorderRadius.circular(AppSpacing.section),
+              decoration: const InputDecoration(
+                labelText: 'Title',
+                prefixIcon: Icon(Icons.badge_outlined),
+              ),
               items: [
                 for (final title in teacherTitles)
                   DropdownMenuItem(value: title, child: Text(title)),
@@ -211,7 +228,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 required isFocused,
                 maxLength,
               }) => null,
-              decoration: const InputDecoration(labelText: 'Full name'),
+              decoration: const InputDecoration(
+                labelText: 'Full Name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
               validator: validateName,
             ),
             gap,
@@ -224,37 +244,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.mail_outline),
+              ),
               validator: validateEmail,
             ),
             gap,
-            TextFormField(
+            PasswordField(
               key: const Key('sign-up-password'),
               controller: _passwordController,
+              label: 'Password',
               enabled: !_busy,
-              style: text.bodyLarge,
-              obscureText: _obscurePasswords,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
-              decoration: InputDecoration(
-                labelText: 'Password',
-                helperText: 'At least $minPasswordLength characters',
-                suffixIcon: passwordToggle,
+              toggleKey: const Key('sign-up-toggle-password'),
+              helper: Row(
+                key: const Key('sign-up-password-helper'),
+                children: [
+                  const Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: AppColors.navyMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'At least $minPasswordLength characters',
+                      style: text.bodySmall?.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               validator: validateNewPassword,
             ),
             gap,
-            TextFormField(
+            PasswordField(
               key: const Key('sign-up-confirm-password'),
               controller: _confirmController,
+              label: 'Confirm Password',
               enabled: !_busy,
-              style: text.bodyLarge,
-              // Follows the toggle on the password field above.
-              obscureText: _obscurePasswords,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.newPassword],
               onFieldSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(labelText: 'Confirm password'),
+              toggleKey: const Key('sign-up-toggle-confirm'),
+              showTooltip: 'Show confirm password',
+              hideTooltip: 'Hide confirm password',
               validator: (value) =>
                   validateConfirmPassword(value, _passwordController.text),
             ),
@@ -263,24 +300,70 @@ class _SignUpScreenState extends State<SignUpScreen> {
               FormErrorBanner(key: const Key('sign-up-error'), message: error),
               gap,
             ],
-            FilledButton(
-              key: const Key('sign-up-submit'),
-              style: AppTheme.primaryButton,
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox.square(
-                      key: Key('sign-up-progress'),
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Create account'),
+            GradientButton(
+              buttonKey: const Key('sign-up-submit'),
+              progressKey: const Key('sign-up-progress'),
+              label: 'Create Account',
+              busy: _busy,
+              onPressed: _submit,
+            ),
+            gap,
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            Wrap(
+              key: const Key('sign-up-footer'),
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Already have an account?',
+                  textAlign: TextAlign.center,
+                  style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+                ),
+                TextButton(
+                  key: const Key('sign-up-login'),
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
+                  style: TextButton.styleFrom(textStyle: linkStyle),
+                  child: const Text('Log In'),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Fades the band's content out over its top and bottom few pixels, so a
+/// scrolled form slides softly under the band's edges.
+class _FadeEdges extends StatelessWidget {
+  const _FadeEdges({required this.child});
+
+  final Widget child;
+
+  static const _fade = 10.0;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (bounds) {
+      final edge = bounds.height <= 0 ? 0.0 : _fade / bounds.height;
+      return LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        // An alpha mask, not visible colours: opaque keeps, clear fades.
+        colors: const [
+          Colors.transparent,
+          Colors.black,
+          Colors.black,
+          Colors.transparent,
+        ],
+        stops: [0, edge, 1 - edge, 1],
+      ).createShader(bounds);
+    },
+    child: child,
+  );
 }

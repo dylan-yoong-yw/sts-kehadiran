@@ -9,7 +9,7 @@ import 'package:sts_kehadiran/screens/auth/login_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 import 'package:sts_kehadiran/screens/auth/sign_up_screen.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
-import 'package:sts_kehadiran/widgets/login_background.dart';
+import 'package:sts_kehadiran/widgets/auth_background.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'helpers/test_app.dart';
@@ -50,7 +50,7 @@ void main() {
     expect(find.byType(TeacherShell), findsNothing);
     expect(find.text('STS Kehadiran'), findsOneWidget);
     expect(find.text('School Attendance & Class Reminder App'), findsNothing);
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Login'), findsNothing);
     expect(find.text('Please sign in to your account'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Username'), findsNothing);
@@ -89,7 +89,7 @@ void main() {
     final box = tester.widget<DecoratedBox>(
       find.byKey(const Key('login-background')),
     );
-    expect((box.decoration as BoxDecoration).gradient, AppGradients.loginSky);
+    expect((box.decoration as BoxDecoration).gradient, AppGradients.authSky);
   });
 
   for (final size in phoneSizes) {
@@ -133,16 +133,10 @@ void main() {
     }
   });
 
-  test('The crest and background photo are bundled and kept light', () async {
+  test('The crest is bundled and kept light', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    for (final image in [LoginScreen.crest, LoginBackground.photo]) {
-      final bytes = await rootBundle.load(image.assetName);
-      expect(
-        bytes.lengthInBytes,
-        lessThan(250 * 1024),
-        reason: image.assetName,
-      );
-    }
+    final bytes = await rootBundle.load(LoginScreen.crest.assetName);
+    expect(bytes.lengthInBytes, lessThan(250 * 1024));
   });
 
   group('Accessibility', () {
@@ -157,10 +151,10 @@ void main() {
 
     testWidgets('waves and corner icons are decoration only', (tester) async {
       await pumpApp(tester, FakeAuthService());
-      final scenery = find.byKey(const Key('login-scenery'));
+      final scenery = find.byKey(const Key('auth-scenery'));
       expect(tester.widget<ExcludeSemantics>(scenery).excluding, isTrue);
       for (final part in [
-        find.byKey(const Key('login-waves')),
+        find.byKey(const Key('auth-waves')),
         find.byIcon(Icons.assignment_turned_in_outlined),
         find.byIcon(Icons.calendar_month_outlined),
       ]) {
@@ -169,9 +163,9 @@ void main() {
         expect(part.hitTestable(), findsNothing);
       }
       final waves = tester.widget<CustomPaint>(
-        find.byKey(const Key('login-waves')),
+        find.byKey(const Key('auth-waves')),
       );
-      expect(waves.painter, isA<LoginWavesPainter>());
+      expect(waves.painter, isA<AuthWavesPainter>());
     });
 
     for (final scale in [1.0, 2.0]) {
@@ -198,7 +192,7 @@ void main() {
       );
       expect(
         (box.decoration as BoxDecoration).gradient,
-        AppGradients.loginButton,
+        AppGradients.gradientButton,
       );
     });
   });
@@ -292,9 +286,10 @@ void main() {
     await tester.tap(_signUp);
     await tester.pumpAndSettle();
     expect(find.byType(SignUpScreen), findsOneWidget);
-    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const Key('sign-up-heading')), findsOneWidget);
 
-    await tester.pageBack();
+    // No back arrow on sign-up: the system back (Android) still returns.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(SignUpScreen), findsNothing);
     expect(find.byType(LoginScreen), findsOneWidget);
