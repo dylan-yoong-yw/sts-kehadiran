@@ -235,6 +235,46 @@ abstract final class AppTheme {
   /// Fully rounded ends for the login fields and button.
   static const loginPillRadius = AppSizes.controlHeight / 2;
 
+  /// The "Log In" button: transparent so the [AppGradients.loginButton]
+  /// painted behind it shows through, as tall as the login fields.
+  static final loginButton = FilledButton.styleFrom(
+    backgroundColor: Colors.transparent,
+    disabledBackgroundColor: Colors.transparent,
+    foregroundColor: AppColors.onBlue,
+    disabledForegroundColor: AppColors.onBlue,
+    shadowColor: Colors.transparent,
+    elevation: 0,
+    minimumSize: const Size.fromHeight(AppSizes.controlHeight),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+    shape: const StadiumBorder(),
+  );
+
+  /// Background painted behind [loginButton].
+  static const loginButtonDecoration = BoxDecoration(
+    gradient: AppGradients.loginButton,
+    borderRadius: BorderRadius.all(Radius.circular(loginPillRadius)),
+    boxShadow: [
+      BoxShadow(
+        color: AppColors.loginCardShadow,
+        blurRadius: 12,
+        offset: Offset(0, 6),
+      ),
+    ],
+  );
+
+  /// The white login card.
+  static const loginCardDecoration = BoxDecoration(
+    color: AppColors.loginCard,
+    borderRadius: BorderRadius.all(Radius.circular(loginCardRadius)),
+    boxShadow: [
+      BoxShadow(
+        color: AppColors.loginCardShadow,
+        blurRadius: 24,
+        offset: Offset(0, 8),
+      ),
+    ],
+  );
+
   /// [theme] for the login card: pill-shaped fields with navy icons, at
   /// least [AppSizes.controlHeight] tall (taller with large system text).
   static ThemeData loginCard(ThemeData theme) {
