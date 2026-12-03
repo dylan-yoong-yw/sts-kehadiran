@@ -195,13 +195,6 @@ class _LoginScreenState extends State<LoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Login',
-            key: const Key('login-card-title'),
-            textAlign: TextAlign.center,
-            style: text.headlineSmall?.copyWith(color: AppColors.navy),
-          ),
-          const SizedBox(height: 4),
-          Text(
             'Please sign in to your account',
             textAlign: TextAlign.center,
             style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),

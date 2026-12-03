@@ -2,19 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// The login screen's backdrop: the school photo fading into a light blue
-/// gradient, blue and yellow waves, and faint clipboard and calendar icons.
+/// The login screen's backdrop: a light blue gradient, blue and yellow
+/// waves, and faint clipboard and calendar icons.
 ///
 /// Everything here is decoration: it is hidden from screen readers and
 /// ignores taps. Place it behind the [Scaffold] so it keeps its size when
 /// the keyboard opens.
 class LoginBackground extends StatelessWidget {
   const LoginBackground({super.key, required this.child});
-
-  /// The school gate photo, a JPEG at quality 70 (the wash hides any
-  /// compression). If it ever fails to load, the gradient is shown on its
-  /// own.
-  static const photo = AssetImage('assets/images/sts_background.jpg');
 
   final Widget child;
 
@@ -42,50 +37,12 @@ class _Scenery extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final size = box.biggest;
-      // The photo covers the band where the background gradient is still
-      // plain sky, so its fade lands on the same colour.
-      final dpr = MediaQuery.devicePixelRatioOf(context);
-      // Whole device pixels: a part-covered last row would let the photo
-      // show through the fade as a thin dark line.
-      final photoHeight =
-          (size.height * AppGradients.loginSky.stops!.first * dpr)
-              .floorToDouble() /
-          dpr;
       // Faint icons scale with the screen but stay recognisable. They sit
       // under the waves, which overlap their lower edge.
       final iconSize = (size.shortestSide * 0.2).clamp(56.0, 96.0);
       final iconColor = AppColors.blue.withValues(alpha: 0.14);
       return Stack(
         children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: photoHeight,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image(
-                  // Decoded at screen width to keep memory use low.
-                  image: ResizeImage(
-                    LoginBackground.photo,
-                    width: (size.width * dpr).round(),
-                    policy: ResizeImagePolicy.fit,
-                  ),
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                  excludeFromSemantics: true,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: AppGradients.loginPhotoFade,
-                  ),
-                ),
-              ],
-            ),
-          ),
           Positioned(
             left: AppSpacing.screen,
             bottom: size.height * 0.04,

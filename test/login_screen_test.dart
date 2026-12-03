@@ -50,7 +50,7 @@ void main() {
     expect(find.byType(TeacherShell), findsNothing);
     expect(find.text('STS Kehadiran'), findsOneWidget);
     expect(find.text('School Attendance & Class Reminder App'), findsNothing);
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Login'), findsNothing);
     expect(find.text('Please sign in to your account'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Username'), findsNothing);
@@ -133,16 +133,10 @@ void main() {
     }
   });
 
-  test('The crest and background photo are bundled and kept light', () async {
+  test('The crest is bundled and kept light', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    for (final image in [LoginScreen.crest, LoginBackground.photo]) {
-      final bytes = await rootBundle.load(image.assetName);
-      expect(
-        bytes.lengthInBytes,
-        lessThan(250 * 1024),
-        reason: image.assetName,
-      );
-    }
+    final bytes = await rootBundle.load(LoginScreen.crest.assetName);
+    expect(bytes.lengthInBytes, lessThan(250 * 1024));
   });
 
   group('Accessibility', () {

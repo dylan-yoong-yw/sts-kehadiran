@@ -105,14 +105,6 @@ void main() {
       }
     });
 
-    test('the photo wash keeps navy text readable over a black photo', () {
-      // Worst case: every layer of the fade composited over pure black.
-      for (final layer in AppGradients.loginPhotoFade.colors) {
-        final over = Color.alphaBlend(layer, Colors.black);
-        expect(contrast(AppColors.navy, over), greaterThanOrEqualTo(4.5));
-      }
-    });
-
     test('field outlines reach 3:1 against the card', () {
       expect(
         contrast(AppColors.loginFieldBorder, AppColors.loginCard),

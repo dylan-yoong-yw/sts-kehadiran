@@ -65,10 +65,6 @@ abstract final class AppColors {
   static const loginField = Color(0xFFF7FAFD);
   static const loginFieldBorder = Color(0xFF8794A6);
 
-  /// Light wash over the school photo so text on it keeps its contrast
-  /// whatever the photo shows.
-  static const photoWash = Color(0x99FFFFFF);
-
   /// Login card surface, and text and icons on the "Log In" button.
   static const loginCard = Colors.white;
   static const onBlue = Colors.white;
@@ -83,26 +79,11 @@ abstract final class AppGradients {
     colors: [Colors.white, AppColors.loginGreen],
   );
 
-  /// Login screen background behind the photo and card. It stays plain
-  /// [AppColors.sky] down to the first stop, the band the photo covers.
+  /// Login screen background behind the crest and card.
   static const loginSky = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppColors.sky, AppColors.skyDeep],
-    stops: [0.45, 1],
-  );
-
-  /// Laid over the school photo: a light wash at the top that fades into
-  /// [AppColors.sky], so the photo blends into the background.
-  static final loginPhotoFade = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      AppColors.photoWash,
-      AppColors.sky.withValues(alpha: 0.75),
-      AppColors.sky,
-    ],
-    stops: const [0, 0.65, 1],
   );
 
   /// The "Log In" button.
