@@ -37,9 +37,6 @@ abstract final class AppColors {
   static const shadow = Color(0x300D483A);
   static const buttonShadow = Color(0x5500A67D);
 
-  /// Light tint of [green] at the bottom of the login background.
-  static final loginGreen = Color.lerp(Colors.white, green, 0.55)!;
-
   // Login screen (school colours). Text pairs are checked for at least
   // 4.5:1 contrast in theme_test.dart.
   /// Headings and the app name.
@@ -72,13 +69,6 @@ abstract final class AppColors {
 }
 
 abstract final class AppGradients {
-  /// Login background: white at the top fading to [AppColors.loginGreen].
-  static final login = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Colors.white, AppColors.loginGreen],
-  );
-
   /// Background of the login and sign-up screens.
   static const authSky = LinearGradient(
     begin: Alignment.topCenter,
@@ -173,42 +163,6 @@ abstract final class AppTheme {
     borderRadius: BorderRadius.circular(radius),
     borderSide: BorderSide(color: color, width: width),
   );
-
-  /// Corner radius shared by the login fields and button.
-  static const loginRadius = 12.0;
-
-  /// [theme] for the login form: white fields with a dark border, at least
-  /// [AppSizes.controlHeight] tall, and buttons with the same corners, so
-  /// the fields and the primary button read as matching rows. Larger
-  /// system text makes the fields taller.
-  static ThemeData loginForm(ThemeData theme) {
-    OutlineInputBorder border(Color color, [double width = 1.5]) =>
-        _border(color, width: width, radius: loginRadius);
-    return theme.copyWith(
-      filledButtonTheme: FilledButtonThemeData(
-        style: theme.filledButtonTheme.style?.copyWith(
-          shape: const WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(loginRadius)),
-            ),
-          ),
-        ),
-      ),
-      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
-        fillColor: Colors.white,
-        constraints: const BoxConstraints(minHeight: AppSizes.controlHeight),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-        enabledBorder: border(AppColors.darkGreen),
-        focusedBorder: border(AppColors.green, 2),
-        errorBorder: border(AppColors.error),
-        focusedErrorBorder: border(AppColors.error, 2),
-        disabledBorder: border(AppColors.muted),
-      ),
-    );
-  }
 
   /// Corner radius of the login card.
   static const loginCardRadius = 28.0;

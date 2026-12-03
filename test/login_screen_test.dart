@@ -286,9 +286,10 @@ void main() {
     await tester.tap(_signUp);
     await tester.pumpAndSettle();
     expect(find.byType(SignUpScreen), findsOneWidget);
-    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const Key('sign-up-heading')), findsOneWidget);
 
-    await tester.pageBack();
+    // No back arrow on sign-up: the system back (Android) still returns.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(SignUpScreen), findsNothing);
     expect(find.byType(LoginScreen), findsOneWidget);

@@ -50,42 +50,15 @@ void main() {
     );
   });
 
-  test('login gradient fades from white to a tint of the app green', () {
-    expect(AppGradients.login.colors.first, Colors.white);
-    expect(AppGradients.login.colors.last, AppColors.loginGreen);
-    expect(
-      AppColors.loginGreen,
-      Color.lerp(Colors.white, AppColors.green, 0.55),
-    );
-  });
-
-  test('login fields are white with a dark border', () {
-    final login = AppTheme.loginForm(theme);
-    final fields = login.inputDecorationTheme;
-    expect(fields.fillColor, Colors.white);
-    final border = fields.enabledBorder! as OutlineInputBorder;
-    expect(border.borderSide.color, AppColors.darkGreen);
-    // The button has the same corners as the fields.
-    final buttonShape = login.filledButtonTheme.style?.shape?.resolve(
-      {},
-    ) as RoundedRectangleBorder?;
-    expect(buttonShape?.borderRadius, border.borderRadius);
-    expect(
-      login.filledButtonTheme.style?.minimumSize?.resolve({})?.height,
-      greaterThanOrEqualTo(48),
-    );
-    // The rest of the app keeps its own field style.
-    expect(theme.inputDecorationTheme.fillColor, AppColors.background);
-  });
-
-  group('login redesign', () {
+  group('login and sign-up', () {
     double contrast(Color a, Color b) {
       final la = a.computeLuminance(), lb = b.computeLuminance();
       return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
     }
 
-    test('text colours reach 4.5:1 on every login surface', () {
-      // Headings and links on the background and the card.
+    test('text colours reach 4.5:1 on every login and sign-up surface', () {
+      // Headings, links, helper text and field errors on the background
+      // (sign-up has no card), the login card and the fields.
       for (final surface in [
         AppColors.sky,
         AppColors.skyDeep,
@@ -98,6 +71,7 @@ void main() {
           contrast(AppColors.navyMuted, surface),
           greaterThanOrEqualTo(4.5),
         );
+        expect(contrast(AppColors.error, surface), greaterThanOrEqualTo(4.5));
       }
       // Button label on both ends of the button gradient.
       for (final colour in AppGradients.gradientButton.colors) {
@@ -112,7 +86,7 @@ void main() {
       );
     });
 
-    test('login card fields are pill-shaped and at least 56 dp tall', () {
+    test('auth form fields are pill-shaped and at least 56 dp tall', () {
       final fields = AppTheme.authForm(theme).inputDecorationTheme;
       final border = fields.enabledBorder! as OutlineInputBorder;
       expect(
@@ -121,6 +95,8 @@ void main() {
       );
       expect(fields.constraints?.minHeight, AppSizes.controlHeight);
       expect(fields.fillColor, AppColors.loginField);
+      // The rest of the app keeps its own field style.
+      expect(theme.inputDecorationTheme.fillColor, AppColors.background);
     });
   });
 }

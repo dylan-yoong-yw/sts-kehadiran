@@ -4,7 +4,9 @@ import '../core/theme.dart';
 
 /// The backdrop of the login and sign-up screens: a light blue gradient,
 /// blue and yellow waves, and (optionally) faint clipboard and calendar
-/// icons.
+/// icons. A screen whose content can be taller than the screen can leave
+/// out the waves here and paint [AuthWavesPainter] behind its scrolling
+/// content instead, so text never sits on a wave.
 ///
 /// Everything here is decoration: it is hidden from screen readers and
 /// ignores taps. Place it behind the [Scaffold] so it keeps its size when
@@ -14,6 +16,7 @@ class AuthBackground extends StatelessWidget {
     super.key,
     this.backgroundKey,
     this.showIcons = true,
+    this.showWaves = true,
     required this.child,
   });
 
@@ -22,6 +25,9 @@ class AuthBackground extends StatelessWidget {
 
   /// Whether to show the faint clipboard and calendar icons.
   final bool showIcons;
+
+  /// Whether to paint the waves, fixed to the screen edges.
+  final bool showWaves;
 
   final Widget child;
 
@@ -34,7 +40,9 @@ class AuthBackground extends StatelessWidget {
       children: [
         ExcludeSemantics(
           key: const Key('auth-scenery'),
-          child: IgnorePointer(child: _Scenery(showIcons: showIcons)),
+          child: IgnorePointer(
+            child: _Scenery(showIcons: showIcons, showWaves: showWaves),
+          ),
         ),
         child,
       ],
@@ -43,9 +51,10 @@ class AuthBackground extends StatelessWidget {
 }
 
 class _Scenery extends StatelessWidget {
-  const _Scenery({required this.showIcons});
+  const _Scenery({required this.showIcons, required this.showWaves});
 
   final bool showIcons;
+  final bool showWaves;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -83,12 +92,13 @@ class _Scenery extends StatelessWidget {
               ),
             ),
           ],
-          Positioned.fill(
-            child: CustomPaint(
-              key: const Key('auth-waves'),
-              painter: const AuthWavesPainter(),
+          if (showWaves)
+            Positioned.fill(
+              child: CustomPaint(
+                key: const Key('auth-waves'),
+                painter: const AuthWavesPainter(),
+              ),
             ),
-          ),
         ],
       );
     },
@@ -97,7 +107,12 @@ class _Scenery extends StatelessWidget {
 
 /// Blue waves edged in yellow at the top-left corner and along the bottom.
 class AuthWavesPainter extends CustomPainter {
-  const AuthWavesPainter();
+  const AuthWavesPainter({this.screenHeight});
+
+  /// Height the wave sizes are based on. Defaults to the painted height;
+  /// pass the screen height when painting behind content taller than the
+  /// screen, so the waves keep the same size as on other screens.
+  final double? screenHeight;
 
   /// Width of the yellow rim around each blue wave.
   static const _rim = 6.0;
@@ -113,6 +128,8 @@ class AuthWavesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
+    // Sizes scale with [r]; positions are within the painted area [h].
+    final r = screenHeight ?? h;
     final rect = Offset.zero & size;
     final blue = Paint()
       ..shader = const LinearGradient(
@@ -129,11 +146,11 @@ class AuthWavesPainter extends CustomPainter {
       ..lineTo(w * 0.5 + grow * 1.6, 0)
       ..cubicTo(
         w * 0.32 + grow,
-        h * 0.025 + grow,
+        r * 0.025 + grow,
         w * 0.12 + grow,
-        h * 0.07 + grow,
+        r * 0.07 + grow,
         0,
-        h * 0.15 + grow * 1.6,
+        r * 0.15 + grow * 1.6,
       )
       ..close();
     canvas
@@ -156,11 +173,16 @@ class AuthWavesPainter extends CustomPainter {
       ..lineTo(w, h)
       ..close();
     canvas
-      ..drawPath(bottom(h * 0.1, h * 0.025), mist)
-      ..drawPath(bottom(h * 0.03 + _rim, h * 0.06), yellow)
-      ..drawPath(bottom(h * 0.03, h * 0.06), blue);
+      ..drawPath(bottom(r * 0.1, r * 0.025), mist)
+      ..drawPath(bottom(r * 0.03 + _rim, r * 0.06), yellow)
+      ..drawPath(bottom(r * 0.03, r * 0.06), blue);
   }
 
+  /// Decoration only: taps go to whatever is drawn on top.
   @override
-  bool shouldRepaint(AuthWavesPainter oldDelegate) => false;
+  bool? hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(AuthWavesPainter oldDelegate) =>
+      oldDelegate.screenHeight != screenHeight;
 }

@@ -90,17 +90,26 @@ void main() {
 
   testWidgets('Shows the sign-up form with the four titles', (tester) async {
     await _openSignUp(tester);
-    expect(find.text('Create your account'), findsOneWidget);
+    // "Create Account" is both the heading and the button.
+    expect(
+      tester.widget<Text>(find.byKey(const Key('sign-up-heading'))).data,
+      'Create Account',
+    );
+    expect(
+      find.descendant(of: _submit, matching: find.text('Create Account')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('school admin'), findsNothing);
     for (final label in [
       'Title',
-      'Full name',
+      'Full Name',
       'Email',
       'Password',
-      'Confirm password',
-      'Create account',
+      'Confirm Password',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.text('At least 8 characters'), findsOneWidget);
 
     await tester.tap(_title);
     await tester.pumpAndSettle();
@@ -142,7 +151,7 @@ void main() {
     expect(auth.createdAccounts, isEmpty);
   });
 
-  testWidgets('The toggle shows and hides both password fields', (
+  testWidgets('Each password field has its own show/hide toggle', (
     tester,
   ) async {
     await _openSignUp(tester);
@@ -153,23 +162,32 @@ void main() {
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
     expect(_editable(tester, _password).obscureText, isFalse);
+    expect(_editable(tester, _confirm).obscureText, isTrue);
+
+    await tester.ensureVisible(find.byTooltip('Show confirm password'));
+    await tester.tap(find.byTooltip('Show confirm password'));
+    await tester.pump();
     expect(_editable(tester, _confirm).obscureText, isFalse);
 
     await tester.tap(find.byTooltip('Hide password'));
     await tester.pump();
     expect(_editable(tester, _password).obscureText, isTrue);
+    expect(_editable(tester, _confirm).obscureText, isFalse);
+
+    await tester.tap(find.byTooltip('Hide confirm password'));
+    await tester.pump();
     expect(_editable(tester, _confirm).obscureText, isTrue);
   });
 
-  testWidgets('"Create account" is full width and as tall as the fields', (
+  testWidgets('"Create Account" is full width and as tall as the fields', (
     tester,
   ) async {
     await _openSignUp(tester);
     final button = tester.getRect(_submit);
     for (final field in [_title, _name, _email, _confirm]) {
       final rect = tester.getRect(field);
-      expect(button.height, rect.height, reason: '$field');
-      expect(button.width, rect.width, reason: '$field');
+      expect(button.height, moreOrLessEquals(rect.height), reason: '$field');
+      expect(button.width, moreOrLessEquals(rect.width), reason: '$field');
     }
   });
 
@@ -181,7 +199,10 @@ void main() {
     await _tapSubmit(tester);
 
     expect(_progress, findsOneWidget);
-    expect(find.text('Create account'), findsNothing);
+    expect(
+      find.descendant(of: _submit, matching: find.text('Create Account')),
+      findsNothing,
+    );
     expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
     final emailField = tester.widget<TextField>(
       find.descendant(of: _email, matching: find.byType(TextField)),
@@ -256,7 +277,7 @@ void main() {
     expect(find.byType(TeacherShell), findsNothing);
   });
 
-  testWidgets('"Log in" returns to the login screen', (tester) async {
+  testWidgets('"Log In" returns to the login screen', (tester) async {
     await _openSignUp(tester);
     final link = find.byKey(const Key('sign-up-login'));
     await tester.ensureVisible(link);
