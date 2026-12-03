@@ -4,9 +4,9 @@ import '../core/theme.dart';
 
 /// The backdrop of the login and sign-up screens: a light blue gradient,
 /// blue and yellow waves, and (optionally) faint clipboard and calendar
-/// icons. A screen whose content can be taller than the screen can leave
-/// out the waves here and paint [AuthWavesPainter] behind its scrolling
-/// content instead, so text never sits on a wave.
+/// icons. The waves stay fixed to the screen edges; a screen keeps its
+/// text off them with [AuthWavesPainter.topDepthAt] and
+/// [AuthWavesPainter.bottomDepth].
 ///
 /// Everything here is decoration: it is hidden from screen readers and
 /// ignores taps. Place it behind the [Scaffold] so it keeps its size when
@@ -16,7 +16,6 @@ class AuthBackground extends StatelessWidget {
     super.key,
     this.backgroundKey,
     this.showIcons = true,
-    this.showWaves = true,
     required this.child,
   });
 
@@ -25,9 +24,6 @@ class AuthBackground extends StatelessWidget {
 
   /// Whether to show the faint clipboard and calendar icons.
   final bool showIcons;
-
-  /// Whether to paint the waves, fixed to the screen edges.
-  final bool showWaves;
 
   final Widget child;
 
@@ -40,9 +36,7 @@ class AuthBackground extends StatelessWidget {
       children: [
         ExcludeSemantics(
           key: const Key('auth-scenery'),
-          child: IgnorePointer(
-            child: _Scenery(showIcons: showIcons, showWaves: showWaves),
-          ),
+          child: IgnorePointer(child: _Scenery(showIcons: showIcons)),
         ),
         child,
       ],
@@ -51,10 +45,9 @@ class AuthBackground extends StatelessWidget {
 }
 
 class _Scenery extends StatelessWidget {
-  const _Scenery({required this.showIcons, required this.showWaves});
+  const _Scenery({required this.showIcons});
 
   final bool showIcons;
-  final bool showWaves;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -92,13 +85,12 @@ class _Scenery extends StatelessWidget {
               ),
             ),
           ],
-          if (showWaves)
-            Positioned.fill(
-              child: CustomPaint(
-                key: const Key('auth-waves'),
-                painter: const AuthWavesPainter(),
-              ),
+          Positioned.fill(
+            child: CustomPaint(
+              key: const Key('auth-waves'),
+              painter: const AuthWavesPainter(),
             ),
+          ),
         ],
       );
     },
@@ -107,19 +99,51 @@ class _Scenery extends StatelessWidget {
 
 /// Blue waves edged in yellow at the top-left corner and along the bottom.
 class AuthWavesPainter extends CustomPainter {
-  const AuthWavesPainter({this.screenHeight});
-
-  /// Height the wave sizes are based on. Defaults to the painted height;
-  /// pass the screen height when painting behind content taller than the
-  /// screen, so the waves keep the same size as on other screens.
-  final double? screenHeight;
+  const AuthWavesPainter();
 
   /// Width of the yellow rim around each blue wave.
   static const _rim = 6.0;
 
-  /// How far the top-left wave, rim included, reaches down a screen
-  /// [height] tall (at the left edge, its deepest point).
-  static double topDepth(double height) => height * 0.15 + _rim * 1.6;
+  /// The top-left wave's curve on a screen of [size], from where it leaves
+  /// the top edge to where it meets the left edge, grown by [grow] (the
+  /// yellow rim).
+  static List<Offset> _cornerCurve(Size size, double grow) {
+    final w = size.width, h = size.height;
+    return [
+      Offset(w * 0.5 + grow * 1.6, 0),
+      Offset(w * 0.32 + grow, h * 0.025 + grow),
+      Offset(w * 0.12 + grow, h * 0.07 + grow),
+      Offset(0, h * 0.15 + grow * 1.6),
+    ];
+  }
+
+  /// How far the top-left wave, rim included, reaches down a screen of
+  /// [size] at distance [x] from the left edge. The wave is deepest at the
+  /// left edge and gone past about half the width.
+  static double topDepthAt(double x, Size size) {
+    final [p0, p1, p2, p3] = _cornerCurve(size, _rim);
+    if (x >= p0.dx) return 0;
+    if (x <= 0) return p3.dy;
+    Offset at(double t) {
+      final u = 1 - t;
+      return p0 * (u * u * u) +
+          p1 * (3 * u * u * t) +
+          p2 * (3 * u * t * t) +
+          p3 * (t * t * t);
+    }
+
+    // The curve runs right to left as t grows: find where it crosses x.
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 30; i++) {
+      final mid = (lo + hi) / 2;
+      if (at(mid).dx > x) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return at(hi).dy;
+  }
 
   /// How far the bottom wave, rim included, reaches up a screen [height]
   /// tall (at the right edge, its highest point).
@@ -128,8 +152,6 @@ class AuthWavesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    // Sizes scale with [r]; positions are within the painted area [h].
-    final r = screenHeight ?? h;
     final rect = Offset.zero & size;
     final blue = Paint()
       ..shader = const LinearGradient(
@@ -141,18 +163,15 @@ class AuthWavesPainter extends CustomPainter {
     final mist = Paint()..color = AppColors.blueLight.withValues(alpha: 0.12);
 
     // Top-left corner: a yellow rim just outside the blue wave.
-    Path corner(double grow) => Path()
-      ..moveTo(0, 0)
-      ..lineTo(w * 0.5 + grow * 1.6, 0)
-      ..cubicTo(
-        w * 0.32 + grow,
-        r * 0.025 + grow,
-        w * 0.12 + grow,
-        r * 0.07 + grow,
-        0,
-        r * 0.15 + grow * 1.6,
-      )
-      ..close();
+    Path corner(double grow) {
+      final [p0, p1, p2, p3] = _cornerCurve(size, grow);
+      return Path()
+        ..moveTo(0, 0)
+        ..lineTo(p0.dx, p0.dy)
+        ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy)
+        ..close();
+    }
+
     canvas
       ..drawPath(corner(_rim), yellow)
       ..drawPath(corner(0), blue);
@@ -173,9 +192,9 @@ class AuthWavesPainter extends CustomPainter {
       ..lineTo(w, h)
       ..close();
     canvas
-      ..drawPath(bottom(r * 0.1, r * 0.025), mist)
-      ..drawPath(bottom(r * 0.03 + _rim, r * 0.06), yellow)
-      ..drawPath(bottom(r * 0.03, r * 0.06), blue);
+      ..drawPath(bottom(h * 0.1, h * 0.025), mist)
+      ..drawPath(bottom(h * 0.03 + _rim, h * 0.06), yellow)
+      ..drawPath(bottom(h * 0.03, h * 0.06), blue);
   }
 
   /// Decoration only: taps go to whatever is drawn on top.
@@ -183,6 +202,5 @@ class AuthWavesPainter extends CustomPainter {
   bool? hitTest(Offset position) => false;
 
   @override
-  bool shouldRepaint(AuthWavesPainter oldDelegate) =>
-      oldDelegate.screenHeight != screenHeight;
+  bool shouldRepaint(AuthWavesPainter oldDelegate) => false;
 }

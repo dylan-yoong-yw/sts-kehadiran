@@ -26,6 +26,17 @@ final _submit = find.byKey(const Key('sign-up-submit'));
 final _progress = find.byKey(const Key('sign-up-progress'));
 final _error = find.byKey(const Key('sign-up-error'));
 final _logIn = find.byKey(const Key('sign-up-login'));
+final _scroll = find.byKey(const Key('sign-up-scroll'));
+
+/// The area between the waves that the form scrolls in.
+Rect _band(WidgetTester tester) => tester.getRect(_scroll);
+
+double _scrollRange(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find.descendant(of: _scroll, matching: find.byType(Scrollable)).first,
+    )
+    .position
+    .maxScrollExtent;
 
 const _newEmail = 'aina@school.edu.my';
 const _newPassword = 'secret123';
@@ -325,6 +336,38 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
+  // Like login, the form fits without scrolling on normal phones; it only
+  // scrolls when it must (small phones, large text, keyboard open).
+  for (final size in [
+    const Size(390, 844),
+    const Size(411.4, 914.3), // Android Studio "Medium Phone"
+    const Size(412, 915),
+  ]) {
+    testWidgets('No scrolling at $size', (tester) async {
+      tester.view.devicePixelRatio = 2.625;
+      tester.view.physicalSize = size * 2.625;
+      // Status bar and gesture bar, 24 dp each.
+      tester.view.padding = const FakeViewPadding(top: 63, bottom: 63);
+      addTearDown(tester.view.reset);
+      await _openSignUp(tester);
+      expect(_scrollRange(tester), 0);
+    });
+  }
+
+  testWidgets('All five error messages fit without scrolling on a Medium '
+      'Phone (411 x 914)', (tester) async {
+    tester.view.devicePixelRatio = 2.625;
+    tester.view.physicalSize = const Size(411.4, 914.3) * 2.625;
+    tester.view.padding = const FakeViewPadding(top: 63, bottom: 63);
+    addTearDown(tester.view.reset);
+    await _openSignUp(tester);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Please choose your title.'), findsOneWidget);
+    expect(find.text('Please confirm your password.'), findsOneWidget);
+    expect(_scrollRange(tester), 0);
+  });
+
   for (final size in phoneSizes) {
     for (final scale in textScales) {
       testWidgets('No overflow at $size, text x$scale, with errors shown', (
@@ -337,31 +380,37 @@ void main() {
         expect(find.text('Please enter your full name.'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // Text never sits on a wave: at the top of the scroll the heading
-        // starts below the top wave, and at the end the footer ends above
-        // the bottom wave.
-        await tester.drag(
-          find.byKey(const Key('sign-up-scroll')),
-          const Offset(0, 3000),
+        // Text never sits on a wave: the form is clipped to the band
+        // between the waves, and the heading (top of the scroll) and the
+        // footer (end of the scroll) sit inside it.
+        final band = _band(tester);
+        expect(
+          band.top,
+          greaterThanOrEqualTo(
+            AuthWavesPainter.topDepthAt(AppSpacing.screen, size),
+          ),
         );
+        expect(
+          band.bottom,
+          lessThanOrEqualTo(
+            size.height - AuthWavesPainter.bottomDepth(size.height),
+          ),
+        );
+        expect(
+          tester.widget<SingleChildScrollView>(_scroll).clipBehavior,
+          isNot(Clip.none),
+        );
+        await tester.drag(_scroll, const Offset(0, 3000));
         await tester.pumpAndSettle();
         final heading = tester.getRect(
           find.byKey(const Key('sign-up-heading')),
         );
-        expect(
-          heading.top,
-          greaterThan(AuthWavesPainter.topDepth(size.height)),
-        );
-        await tester.drag(
-          find.byKey(const Key('sign-up-scroll')),
-          const Offset(0, -3000),
-        );
+        expect(heading.top, greaterThanOrEqualTo(band.top));
+        expect(heading.left, greaterThanOrEqualTo(AppSpacing.screen));
+        await tester.drag(_scroll, const Offset(0, -3000));
         await tester.pumpAndSettle();
         final footer = tester.getRect(find.byKey(const Key('sign-up-footer')));
-        expect(
-          footer.bottom,
-          lessThan(size.height - AuthWavesPainter.bottomDepth(size.height)),
-        );
+        expect(footer.bottom, lessThanOrEqualTo(band.bottom));
         expect(_logIn.hitTestable(), findsOneWidget);
       });
     }
@@ -417,20 +466,31 @@ void main() {
         find.descendant(of: accent, matching: find.byType(ExcludeSemantics)),
         findsOneWidget,
       );
-      // The waves scroll with the form; the fixed background has none and
-      // no corner icons.
-      final waves = tester.widget<CustomPaint>(
-        find.byKey(const Key('sign-up-waves')),
-      );
-      expect(waves.painter, isA<AuthWavesPainter>());
-      expect(waves.painter!.hitTest(Offset.zero), isFalse);
-      expect(waves.painter!.semanticsBuilder, isNull);
+      // The waves are fixed in the background, like on login (hidden from
+      // screen readers, ignoring taps), never inside the scrolling form;
+      // sign-up has no corner icons.
       final scenery = find.descendant(
         of: find.byType(SignUpScreen),
         matching: find.byKey(const Key('auth-scenery')),
       );
+      expect(tester.widget<ExcludeSemantics>(scenery).excluding, isTrue);
+      final waves = find.descendant(
+        of: scenery,
+        matching: find.byKey(const Key('auth-waves')),
+      );
       expect(
-        find.descendant(of: scenery, matching: find.byType(CustomPaint)),
+        tester.widget<CustomPaint>(waves).painter,
+        isA<AuthWavesPainter>(),
+      );
+      expect(
+        find.descendant(of: _scroll, matching: find.byType(AuthBackground)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: _scroll,
+          matching: find.byKey(const Key('auth-waves')),
+        ),
         findsNothing,
       );
       expect(find.byIcon(Icons.calendar_month_outlined), findsNothing);

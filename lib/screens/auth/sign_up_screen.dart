@@ -86,45 +86,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
       child: AuthBackground(
         backgroundKey: const Key('sign-up-background'),
         showIcons: false,
-        // The waves scroll with the form (below), so on a short screen or
-        // with large text no field or link ever sits on a wave.
-        showWaves: false,
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: LayoutBuilder(
-            builder: (context, viewport) {
-              // The top wave also covers the status bar.
-              final screen = MediaQuery.sizeOf(context).height;
+          body: Builder(
+            builder: (context) {
+              // The form lives in the band between the two waves, which
+              // stay fixed like on login. Its top follows the wave at the
+              // form's left edge; with the keyboard open the bottom wave is
+              // hidden, so the band runs down to the keyboard.
+              final screen = MediaQuery.sizeOf(context);
               final insets = MediaQuery.paddingOf(context);
+              final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
               final top = math.max(
-                AuthWavesPainter.topDepth(screen),
+                AuthWavesPainter.topDepthAt(AppSpacing.screen, screen),
                 insets.top,
               );
-              final bottom = math.max(
-                AuthWavesPainter.bottomDepth(screen),
-                insets.bottom,
-              );
-              return SingleChildScrollView(
-                key: const Key('sign-up-scroll'),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: viewport.maxHeight),
-                  // No semantics: the painter adds none, and it ignores taps.
-                  child: CustomPaint(
-                    key: const Key('sign-up-waves'),
-                    painter: AuthWavesPainter(screenHeight: screen),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.screen,
-                        top + AppSpacing.section,
-                        AppSpacing.screen,
-                        bottom + AppSpacing.section,
+              final bottom = keyboardOpen
+                  ? 0.0
+                  : math.max(
+                      AuthWavesPainter.bottomDepth(screen.height),
+                      insets.bottom,
+                    );
+              return Padding(
+                key: const Key('sign-up-band'),
+                padding: EdgeInsets.only(top: top, bottom: bottom),
+                child: _FadeEdges(
+                  child: LayoutBuilder(
+                    builder: (context, band) => SingleChildScrollView(
+                      key: const Key('sign-up-scroll'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screen,
+                        vertical: _bandPadding,
                       ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 480),
-                          child: Theme(
-                            data: AppTheme.authForm(theme),
-                            child: _buildForm(text),
+                      // Centred when it fits; scrolls only when it must
+                      // (short phones, large text, keyboard open).
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: math.max(
+                            0,
+                            band.maxHeight - _bandPadding * 2,
+                          ),
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: Theme(
+                              data: AppTheme.authForm(theme),
+                              child: _buildForm(text),
+                            ),
                           ),
                         ),
                       ),
@@ -138,6 +147,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
       ),
     );
   }
+
+  /// Space between the form and the band's edges; the edge fade stays
+  /// inside it, so nothing is faded unless the form is scrolled.
+  static const _bandPadding = 12.0;
 
   Widget _buildForm(TextTheme text) {
     const gap = SizedBox(height: AppSpacing.section);
@@ -179,7 +192,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               key: const Key('sign-up-title'),
               initialValue: _title,
@@ -282,7 +295,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               validator: (value) =>
                   validateConfirmPassword(value, _passwordController.text),
             ),
-            const SizedBox(height: 24),
+            gap,
             if (_error case final error?) ...[
               FormErrorBanner(key: const Key('sign-up-error'), message: error),
               gap,
@@ -294,7 +307,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               busy: _busy,
               onPressed: _submit,
             ),
-            const SizedBox(height: 24),
+            gap,
             const Divider(height: 1),
             const SizedBox(height: 8),
             Wrap(
@@ -322,4 +335,35 @@ class _SignUpScreenState extends State<SignUpScreen> {
       ),
     );
   }
+}
+
+/// Fades the band's content out over its top and bottom few pixels, so a
+/// scrolled form slides softly under the band's edges.
+class _FadeEdges extends StatelessWidget {
+  const _FadeEdges({required this.child});
+
+  final Widget child;
+
+  static const _fade = 10.0;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (bounds) {
+      final edge = bounds.height <= 0 ? 0.0 : _fade / bounds.height;
+      return LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        // An alpha mask, not visible colours: opaque keeps, clear fades.
+        colors: const [
+          Colors.transparent,
+          Colors.black,
+          Colors.black,
+          Colors.transparent,
+        ],
+        stops: [0, edge, 1 - edge, 1],
+      ).createShader(bounds);
+    },
+    child: child,
+  );
 }
