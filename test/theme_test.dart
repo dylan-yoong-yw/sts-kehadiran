@@ -100,7 +100,7 @@ void main() {
         );
       }
       // Button label on both ends of the button gradient.
-      for (final colour in AppGradients.loginButton.colors) {
+      for (final colour in AppGradients.gradientButton.colors) {
         expect(contrast(AppColors.onBlue, colour), greaterThanOrEqualTo(4.5));
       }
     });
@@ -113,7 +113,7 @@ void main() {
     });
 
     test('login card fields are pill-shaped and at least 56 dp tall', () {
-      final fields = AppTheme.loginCard(theme).inputDecorationTheme;
+      final fields = AppTheme.authForm(theme).inputDecorationTheme;
       final border = fields.enabledBorder! as OutlineInputBorder;
       expect(
         border.borderRadius,

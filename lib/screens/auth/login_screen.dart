@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/validators.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/auth_background.dart';
 import '../../widgets/form_error_banner.dart';
-import '../../widgets/login_background.dart';
+import '../../widgets/gradient_button.dart';
+import '../../widgets/password_field.dart';
 import 'sign_up_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -26,7 +28,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
   bool _busy = false;
   bool _crestPrecached = false;
   String? _error;
@@ -102,7 +103,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final linkStyle = text.labelLarge?.copyWith(
       decoration: TextDecoration.underline,
     );
-    return LoginBackground(
+    return AuthBackground(
+      backgroundKey: const Key('login-background'),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -142,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               8,
                             ),
                             child: Theme(
-                              data: AppTheme.loginCard(theme),
+                              data: AppTheme.authForm(theme),
                               child: _buildForm(text, linkStyle),
                             ),
                           ),
@@ -216,33 +218,15 @@ class _LoginScreenState extends State<LoginScreen> {
             validator: validateEmail,
           ),
           const SizedBox(height: AppSpacing.section),
-          TextFormField(
+          PasswordField(
             key: const Key('login-password'),
             controller: _passwordController,
+            label: 'Password',
             enabled: !_busy,
-            style: text.bodyLarge,
-            obscureText: _obscurePassword,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.password],
             onFieldSubmitted: (_) => _signIn(),
-            decoration: InputDecoration(
-              labelText: 'Password',
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 4),
-                child: IconButton(
-                  key: const Key('login-password-toggle'),
-                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
-              ),
-            ),
+            toggleKey: const Key('login-password-toggle'),
             validator: (value) =>
                 (value ?? '').isEmpty ? 'Please enter your password.' : null,
           ),
@@ -251,29 +235,12 @@ class _LoginScreenState extends State<LoginScreen> {
             FormErrorBanner(key: const Key('login-error'), message: _error!),
             const SizedBox(height: AppSpacing.section),
           ],
-          DecoratedBox(
-            decoration: AppTheme.loginButtonDecoration,
-            child: FilledButton(
-              key: const Key('login-submit'),
-              style: AppTheme.loginButton,
-              onPressed: _busy ? null : _signIn,
-              child: _busy
-                  ? const SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: AppColors.onBlue,
-                      ),
-                    )
-                  : const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.login),
-                        SizedBox(width: 12),
-                        Flexible(child: Text('Log In')),
-                      ],
-                    ),
-            ),
+          GradientButton(
+            buttonKey: const Key('login-submit'),
+            label: 'Log In',
+            icon: Icons.login,
+            busy: _busy,
+            onPressed: _signIn,
           ),
           const SizedBox(height: 4),
           Align(

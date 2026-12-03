@@ -2,27 +2,39 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// The login screen's backdrop: a light blue gradient, blue and yellow
-/// waves, and faint clipboard and calendar icons.
+/// The backdrop of the login and sign-up screens: a light blue gradient,
+/// blue and yellow waves, and (optionally) faint clipboard and calendar
+/// icons.
 ///
 /// Everything here is decoration: it is hidden from screen readers and
 /// ignores taps. Place it behind the [Scaffold] so it keeps its size when
 /// the keyboard opens.
-class LoginBackground extends StatelessWidget {
-  const LoginBackground({super.key, required this.child});
+class AuthBackground extends StatelessWidget {
+  const AuthBackground({
+    super.key,
+    this.backgroundKey,
+    this.showIcons = true,
+    required this.child,
+  });
+
+  /// Key for the gradient box (used by tests).
+  final Key? backgroundKey;
+
+  /// Whether to show the faint clipboard and calendar icons.
+  final bool showIcons;
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    key: const Key('login-background'),
-    decoration: const BoxDecoration(gradient: AppGradients.loginSky),
+    key: backgroundKey,
+    decoration: const BoxDecoration(gradient: AppGradients.authSky),
     child: Stack(
       fit: StackFit.expand,
       children: [
-        const ExcludeSemantics(
-          key: Key('login-scenery'),
-          child: IgnorePointer(child: _Scenery()),
+        ExcludeSemantics(
+          key: const Key('auth-scenery'),
+          child: IgnorePointer(child: _Scenery(showIcons: showIcons)),
         ),
         child,
       ],
@@ -31,7 +43,9 @@ class LoginBackground extends StatelessWidget {
 }
 
 class _Scenery extends StatelessWidget {
-  const _Scenery();
+  const _Scenery({required this.showIcons});
+
+  final bool showIcons;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -43,34 +57,36 @@ class _Scenery extends StatelessWidget {
       final iconColor = AppColors.blue.withValues(alpha: 0.14);
       return Stack(
         children: [
-          Positioned(
-            left: AppSpacing.screen,
-            bottom: size.height * 0.04,
-            child: Transform.rotate(
-              angle: -0.18,
-              child: Icon(
-                Icons.assignment_turned_in_outlined,
-                size: iconSize,
-                color: iconColor,
+          if (showIcons) ...[
+            Positioned(
+              left: AppSpacing.screen,
+              bottom: size.height * 0.04,
+              child: Transform.rotate(
+                angle: -0.18,
+                child: Icon(
+                  Icons.assignment_turned_in_outlined,
+                  size: iconSize,
+                  color: iconColor,
+                ),
               ),
             ),
-          ),
-          Positioned(
-            right: AppSpacing.screen,
-            bottom: size.height * 0.08,
-            child: Transform.rotate(
-              angle: 0.18,
-              child: Icon(
-                Icons.calendar_month_outlined,
-                size: iconSize,
-                color: iconColor,
+            Positioned(
+              right: AppSpacing.screen,
+              bottom: size.height * 0.08,
+              child: Transform.rotate(
+                angle: 0.18,
+                child: Icon(
+                  Icons.calendar_month_outlined,
+                  size: iconSize,
+                  color: iconColor,
+                ),
               ),
             ),
-          ),
+          ],
           Positioned.fill(
             child: CustomPaint(
-              key: const Key('login-waves'),
-              painter: const LoginWavesPainter(),
+              key: const Key('auth-waves'),
+              painter: const AuthWavesPainter(),
             ),
           ),
         ],
@@ -80,8 +96,19 @@ class _Scenery extends StatelessWidget {
 }
 
 /// Blue waves edged in yellow at the top-left corner and along the bottom.
-class LoginWavesPainter extends CustomPainter {
-  const LoginWavesPainter();
+class AuthWavesPainter extends CustomPainter {
+  const AuthWavesPainter();
+
+  /// Width of the yellow rim around each blue wave.
+  static const _rim = 6.0;
+
+  /// How far the top-left wave, rim included, reaches down a screen
+  /// [height] tall (at the left edge, its deepest point).
+  static double topDepth(double height) => height * 0.15 + _rim * 1.6;
+
+  /// How far the bottom wave, rim included, reaches up a screen [height]
+  /// tall (at the right edge, its highest point).
+  static double bottomDepth(double height) => height * 0.09 + _rim;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -110,7 +137,7 @@ class LoginWavesPainter extends CustomPainter {
       )
       ..close();
     canvas
-      ..drawPath(corner(6), yellow)
+      ..drawPath(corner(_rim), yellow)
       ..drawPath(corner(0), blue);
 
     // Bottom: a soft light wave, then the yellow rim and the blue wave,
@@ -130,10 +157,10 @@ class LoginWavesPainter extends CustomPainter {
       ..close();
     canvas
       ..drawPath(bottom(h * 0.1, h * 0.025), mist)
-      ..drawPath(bottom(h * 0.03 + 6, h * 0.06), yellow)
+      ..drawPath(bottom(h * 0.03 + _rim, h * 0.06), yellow)
       ..drawPath(bottom(h * 0.03, h * 0.06), blue);
   }
 
   @override
-  bool shouldRepaint(LoginWavesPainter oldDelegate) => false;
+  bool shouldRepaint(AuthWavesPainter oldDelegate) => false;
 }

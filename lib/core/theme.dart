@@ -79,15 +79,15 @@ abstract final class AppGradients {
     colors: [Colors.white, AppColors.loginGreen],
   );
 
-  /// Login screen background behind the crest and card.
-  static const loginSky = LinearGradient(
+  /// Background of the login and sign-up screens.
+  static const authSky = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppColors.sky, AppColors.skyDeep],
   );
 
-  /// The "Log In" button.
-  static const loginButton = LinearGradient(
+  /// The main button on the login and sign-up screens.
+  static const gradientButton = LinearGradient(
     colors: [AppColors.blueLight, AppColors.blue],
   );
 }
@@ -213,12 +213,13 @@ abstract final class AppTheme {
   /// Corner radius of the login card.
   static const loginCardRadius = 28.0;
 
-  /// Fully rounded ends for the login fields and button.
+  /// Fully rounded ends for the login and sign-up fields and buttons.
   static const loginPillRadius = AppSizes.controlHeight / 2;
 
-  /// The "Log In" button: transparent so the [AppGradients.loginButton]
-  /// painted behind it shows through, as tall as the login fields.
-  static final loginButton = FilledButton.styleFrom(
+  /// The main login and sign-up button: transparent so the
+  /// [AppGradients.gradientButton] painted behind it shows through, as tall
+  /// as the fields.
+  static final gradientButton = FilledButton.styleFrom(
     backgroundColor: Colors.transparent,
     disabledBackgroundColor: Colors.transparent,
     foregroundColor: AppColors.onBlue,
@@ -230,9 +231,9 @@ abstract final class AppTheme {
     shape: const StadiumBorder(),
   );
 
-  /// Background painted behind [loginButton].
-  static const loginButtonDecoration = BoxDecoration(
-    gradient: AppGradients.loginButton,
+  /// Background painted behind [gradientButton].
+  static const gradientButtonDecoration = BoxDecoration(
+    gradient: AppGradients.gradientButton,
     borderRadius: BorderRadius.all(Radius.circular(loginPillRadius)),
     boxShadow: [
       BoxShadow(
@@ -256,9 +257,10 @@ abstract final class AppTheme {
     ],
   );
 
-  /// [theme] for the login card: pill-shaped fields with navy icons, at
-  /// least [AppSizes.controlHeight] tall (taller with large system text).
-  static ThemeData loginCard(ThemeData theme) {
+  /// [theme] for the login and sign-up forms: pill-shaped fields with navy
+  /// icons, at least [AppSizes.controlHeight] tall (taller with large system
+  /// text), and blue links.
+  static ThemeData authForm(ThemeData theme) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         _border(color, width: width, radius: loginPillRadius);
     final text = theme.textTheme;
