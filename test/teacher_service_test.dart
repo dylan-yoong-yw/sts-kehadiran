@@ -12,10 +12,10 @@ import 'fakes/fake_teacher_service.dart';
 const _ali = Teacher(
   id: 'ali',
   title: 'Mr.',
-  name: 'Ali Contoh',
+  name: 'Ali',
   classIds: ['4-cemerlang'],
 );
-const _tan = Teacher(id: 'tan', title: 'Ms.', name: 'Tan Contoh');
+const _tan = Teacher(id: 'tan', title: 'Ms.', name: 'Tan');
 const _classes = [
   SchoolClass(id: '4-cemerlang', name: '4 Cemerlang', teacherId: 'ali'),
   SchoolClass(id: '5-bijak', name: '5 Bijak'),
@@ -73,7 +73,7 @@ class _FirestoreWorld implements _World {
     }
     await db.collection('users').doc('admin').set({
       'title': 'Mr.',
-      'name': 'Admin Contoh',
+      'name': 'Admin',
       'role': 'admin',
       'classIds': <String>[],
     });
@@ -118,10 +118,7 @@ void main() {
       test('lists teachers by name', () async {
         final teachers = await world.service.watchTeachers().first;
         // Admins are not teachers.
-        expect(teachers.map((t) => t.displayName), [
-          'Mr. Ali Contoh',
-          'Ms. Tan Contoh',
-        ]);
+        expect(teachers.map((t) => t.displayName), ['Mr. Ali', 'Ms. Tan']);
         expect(teachers.first.classIds, ['4-cemerlang']);
       });
 

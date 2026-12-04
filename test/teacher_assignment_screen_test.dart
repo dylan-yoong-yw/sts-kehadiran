@@ -21,10 +21,10 @@ import 'helpers/test_app.dart';
 const _ali = Teacher(
   id: 'ali',
   title: 'Mr.',
-  name: 'Ali Contoh',
+  name: 'Ali',
   classIds: ['4-cemerlang'],
 );
-const _tan = Teacher(id: 'tan', title: 'Ms.', name: 'Tan Contoh');
+const _tan = Teacher(id: 'tan', title: 'Ms.', name: 'Tan');
 const _cemerlang = SchoolClass(
   id: '4-cemerlang',
   name: '4 Cemerlang',
@@ -149,23 +149,20 @@ void main() {
       await _visibleTap(tester, _teacherField);
       expect(find.byType(SearchPickerPage<String>), findsOneWidget);
       expect(find.text('Choose a teacher'), findsOneWidget);
-      expect(find.text('Mr. Ali Contoh'), findsOneWidget);
+      expect(find.text('Mr. Ali'), findsOneWidget);
       expect(find.text('4 Cemerlang'), findsOneWidget);
-      expect(find.text('Ms. Tan Contoh'), findsOneWidget);
+      expect(find.text('Ms. Tan'), findsOneWidget);
       expect(find.text('No classes'), findsOneWidget);
 
       await tester.enterText(find.byKey(const Key('picker-search')), 'TAN');
       await tester.pump();
-      expect(find.text('Mr. Ali Contoh'), findsNothing);
-      await tester.tap(find.text('Ms. Tan Contoh'));
+      expect(find.text('Mr. Ali'), findsNothing);
+      await tester.tap(find.text('Ms. Tan'));
       await tester.pumpAndSettle();
 
       expect(find.byType(SearchPickerPage<String>), findsNothing);
       expect(
-        find.descendant(
-          of: _teacherField,
-          matching: find.text('Ms. Tan Contoh'),
-        ),
+        find.descendant(of: _teacherField, matching: find.text('Ms. Tan')),
         findsOneWidget,
       );
     });
@@ -187,15 +184,12 @@ void main() {
 
     testWidgets('closing the picker keeps the earlier choice', (tester) async {
       await _pump(tester);
-      await _pick(tester, _teacherField, 'Mr. Ali Contoh');
+      await _pick(tester, _teacherField, 'Mr. Ali');
       await _visibleTap(tester, _teacherField);
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(
-          of: _teacherField,
-          matching: find.text('Mr. Ali Contoh'),
-        ),
+        find.descendant(of: _teacherField, matching: find.text('Mr. Ali')),
         findsOneWidget,
       );
     });
@@ -205,7 +199,7 @@ void main() {
     await _pump(tester);
     await _visibleTap(tester, _classField);
     expect(find.text('Choose a class'), findsOneWidget);
-    expect(find.text('Class teacher: Mr. Ali Contoh'), findsOneWidget);
+    expect(find.text('Class teacher: Mr. Ali'), findsOneWidget);
     expect(find.text('No class teacher'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('picker-search')), 'bij');
     await tester.pump();
@@ -218,7 +212,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester);
-      await _pick(tester, _teacherField, 'Ms. Tan Contoh');
+      await _pick(tester, _teacherField, 'Ms. Tan');
       expect(_button(tester).onPressed, isNull);
       await _pick(tester, _classField, '5 Bijak');
       expect(_button(tester).onPressed, isNull);
@@ -230,41 +224,40 @@ void main() {
       tester,
     ) async {
       await _pump(tester);
-      await _fillAssign(tester, 'Mr. Ali Contoh', '4 Cemerlang');
+      await _fillAssign(tester, 'Mr. Ali', '4 Cemerlang');
       expect(_button(tester).onPressed, isNull);
       expect(
-        find.text(
-          'Mr. Ali Contoh is already the class teacher of 4 Cemerlang.',
-        ),
+        find.text('Mr. Ali is already the class teacher of 4 Cemerlang.'),
         findsOneWidget,
       );
     });
 
-    testWidgets('becomes Remove, and Remove needs only a class with a teacher', (
-      tester,
-    ) async {
-      await _pump(tester);
-      await _chooseAction(tester, 'Remove class teacher');
-      expect(find.widgetWithText(FilledButton, 'Remove'), findsOneWidget);
-      // The class's own teacher is the one removed.
-      expect(_teacherField, findsNothing);
+    testWidgets(
+      'becomes Remove, and Remove needs only a class with a teacher',
+      (tester) async {
+        await _pump(tester);
+        await _chooseAction(tester, 'Remove class teacher');
+        expect(find.widgetWithText(FilledButton, 'Remove'), findsOneWidget);
+        // The class's own teacher is the one removed.
+        expect(_teacherField, findsNothing);
 
-      await _pick(tester, _classField, '5 Bijak');
-      expect(_button(tester).onPressed, isNull);
-      expect(
-        find.text('5 Bijak has no class teacher to remove.'),
-        findsOneWidget,
-      );
+        await _pick(tester, _classField, '5 Bijak');
+        expect(_button(tester).onPressed, isNull);
+        expect(
+          find.text('5 Bijak has no class teacher to remove.'),
+          findsOneWidget,
+        );
 
-      await _pick(tester, _classField, '4 Cemerlang');
-      expect(_button(tester).onPressed, isNotNull);
-      expect(
-        find.text(
-          'Mr. Ali Contoh will no longer be the class teacher of 4 Cemerlang.',
-        ),
-        findsOneWidget,
-      );
-    });
+        await _pick(tester, _classField, '4 Cemerlang');
+        expect(_button(tester).onPressed, isNotNull);
+        expect(
+          find.text(
+            'Mr. Ali will no longer be the class teacher of 4 Cemerlang.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('saving', () {
@@ -272,11 +265,11 @@ void main() {
       tester,
     ) async {
       final s = await _pump(tester);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '5 Bijak');
+      await _fillAssign(tester, 'Ms. Tan', '5 Bijak');
       await _visibleTap(tester, _submit);
       expect(find.text('Assign class teacher?'), findsOneWidget);
       expect(
-        find.text('Assign Ms. Tan Contoh as class teacher of 5 Bijak?'),
+        find.text('Assign Ms. Tan as class teacher of 5 Bijak?'),
         findsOneWidget,
       );
       await _confirm(tester, 'Assign');
@@ -284,7 +277,7 @@ void main() {
       expect(s.teachers.assigned, [('5-bijak', 'tan')]);
       expect(s.classes['5-bijak']!.teacherId, 'tan');
       expect(
-        find.text('Ms. Tan Contoh is now the class teacher of 5 Bijak.'),
+        find.text('Ms. Tan is now the class teacher of 5 Bijak.'),
         findsOneWidget,
       );
       // The form starts again.
@@ -298,13 +291,13 @@ void main() {
       tester,
     ) async {
       final s = await _pump(tester);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '4 Cemerlang');
+      await _fillAssign(tester, 'Ms. Tan', '4 Cemerlang');
       await _visibleTap(tester, _submit);
       expect(find.text('Replace class teacher?'), findsOneWidget);
       expect(
         find.text(
-          '4 Cemerlang is currently assigned to Mr. Ali Contoh. '
-          'Replace with Ms. Tan Contoh?',
+          '4 Cemerlang is currently assigned to Mr. Ali. '
+          'Replace with Ms. Tan?',
         ),
         findsOneWidget,
       );
@@ -318,7 +311,7 @@ void main() {
 
     testWidgets('cancelling saves nothing and keeps the form', (tester) async {
       final s = await _pump(tester);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '4 Cemerlang');
+      await _fillAssign(tester, 'Ms. Tan', '4 Cemerlang');
       await _visibleTap(tester, _submit);
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -335,7 +328,7 @@ void main() {
       expect(find.text('Remove class teacher?'), findsOneWidget);
       expect(
         find.text(
-          'Remove Mr. Ali Contoh as class teacher of 4 Cemerlang? '
+          'Remove Mr. Ali as class teacher of 4 Cemerlang? '
           'The class will have no class teacher.',
         ),
         findsOneWidget,
@@ -355,7 +348,7 @@ void main() {
       final s = _services();
       s.teachers.writeGate = Completer();
       await _pump(tester, s);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '5 Bijak');
+      await _fillAssign(tester, 'Ms. Tan', '5 Bijak');
       await _visibleTap(tester, _submit);
       await tester.tap(find.widgetWithText(FilledButton, 'Assign').last);
       await tester.pump();
@@ -371,7 +364,7 @@ void main() {
       final s = _services();
       s.teachers.writeError = 'unavailable';
       await _pump(tester, s);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '5 Bijak');
+      await _fillAssign(tester, 'Ms. Tan', '5 Bijak');
       await _visibleTap(tester, _submit);
       await _confirm(tester, 'Assign');
       expect(
@@ -393,13 +386,13 @@ void main() {
 
   testWidgets('follows changes made elsewhere', (tester) async {
     final s = await _pump(tester);
-    await _fillAssign(tester, 'Ms. Tan Contoh', '5 Bijak');
+    await _fillAssign(tester, 'Ms. Tan', '5 Bijak');
     // Another admin assigns the class first.
     await s.teachers.assignClassTeacher(classId: '5-bijak', teacherId: 'tan');
     await tester.pumpAndSettle();
     expect(_button(tester).onPressed, isNull);
     expect(
-      find.text('Ms. Tan Contoh is already the class teacher of 5 Bijak.'),
+      find.text('Ms. Tan is already the class teacher of 5 Bijak.'),
       findsOneWidget,
     );
   });
@@ -447,10 +440,10 @@ void main() {
           hasTapAction: true,
         ),
       );
-      await _pick(tester, _teacherField, 'Mr. Ali Contoh');
+      await _pick(tester, _teacherField, 'Mr. Ali');
       expect(
         tester.getSemantics(_teacherField),
-        isSemantics(label: 'Teacher', value: 'Mr. Ali Contoh, 4 Cemerlang'),
+        isSemantics(label: 'Teacher', value: 'Mr. Ali, 4 Cemerlang'),
       );
       semantics.dispose();
     });
@@ -460,7 +453,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       await _pump(tester);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '4 Cemerlang');
+      await _fillAssign(tester, 'Ms. Tan', '4 Cemerlang');
       await _visibleTap(tester, _submit);
       expect(
         find.semantics.byPredicate(
@@ -482,7 +475,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester);
-      await _fillAssign(tester, 'Ms. Tan Contoh', '4 Cemerlang');
+      await _fillAssign(tester, 'Ms. Tan', '4 Cemerlang');
       for (final field in [_teacherField, _classField, _submit]) {
         expect(tester.getSize(field).height, greaterThanOrEqualTo(48));
       }
@@ -501,7 +494,7 @@ void main() {
         testWidgets('no overflow at $size, text x$scale', (tester) async {
           setScreen(tester, size, textScale: scale);
           await _pump(tester);
-          await _fillAssign(tester, 'Ms. Tan Contoh', '4 Cemerlang');
+          await _fillAssign(tester, 'Ms. Tan', '4 Cemerlang');
           await tester.ensureVisible(find.byKey(const Key('action-field')));
           await tester.pumpAndSettle();
           expect(_submit.hitTestable(), findsOneWidget);
@@ -526,7 +519,7 @@ void main() {
           painter.dispose();
 
           await _visibleTap(tester, _teacherField);
-          expect(find.text('Mr. Ali Contoh'), findsOneWidget);
+          expect(find.text('Mr. Ali'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }
@@ -539,7 +532,7 @@ void main() {
     final s = _services(
       teachers: const [
         _ali,
-        Teacher(id: 'teacher-1', title: 'Ms.', name: 'Aina Contoh'),
+        Teacher(id: 'teacher-1', title: 'Ms.', name: 'Aina'),
       ],
     );
     await pumpApp(

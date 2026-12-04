@@ -18,16 +18,16 @@ import '../services/teacher_service.dart';
 abstract final class MockAttendance {
   static const _admin = 'sample-admin';
 
-  /// Invented sample teachers ("Contoh" is Malay for "example"), with the
-  /// classes each is class teacher of. Ms. Aina has none yet.
+  /// Invented sample teachers, with the classes each is class teacher of.
+  /// Ms. Aina has none yet.
   static const _teachers = [
-    ('sample-ali', 'Mr.', 'Ali Contoh', ['5-bijak', '4-cerdik']),
-    ('sample-tan', 'Ms.', 'Tan Contoh', ['5-mesra']),
-    ('sample-siti', 'Mdm.', 'Siti Contoh', ['5-jujur', '4-mesra']),
-    ('sample-jong', 'Mr.', 'Jong Contoh', ['4-setia']),
-    ('sample-lina', 'Ms.', 'Lina Contoh', ['5-cerdik']),
-    ('sample-ravi', 'Dr.', 'Ravi Contoh', ['5-setia']),
-    ('sample-aina', 'Ms.', 'Aina Contoh', <String>[]),
+    ('sample-ali', 'Mr.', 'Ali', ['5-bijak', '4-cerdik']),
+    ('sample-tan', 'Ms.', 'Tan', ['5-mesra']),
+    ('sample-siti', 'Mdm.', 'Siti', ['5-jujur', '4-mesra']),
+    ('sample-jong', 'Mr.', 'Jong', ['4-setia']),
+    ('sample-lina', 'Ms.', 'Lina', ['5-cerdik']),
+    ('sample-ravi', 'Dr.', 'Ravi', ['5-setia']),
+    ('sample-aina', 'Ms.', 'Aina', <String>[]),
   ];
 
   static final teachers = [

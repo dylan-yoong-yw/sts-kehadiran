@@ -4,7 +4,7 @@ import '../core/theme.dart';
 import 'attendance_widgets.dart';
 
 /// A form field that shows the chosen value and opens a picker when tapped,
-/// e.g. "Teacher: Ms. Tan Contoh". Announced as one button with its label
+/// e.g. "Teacher: Ms. Tan". Announced as one button with its label
 /// and value.
 class PickerField extends StatelessWidget {
   const PickerField({
@@ -83,7 +83,7 @@ class PickerOption<T> {
 
   final T value;
 
-  /// Shown and searched, e.g. "Ms. Tan Contoh".
+  /// Shown and searched, e.g. "Ms. Tan".
   final String title;
 
   /// e.g. "4 Cemerlang, 5 Bijak".

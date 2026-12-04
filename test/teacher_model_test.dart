@@ -5,13 +5,13 @@ void main() {
   test('reads a teacher profile', () {
     final teacher = Teacher.fromMap('uid-1', {
       'title': 'Ms.',
-      'name': 'Tan Contoh',
+      'name': 'Tan',
       'email': 'tan@example.com',
       'role': 'teacher',
       'classIds': ['4-cemerlang', ' 5-bijak '],
     });
     expect(teacher.id, 'uid-1');
-    expect(teacher.displayName, 'Ms. Tan Contoh');
+    expect(teacher.displayName, 'Ms. Tan');
     expect(teacher.classIds, ['4-cemerlang', '5-bijak']);
   });
 
@@ -27,15 +27,15 @@ void main() {
   });
 
   test('matches a search by title or name, ignoring case', () {
-    const teacher = Teacher(id: 'u', title: 'Mr.', name: 'Ali Contoh');
-    for (final query in ['', 'ali', 'CONTOH', ' mr. ali ', 'li co']) {
+    const teacher = Teacher(id: 'u', title: 'Mr.', name: 'Ali');
+    for (final query in ['', 'ali', 'ALI', ' mr. ali ', 'r. a']) {
       expect(teacher.matches(query), isTrue, reason: query);
     }
     expect(teacher.matches('tan'), isFalse);
   });
 
   test('withClassIds changes only the classes', () {
-    const teacher = Teacher(id: 'u', title: 'Mr.', name: 'Ali Contoh');
+    const teacher = Teacher(id: 'u', title: 'Mr.', name: 'Ali');
     final updated = teacher.withClassIds(['5-bijak']);
     expect(updated.classIds, ['5-bijak']);
     expect(updated.displayName, teacher.displayName);
