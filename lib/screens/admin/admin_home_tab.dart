@@ -19,11 +19,13 @@ class AdminHomeTab extends StatelessWidget {
   final String adminName;
   final DateTime now;
 
-  /// Switches to the Attendance Submission tab.
+  /// Opens the day's attendance submissions, in the Submissions tab.
   final VoidCallback onOpenSubmissions;
 
-  static const quickActions = [
-    (Icons.fact_check_rounded, 'View Attendance Submission'),
+  static const viewSubmissions = 'View Attendance Submission';
+
+  /// Quick Actions not built yet, which open a placeholder page.
+  static const _placeholderActions = [
     // Parent/guardian contact for absences (FR-02).
     (Icons.contact_phone_rounded, 'Contact Parents'),
     (Icons.groups, 'Manage Classes'),
@@ -66,7 +68,12 @@ class AdminHomeTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 QuickActionsGrid(
                   actions: [
-                    for (final (icon, label) in quickActions)
+                    QuickAction(
+                      icon: Icons.fact_check_rounded,
+                      label: viewSubmissions,
+                      onTap: onOpenSubmissions,
+                    ),
+                    for (final (icon, label) in _placeholderActions)
                       QuickAction(
                         icon: icon,
                         label: label,

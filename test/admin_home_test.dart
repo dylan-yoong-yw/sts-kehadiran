@@ -8,6 +8,9 @@ import 'package:sts_kehadiran/core/date_format.dart';
 import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/admin_agenda.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
+import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
+import 'package:sts_kehadiran/services/attendance_service.dart';
+import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
@@ -15,6 +18,7 @@ import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_admin_agenda_service.dart';
 import 'fakes/fake_auth_service.dart';
+import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
 /// Wednesday, as in the design.
@@ -37,13 +41,21 @@ Widget _adminApp({
   AdminAgendaService agenda = const MockAdminAgendaService(),
   AuthService? auth,
   DateTime Function()? now,
-}) => Provider<AdminAgendaService>.value(
-  value: agenda,
+}) => MultiProvider(
+  providers: [
+    Provider<AdminAgendaService>.value(value: agenda),
+    Provider<AttendanceService>.value(value: fakeAttendance()),
+    Provider<ClassService>.value(value: fakeClasses()),
+  ],
   child: AuthScope(
     service: auth ?? FakeAuthService.signedIn(),
     child: MaterialApp(
       theme: AppTheme.light(),
-      home: AdminShell(adminName: 'Mr. Adam', now: now ?? () => _wednesday),
+      home: AdminShell(
+        adminUid: testAdminUid,
+        adminName: 'Mr. Adam',
+        now: now ?? () => _wednesday,
+      ),
     ),
   ),
 );
@@ -142,7 +154,7 @@ void main() {
         value: const MockAdminAgendaService(),
         child: MaterialApp(
           theme: AppTheme.light(),
-          home: const AdminShell(adminName: 'Mr. Adam'),
+          home: const AdminShell(adminUid: testAdminUid, adminName: 'Mr. Adam'),
         ),
       ),
     );
@@ -205,7 +217,9 @@ void main() {
     });
   });
 
-  testWidgets('"Go to Attendance Submission" opens that tab', (tester) async {
+  testWidgets('"Go to Attendance Submission" opens today’s submissions', (
+    tester,
+  ) async {
     await _pumpAdmin(tester);
     final button = find.byKey(const Key('go-to-submissions'));
     expect(tester.getSize(button).height, greaterThanOrEqualTo(56));
@@ -213,13 +227,26 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(_navigationBar(tester).selectedIndex, 1);
-    expect(
-      find.text('Attendance Submission is under development.').hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
+    expect(find.text('Today’s submission'), findsOneWidget);
   });
 
-  for (final action in _quickActions) {
+  testWidgets('"View Attendance Submission" opens today’s submissions', (
+    tester,
+  ) async {
+    await _pumpAdmin(tester);
+    final tile = find.ancestor(
+      of: find.text('View Attendance Submission'),
+      matching: find.byType(QuickActionTile),
+    );
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(_navigationBar(tester).selectedIndex, 1);
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
+  });
+
+  for (final action in _quickActions.skip(1)) {
     testWidgets('$action opens a placeholder page and returns', (tester) async {
       await _pumpAdmin(tester);
       final tile = find.ancestor(
@@ -263,11 +290,7 @@ void main() {
     }
   });
 
-  for (final (i, title) in [
-    (1, 'Attendance Submission'),
-    (2, 'Classes'),
-    (3, 'Profile'),
-  ]) {
+  for (final (i, title) in [(2, 'Classes'), (3, 'Profile')]) {
     testWidgets('The ${_tabs[i]} tab shows its placeholder and returns Home', (
       tester,
     ) async {

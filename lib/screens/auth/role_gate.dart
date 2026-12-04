@@ -56,7 +56,10 @@ class _RoleSwitch extends StatelessWidget {
           teacherName: _nameFor(profile!, 'Teacher'),
           hasClasses: profile.classIds.isNotEmpty,
         ),
-        UserRole.admin => AdminShell(adminName: _nameFor(profile!, 'Admin')),
+        UserRole.admin => AdminShell(
+          adminUid: user.uid,
+          adminName: _nameFor(profile!, 'Admin'),
+        ),
         null => const AccountNotSetUpScreen(),
       },
     };
