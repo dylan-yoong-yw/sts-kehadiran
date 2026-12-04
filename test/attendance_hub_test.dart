@@ -7,6 +7,7 @@ import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/admin/attendance_hub_screen.dart';
 import 'package:sts_kehadiran/screens/admin/register_screen.dart';
+import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
@@ -122,6 +123,35 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(TeacherAssignmentScreen), findsNothing);
+    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('"Remove teacher from class" opens its screen and returns', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    await _openTab(tester);
+    final button = find.byKey(const Key('remove-teacher'));
+    expect(find.text('Remove teacher from class'), findsOneWidget);
+    // Below the other two, the same size.
+    expect(
+      tester.getTopLeft(button).dy,
+      greaterThan(
+        tester.getTopLeft(find.byKey(const Key('assign-teacher'))).dy,
+      ),
+    );
+    expect(
+      tester.getSize(button),
+      tester.getSize(find.byKey(const Key('assign-teacher'))),
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(RemoveClassTeacherScreen), findsOneWidget);
+    expect(_navBar, findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(RemoveClassTeacherScreen), findsNothing);
     expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
   });
 
@@ -256,12 +286,11 @@ void main() {
         setScreen(tester, size, textScale: scale);
         await _pumpShell(tester);
         await _openTab(tester);
-        await tester.ensureVisible(find.byKey(const Key('assign-teacher')));
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('assign-teacher')).hitTestable(),
-          findsOneWidget,
-        );
+        for (final key in ['assign-teacher', 'remove-teacher']) {
+          await tester.ensureVisible(find.byKey(Key(key)));
+          await tester.pumpAndSettle();
+          expect(find.byKey(Key(key)).hitTestable(), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
     }

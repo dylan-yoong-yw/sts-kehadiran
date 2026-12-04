@@ -49,7 +49,9 @@ class PickerField extends StatelessWidget {
           isEmpty: value == null,
           decoration: InputDecoration(
             labelText: label,
-            hintText: hint,
+            // Only while empty: a hidden hint still takes its height, which
+            // left a gap under the value with large text.
+            hintText: value == null ? hint : null,
             floatingLabelBehavior: FloatingLabelBehavior.always,
             suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
             constraints: const BoxConstraints(minHeight: 56),

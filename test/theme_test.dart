@@ -76,6 +76,11 @@ void main() {
       contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
       greaterThanOrEqualTo(4.5),
     );
+    // The destructive "Remove" button.
+    expect(
+      contrast(theme.colorScheme.onError, theme.colorScheme.error),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 
   group('login and sign-up', () {
