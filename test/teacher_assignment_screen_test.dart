@@ -80,12 +80,6 @@ Future<void> _pick(WidgetTester tester, Finder field, String option) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _chooseAction(WidgetTester tester, String label) async {
-  await _visibleTap(tester, find.byKey(const Key('action-field')));
-  await tester.tap(find.text(label).last);
-  await tester.pumpAndSettle();
-}
-
 FilledButton _button(WidgetTester tester) =>
     tester.widget<FilledButton>(_submit);
 
@@ -97,7 +91,6 @@ Future<void> _fillAssign(
 ) async {
   await _pick(tester, _teacherField, teacher);
   await _pick(tester, _classField, className);
-  await _chooseAction(tester, 'Assign as class teacher');
 }
 
 Future<void> _confirm(WidgetTester tester, String action) async {
@@ -119,7 +112,6 @@ void main() {
     expect(find.text('Teacher assignment'), findsOneWidget);
     expect(find.text('Type in a teacher’s name or choose…'), findsOneWidget);
     expect(find.text('Type in a class name or choose…'), findsOneWidget);
-    expect(find.text('Choose an action…'), findsOneWidget);
     expect(
       find.text('Teacher not listed? Ask them to sign up in the app first.'),
       findsOneWidget,
@@ -129,16 +121,13 @@ void main() {
     expect(_button(tester).onPressed, isNull);
   });
 
-  testWidgets('the Action picker offers only assign and remove', (
+  testWidgets('has no Action field: removing is a separate screen', (
     tester,
   ) async {
     await _pump(tester);
-    await _visibleTap(tester, find.byKey(const Key('action-field')));
-    expect(find.text('Assign as class teacher').last, findsOneWidget);
-    expect(find.text('Remove class teacher').last, findsOneWidget);
-    for (final unbuilt in ['Temporary', 'Substitute', 'Subtitute']) {
-      expect(find.textContaining(unbuilt), findsNothing);
-    }
+    expect(find.byKey(const Key('action-field')), findsNothing);
+    expect(find.textContaining('Action'), findsNothing);
+    expect(find.textContaining('Remove'), findsNothing);
   });
 
   group('teacher picker', () {
@@ -208,15 +197,13 @@ void main() {
   });
 
   group('the button', () {
-    testWidgets('enables only once teacher, class and action are chosen', (
+    testWidgets('enables only once teacher and class are chosen', (
       tester,
     ) async {
       await _pump(tester);
       await _pick(tester, _teacherField, 'Ms. Tan');
       expect(_button(tester).onPressed, isNull);
       await _pick(tester, _classField, '5 Bijak');
-      expect(_button(tester).onPressed, isNull);
-      await _chooseAction(tester, 'Assign as class teacher');
       expect(_button(tester).onPressed, isNotNull);
     });
 
@@ -231,33 +218,6 @@ void main() {
         findsOneWidget,
       );
     });
-
-    testWidgets(
-      'becomes Remove, and Remove needs only a class with a teacher',
-      (tester) async {
-        await _pump(tester);
-        await _chooseAction(tester, 'Remove class teacher');
-        expect(find.widgetWithText(FilledButton, 'Remove'), findsOneWidget);
-        // The class's own teacher is the one removed.
-        expect(_teacherField, findsNothing);
-
-        await _pick(tester, _classField, '5 Bijak');
-        expect(_button(tester).onPressed, isNull);
-        expect(
-          find.text('5 Bijak has no class teacher to remove.'),
-          findsOneWidget,
-        );
-
-        await _pick(tester, _classField, '4 Cemerlang');
-        expect(_button(tester).onPressed, isNotNull);
-        expect(
-          find.text(
-            'Mr. Ali will no longer be the class teacher of 4 Cemerlang.',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
   });
 
   group('saving', () {
@@ -283,7 +243,6 @@ void main() {
       // The form starts again.
       expect(find.text('Type in a teacher’s name or choose…'), findsOneWidget);
       expect(find.text('Type in a class name or choose…'), findsOneWidget);
-      expect(find.text('Choose an action…'), findsOneWidget);
       expect(_button(tester).onPressed, isNull);
     });
 
@@ -318,30 +277,6 @@ void main() {
       expect(s.teachers.assigned, isEmpty);
       expect(s.classes['4-cemerlang']!.teacherId, 'ali');
       expect(_button(tester).onPressed, isNotNull);
-    });
-
-    testWidgets('removes the class teacher after confirming', (tester) async {
-      final s = await _pump(tester);
-      await _chooseAction(tester, 'Remove class teacher');
-      await _pick(tester, _classField, '4 Cemerlang');
-      await _visibleTap(tester, _submit);
-      expect(find.text('Remove class teacher?'), findsOneWidget);
-      expect(
-        find.text(
-          'Remove Mr. Ali as class teacher of 4 Cemerlang? '
-          'The class will have no class teacher.',
-        ),
-        findsOneWidget,
-      );
-      await _confirm(tester, 'Remove');
-
-      expect(s.teachers.removed, ['4-cemerlang']);
-      expect(s.classes['4-cemerlang']!.teacherId, isNull);
-      expect(s.teachers['ali']!.classIds, isEmpty);
-      expect(
-        find.text('4 Cemerlang no longer has a class teacher.'),
-        findsOneWidget,
-      );
     });
 
     testWidgets('shows a busy button while saving', (tester) async {
@@ -495,28 +430,9 @@ void main() {
           setScreen(tester, size, textScale: scale);
           await _pump(tester);
           await _fillAssign(tester, 'Ms. Tan', '4 Cemerlang');
-          await tester.ensureVisible(find.byKey(const Key('action-field')));
+          await tester.ensureVisible(_classField);
           await tester.pumpAndSettle();
           expect(_submit.hitTestable(), findsOneWidget);
-          // The chosen action is shown in full, not cut off.
-          final action = find.descendant(
-            of: find.byKey(const Key('action-field')),
-            matching: find.text('Assign as class teacher'),
-          );
-          final shown = tester.getRect(action);
-          final field = tester.getRect(find.byKey(const Key('action-field')));
-          expect(field.top, lessThanOrEqualTo(shown.top));
-          expect(field.bottom, greaterThanOrEqualTo(shown.bottom));
-          final painter = TextPainter(
-            text: TextSpan(
-              text: 'Assign as class teacher',
-              style: tester.widget<Text>(action).style,
-            ),
-            textScaler: TextScaler.linear(scale),
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: shown.width);
-          expect(shown.height, greaterThanOrEqualTo(painter.height - 1));
-          painter.dispose();
 
           await _visibleTap(tester, _teacherField);
           expect(find.text('Mr. Ali'), findsOneWidget);
