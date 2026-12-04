@@ -99,13 +99,41 @@ void main() {
     }
   });
 
-  test('the in-app sample matches the home design: 3 and 2', () async {
-    final now = DateTime(2026, 10, 21, 10);
-    final sample = LiveAdminAgendaService(
-      attendance: MockAttendanceService(now: () => now),
-      classes: MockClassService(),
-      now: () => now,
+  test('says how many assigned classes have submitted, live', () async {
+    final progress = <String?>[];
+    service.watchToday().listen(
+      (agenda) => progress.add(agenda.progress?.text),
     );
-    expect(_counts(await sample.watchToday().first), (3, 2));
+    await _flush();
+    attendance.put(testRegister('5-mesra'));
+    await _flush();
+    expect(progress, [
+      '1 of 4 classes submitted today',
+      '2 of 4 classes submitted today',
+    ]);
   });
+
+  test('has no progress line when no class has a teacher', () async {
+    final none = LiveAdminAgendaService(
+      attendance: attendance,
+      classes: FakeClassService(),
+      now: () => testNow,
+    );
+    expect((await none.watchToday().first).progress, isNull);
+  });
+
+  test(
+    'the in-app sample: 6 of 8 submitted, 3 to process, 2 missing',
+    () async {
+      final now = DateTime(2026, 10, 21, 10);
+      final sample = LiveAdminAgendaService(
+        attendance: MockAttendanceService(now: () => now),
+        classes: MockClassService(),
+        now: () => now,
+      );
+      final agenda = await sample.watchToday().first;
+      expect(_counts(agenda), (3, 2));
+      expect(agenda.progress?.text, '6 of 8 classes submitted today');
+    },
+  );
 }

@@ -63,16 +63,22 @@ class _AgendaCardState extends State<AgendaCard> {
                   }
                   final agenda = snapshot.data;
                   if (agenda == null) return const _AgendaLoading();
+                  final progress = agenda.progress;
                   final items = agenda.pending;
-                  if (items.isEmpty) {
-                    return const _AgendaLine(
-                      icon: Icons.check_circle_rounded,
-                      text: 'Nothing needs your attention right now.',
-                    );
-                  }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (progress != null)
+                        _AgendaLine(
+                          key: const Key('agenda-progress'),
+                          icon: Icons.fact_check_outlined,
+                          text: progress.text,
+                        ),
+                      if (items.isEmpty)
+                        const _AgendaLine(
+                          icon: Icons.check_circle_rounded,
+                          text: 'Nothing needs your attention right now.',
+                        ),
                       for (final item in items)
                         _AgendaLine(
                           key: ValueKey(item.kind),

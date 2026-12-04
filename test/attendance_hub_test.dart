@@ -196,12 +196,14 @@ void main() {
     // 5 Bijak has submitted; 5 Mesra, 5 Jujur and 5 Setia have not.
     final attendance = fakeAttendance();
     await _pumpShell(tester, attendance: attendance);
+    expect(find.text('1 of 4 classes submitted today'), findsOneWidget);
     expect(find.text('1 register awaiting processing'), findsOneWidget);
     expect(find.text('3 classes not yet submitted today'), findsOneWidget);
 
     // A teacher submits.
     attendance.put(testRegister('5-mesra'));
     await tester.pump();
+    expect(find.text('2 of 4 classes submitted today'), findsOneWidget);
     expect(find.text('2 registers awaiting processing'), findsOneWidget);
     expect(find.text('2 classes not yet submitted today'), findsOneWidget);
   });

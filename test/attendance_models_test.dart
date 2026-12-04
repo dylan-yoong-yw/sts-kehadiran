@@ -261,6 +261,25 @@ void main() {
       expect(day.notSubmitted.map((c) => c.name), ['4 Setia', '5 Setia']);
     });
 
+    test('counts how many of the assigned classes have submitted', () {
+      final day = DaySubmissions.from(
+        [
+          _register('c1'),
+          // A class with no teacher is listed but not counted.
+          _register('c4'),
+        ],
+        const [
+          SchoolClass(id: 'c1', name: '5 Bijak', teacherId: 't1'),
+          SchoolClass(id: 'c2', name: '4 Setia', teacherId: 't2'),
+          SchoolClass(id: 'c3', name: '5 Setia', teacherId: 't3'),
+          SchoolClass(id: 'c4', name: '1 Amanah'),
+        ],
+      );
+      expect(day.registers, hasLength(2));
+      expect(day.expectedCount, 3);
+      expect(day.submittedCount, 1);
+    });
+
     test('keeps a register whose class has since been removed', () {
       final day = DaySubmissions.from([_register('gone')], const []);
       expect(day.registers.single.classId, 'gone');

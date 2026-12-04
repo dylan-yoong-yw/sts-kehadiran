@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/core/date_format.dart';
 import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/admin_agenda.dart';
+import 'package:sts_kehadiran/models/school_class.dart';
+import 'package:sts_kehadiran/models/day_submissions.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
@@ -110,6 +112,33 @@ void main() {
       expect(sampleAgenda.items.map((item) => item.text), _agendaItems);
     });
 
+    test('says how many classes have submitted', () {
+      expect(
+        const SubmissionProgress(submitted: 6, expected: 8).text,
+        '6 of 8 classes submitted today',
+      );
+      expect(
+        const SubmissionProgress(submitted: 0, expected: 1).text,
+        '0 of 1 class submitted today',
+      );
+    });
+
+    test('is counted from the day’s submissions', () {
+      final agenda = AdminAgenda.forDay(
+        DaySubmissions.from(const [], const [
+          SchoolClass(id: 'c1', name: '5 Bijak', teacherId: 't1'),
+          SchoolClass(id: 'c2', name: '1 Amanah'),
+        ]),
+      );
+      expect(agenda.progress?.text, '0 of 1 class submitted today');
+      expect(agenda.pending.single.text, '1 class not yet submitted today');
+      // No class has a teacher, so none is expected to submit.
+      expect(
+        AdminAgenda.forDay(DaySubmissions.from(const [], const [])).progress,
+        isNull,
+      );
+    });
+
     test('leaves out items with nothing to do', () {
       const agenda = AdminAgenda([
         AgendaItem(kind: AgendaItemKind.awaitingProcessing, count: 0),
@@ -129,7 +158,7 @@ void main() {
     expect(find.text('Hello, Mr. Adam'), findsOneWidget);
     expect(find.text('Wednesday, 21 October 2026'), findsOneWidget);
     expect(find.text('Today’s agenda'), findsOneWidget);
-    for (final item in _agendaItems) {
+    for (final item in ['6 of 8 classes submitted today', ..._agendaItems]) {
       expect(find.text(item), findsOneWidget);
       // Body text is at least 16 sp.
       final style = tester.widget<Text>(find.text(item)).style!;
@@ -189,12 +218,19 @@ void main() {
     testWidgets('says when nothing needs attention', (tester) async {
       final agenda = FakeAdminAgendaService();
       await _pumpAdmin(tester, agenda: agenda);
-      agenda.emit(const AdminAgenda([]));
+      agenda.emit(
+        const AdminAgenda(
+          [],
+          progress: SubmissionProgress(submitted: 8, expected: 8),
+        ),
+      );
       await tester.pump();
       expect(
         find.text('Nothing needs your attention right now.'),
         findsOneWidget,
       );
+      // How many submitted stays visible.
+      expect(find.text('8 of 8 classes submitted today'), findsOneWidget);
     });
 
     testWidgets('updates when the counts change', (tester) async {

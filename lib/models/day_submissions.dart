@@ -4,7 +4,7 @@ import 'school_class.dart';
 /// What the admin sees for one day (FR-05): the registers submitted, and
 /// the classes still expected to submit one.
 class DaySubmissions {
-  DaySubmissions._(this.registers, this.notSubmitted);
+  DaySubmissions._(this.registers, this.notSubmitted, this.expectedCount);
 
   /// Sorts [registers] for the admin and finds the assigned [classes] with
   /// no register among them.
@@ -19,14 +19,13 @@ class DaySubmissions {
         return _byName(a.className, b.className);
       });
     final submittedIds = {for (final register in sorted) register.classId};
-    final missing =
-        classes
-            .where((c) => c.isAssigned && !submittedIds.contains(c.id))
-            .toList()
-          ..sort((a, b) => _byName(a.name, b.name));
+    final assigned = classes.where((c) => c.isAssigned).toList();
+    final missing = assigned.where((c) => !submittedIds.contains(c.id)).toList()
+      ..sort((a, b) => _byName(a.name, b.name));
     return DaySubmissions._(
       List.unmodifiable(sorted),
       List.unmodifiable(missing),
+      assigned.length,
     );
   }
 
@@ -35,6 +34,13 @@ class DaySubmissions {
 
   /// Classes with a teacher but no register for the day, by name.
   final List<SchoolClass> notSubmitted;
+
+  /// How many classes have a teacher, so are expected to submit.
+  final int expectedCount;
+
+  /// How many of the [expectedCount] classes have submitted. Registers from
+  /// classes with no teacher are listed but not counted here.
+  int get submittedCount => expectedCount - notSubmitted.length;
 
   /// How many registers still need keying into the school system.
   int get awaitingProcessing => registers.where((r) => !r.isProcessed).length;

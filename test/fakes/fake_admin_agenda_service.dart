@@ -26,12 +26,12 @@ class FakeAdminAgendaService implements AdminAgendaService {
       _controllers.last.addError(error);
 }
 
-/// The agenda in the admin home design: 3 registers awaiting processing and
-/// 2 classes not yet submitted.
+/// The agenda of the in-app sample: 6 of 8 classes submitted, 3 registers
+/// awaiting processing and 2 classes not yet submitted.
 const sampleAgenda = AdminAgenda([
   AgendaItem(kind: AgendaItemKind.awaitingProcessing, count: 3),
   AgendaItem(kind: AgendaItemKind.notSubmitted, count: 2),
-]);
+], progress: SubmissionProgress(submitted: 6, expected: 8));
 
 /// [AdminAgendaService] that always emits [agenda] straight away.
 class FixedAdminAgendaService implements AdminAgendaService {
