@@ -1,16 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../services/teacher_service.dart';
 import '../../models/school_class.dart';
 import '../../models/teacher.dart';
-import '../../services/class_service.dart';
-import '../../services/teacher_service.dart';
 import '../../widgets/attendance_widgets.dart';
 import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
+import 'class_teacher_common.dart';
 
 /// What the admin wants to do with the chosen class.
 enum AssignmentAction {
@@ -42,78 +39,15 @@ class TeacherAssignmentScreen extends StatefulWidget {
       _TeacherAssignmentScreenState();
 }
 
-class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
-  StreamSubscription<List<Teacher>>? _teachersSub;
-  StreamSubscription<List<SchoolClass>>? _classesSub;
-  List<Teacher>? _teachers;
-  List<SchoolClass>? _classes;
-  Object? _error;
-
+class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
+    with ClassTeacherData {
   String? _teacherId;
   String? _classId;
   AssignmentAction? _action;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _listen();
-  }
-
-  @override
-  void dispose() {
-    _teachersSub?.cancel();
-    _classesSub?.cancel();
-    super.dispose();
-  }
-
-  void _onError(Object error) {
-    debugPrint('Could not load teachers or classes: $error');
-    if (mounted) setState(() => _error = error);
-  }
-
-  void _listen() {
-    _teachersSub?.cancel();
-    _classesSub?.cancel();
-    _teachers = null;
-    _classes = null;
-    _error = null;
-    _teachersSub = context.read<TeacherService>().watchTeachers().listen(
-      (teachers) => setState(() => _teachers = teachers),
-      onError: _onError,
-    );
-    _classesSub = context.read<ClassService>().watchClasses().listen(
-      (classes) => setState(() => _classes = classes),
-      onError: _onError,
-    );
-  }
 
   // The chosen items, looked up in the latest lists so they stay current.
-  Teacher? get _teacher =>
-      _teachers?.where((t) => t.id == _teacherId).firstOrNull;
-  SchoolClass? get _class =>
-      _classes?.where((c) => c.id == _classId).firstOrNull;
-
-  /// How a class's teacher is named; their uid is never shown.
-  String _teacherName(String uid) =>
-      _teachers?.where((t) => t.id == uid).firstOrNull?.displayName ??
-      'a teacher who is no longer listed';
-
-  /// The classes [teacher] is class teacher of, by name.
-  String _classesOf(Teacher teacher) {
-    final names = [
-      for (final c in _classes ?? const <SchoolClass>[])
-        if (c.teacherId == teacher.id) c.name,
-    ];
-    return names.isEmpty ? 'No classes' : names.join(', ');
-  }
-
-  String _classTeacherOf(SchoolClass schoolClass) {
-    final uid = schoolClass.teacherId;
-    return uid == null
-        ? 'No class teacher'
-        : 'Class teacher: ${_teacherName(uid)}';
-  }
+  Teacher? get _teacher => teacherById(_teacherId);
+  SchoolClass? get _class => classById(_classId);
 
   /// Why the save button is disabled, or what saving will change; null
   /// when there is nothing to say yet.
@@ -130,7 +64,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
         final uid = schoolClass.teacherId;
         return uid == null
             ? '${schoolClass.name} has no class teacher to remove.'
-            : '${_teacherName(uid)} will no longer be the class teacher of '
+            : '${teacherName(uid)} will no longer be the class teacher of '
                   '${schoolClass.name}.';
       case null:
     }
@@ -139,7 +73,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
 
   bool get _canSave {
     final schoolClass = _class;
-    if (_saving || schoolClass == null) return false;
+    if (saving || schoolClass == null) return false;
     return switch (_action) {
       AssignmentAction.assign =>
         _teacher != null && schoolClass.teacherId != _teacherId,
@@ -149,7 +83,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
   }
 
   Future<void> _pickTeacher() async {
-    final teachers = _teachers ?? const <Teacher>[];
+    final list = teachers ?? const <Teacher>[];
     final id = await SearchPickerPage.open<String>(
       Navigator.of(context),
       title: 'Choose a teacher',
@@ -157,11 +91,11 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
       emptyMessage: 'No teachers have signed up yet.',
       selected: _teacherId,
       options: [
-        for (final teacher in teachers)
+        for (final teacher in list)
           PickerOption(
             value: teacher.id,
             title: teacher.displayName,
-            subtitle: _classesOf(teacher),
+            subtitle: classesOf(teacher),
           ),
       ],
     );
@@ -169,7 +103,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
   }
 
   Future<void> _pickClass() async {
-    final classes = _classes ?? const <SchoolClass>[];
+    final list = classes ?? const <SchoolClass>[];
     final id = await SearchPickerPage.open<String>(
       Navigator.of(context),
       title: 'Choose a class',
@@ -177,11 +111,11 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
       emptyMessage: 'No classes yet.',
       selected: _classId,
       options: [
-        for (final schoolClass in classes)
+        for (final schoolClass in list)
           PickerOption(
             value: schoolClass.id,
             title: schoolClass.name,
-            subtitle: _classTeacherOf(schoolClass),
+            subtitle: classTeacherOf(schoolClass),
           ),
       ],
     );
@@ -235,30 +169,6 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
     if (action != null && mounted) setState(() => _action = action);
   }
 
-  Future<bool> _confirm({
-    required String title,
-    required String message,
-    required String action,
-  }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
   Future<void> _save() async {
     final schoolClass = _class, teacher = _teacher, action = _action;
     if (schoolClass == null || action == null) return;
@@ -271,18 +181,18 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
       case AssignmentAction.assign:
         if (teacher == null) return;
         confirmed = previous == null
-            ? await _confirm(
+            ? await confirm(
                 title: 'Assign class teacher?',
                 message:
                     'Assign ${teacher.displayName} as class teacher of '
                     '${schoolClass.name}?',
                 action: 'Assign',
               )
-            : await _confirm(
+            : await confirm(
                 title: 'Replace class teacher?',
                 message:
                     '${schoolClass.name} is currently assigned to '
-                    '${_teacherName(previous)}. Replace with '
+                    '${teacherName(previous)}. Replace with '
                     '${teacher.displayName}?',
                 action: 'Replace',
               );
@@ -295,10 +205,10 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
         );
       case AssignmentAction.remove:
         if (previous == null) return;
-        confirmed = await _confirm(
+        confirmed = await confirm(
           title: 'Remove class teacher?',
           message:
-              'Remove ${_teacherName(previous)} as class teacher of '
+              'Remove ${teacherName(previous)} as class teacher of '
               '${schoolClass.name}? The class will have no class teacher.',
           action: 'Remove',
         );
@@ -306,32 +216,15 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
         write = (service) => service.removeClassTeacher(schoolClass.id);
     }
     if (!confirmed || !mounted) return;
-
-    final service = context.read<TeacherService>();
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _saving = true);
-    try {
-      await write(service);
-      messenger.showSnackBar(SnackBar(content: Text(done)));
-      if (mounted) {
-        setState(() {
-          _teacherId = null;
-          _classId = null;
-          _action = null;
-        });
-      }
-    } on AssignmentException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
-    } catch (error) {
-      debugPrint('Could not save the assignment: $error');
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Couldn’t save. Check your connection and try again.'),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    await save(
+      write,
+      done: done,
+      reset: () {
+        _teacherId = null;
+        _classId = null;
+        _action = null;
+      },
+    );
   }
 
   @override
@@ -341,20 +234,8 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
   );
 
   Widget _body() {
-    if (_error != null) {
-      return ListView(
-        padding: const EdgeInsets.all(AppSpacing.screen),
-        children: [
-          LoadError(
-            message: 'Couldn’t load teachers and classes.',
-            onRetry: () => setState(_listen),
-          ),
-        ],
-      );
-    }
-    if (_teachers == null || _classes == null) {
-      return const LoadingIndicator(label: 'Loading teachers and classes');
-    }
+    final waiting = loadingOrError();
+    if (waiting != null) return waiting;
     final text = Theme.of(context).textTheme;
     final teacher = _teacher, schoolClass = _class, note = _note;
     final gap = const SizedBox(height: AppSpacing.section);
@@ -383,8 +264,8 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
                   label: 'Teacher',
                   hint: 'Type in a teacher’s name or choose…',
                   value: teacher?.displayName,
-                  detail: teacher == null ? null : _classesOf(teacher),
-                  onTap: _saving ? null : _pickTeacher,
+                  detail: teacher == null ? null : classesOf(teacher),
+                  onTap: saving ? null : _pickTeacher,
                 ),
                 gap,
               ],
@@ -395,8 +276,8 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
                 value: schoolClass?.name,
                 detail: schoolClass == null
                     ? null
-                    : _classTeacherOf(schoolClass),
-                onTap: _saving ? null : _pickClass,
+                    : classTeacherOf(schoolClass),
+                onTap: saving ? null : _pickClass,
               ),
               gap,
               PickerField(
@@ -404,7 +285,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
                 label: 'Action',
                 hint: 'Choose an action…',
                 value: _action?.label,
-                onTap: _saving ? null : _pickAction,
+                onTap: saving ? null : _pickAction,
               ),
               if (note != null) ...[
                 gap,
@@ -417,78 +298,14 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen> {
             ],
           ),
         ),
-        _Footer(
+        ClassTeacherFooter(
+          buttonKey: const Key('assignment-submit'),
+          note: const SignUpNote(),
           label: (_action ?? AssignmentAction.assign).button,
-          saving: _saving,
+          saving: saving,
           onPressed: _canSave ? _save : null,
         ),
       ],
     );
   }
-}
-
-/// The sign-up note and the save button, kept above the navigation bar.
-class _Footer extends StatelessWidget {
-  const _Footer({
-    required this.label,
-    required this.saving,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool saving;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: AppColors.scheduleDivider)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.screen,
-        vertical: 12,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Replaces the design's "Add Teacher" button: teachers create
-          // their own accounts.
-          Row(
-            children: [
-              const Icon(Icons.person_add_alt_rounded, color: AppColors.muted),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Teacher not listed? Ask them to sign up in the app first.',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.muted),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            key: const Key('assignment-submit'),
-            // The theme's colours: white on AppTheme.primaryButton's light
-            // green is below 4.5:1.
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.controlHeight),
-            ),
-            onPressed: onPressed,
-            child: saving
-                ? const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      semanticsLabel: 'Saving',
-                    ),
-                  )
-                : Text(label),
-          ),
-        ],
-      ),
-    ),
-  );
 }
