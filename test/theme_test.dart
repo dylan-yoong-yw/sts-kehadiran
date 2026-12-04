@@ -50,12 +50,35 @@ void main() {
     );
   });
 
-  group('login and sign-up', () {
-    double contrast(Color a, Color b) {
-      final la = a.computeLuminance(), lb = b.computeLuminance();
-      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
-    }
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
 
+  test('attendance mark colours reach 4.5:1 on cards and the background', () {
+    for (final surface in [Colors.white, AppColors.background]) {
+      for (final mark in [
+        AppColors.present,
+        AppColors.absent,
+        AppColors.late,
+      ]) {
+        expect(contrast(mark, surface), greaterThanOrEqualTo(4.5));
+      }
+    }
+    // Greyed, processed registers stay readable.
+    expect(
+      contrast(AppColors.processedText, AppColors.processedSurface),
+      greaterThanOrEqualTo(4.5),
+    );
+    // The default filled button, used where AppTheme.primaryButton's light
+    // green would be too pale behind white text.
+    expect(
+      contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  group('login and sign-up', () {
     test('text colours reach 4.5:1 on every login and sign-up surface', () {
       // Headings, links, helper text and field errors on the background
       // (sign-up has no card), the login card and the fields.

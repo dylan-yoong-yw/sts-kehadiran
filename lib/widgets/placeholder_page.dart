@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'section_app_bar.dart';
 
 /// A full page, opened on top of the current screen, for a feature that is
 /// not built yet. The app bar's back button returns to where it was opened.
@@ -17,15 +18,7 @@ class PlaceholderPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: AppColors.background,
-      surfaceTintColor: Colors.transparent,
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(color: AppColors.darkGreen),
-      ),
-    ),
+    appBar: SectionAppBar(title: title),
     body: SafeArea(
       child: Center(
         child: Padding(
