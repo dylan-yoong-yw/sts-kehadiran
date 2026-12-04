@@ -508,8 +508,6 @@ class _Footer extends StatelessWidget {
       );
       button = FilledButton(
         key: const Key('register-done'),
-        // The theme's colours, not AppTheme.primaryButton: white on its
-        // light green is below 4.5:1.
         style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
         onPressed: saving ? null : onDone,
         child: saving ? spinner : const Text('Done'),

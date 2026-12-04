@@ -2,10 +2,13 @@ import '../models/attendance_register.dart';
 import '../models/attendance_status.dart';
 import '../models/school_class.dart';
 import '../models/student.dart';
+import '../models/teacher.dart';
 import '../services/attendance_service.dart';
 import '../services/class_service.dart';
+import '../services/teacher_service.dart';
 
-/// Sample classes, students and registers, so the admin screens can be
+/// Sample teachers, classes, students and registers, so the admin screens
+/// can be
 /// used before teachers submit real registers (run without
 /// `--dart-define=USE_FIRESTORE=true`).
 ///
@@ -14,6 +17,29 @@ import '../services/class_service.dart';
 /// all processed.
 abstract final class MockAttendance {
   static const _admin = 'sample-admin';
+
+  /// Invented sample teachers, with the classes each is class teacher of.
+  /// Ms. Aina has none yet.
+  static const _teachers = [
+    ('sample-ali', 'Mr.', 'Ali', ['5-bijak', '4-cerdik']),
+    ('sample-tan', 'Ms.', 'Tan', ['5-mesra']),
+    ('sample-siti', 'Mdm.', 'Siti', ['5-jujur', '4-mesra']),
+    ('sample-jong', 'Mr.', 'Jong', ['4-setia']),
+    ('sample-lina', 'Ms.', 'Lina', ['5-cerdik']),
+    ('sample-ravi', 'Dr.', 'Ravi', ['5-setia']),
+    ('sample-aina', 'Ms.', 'Aina', <String>[]),
+  ];
+
+  static final teachers = [
+    for (final (id, title, name, classIds) in _teachers)
+      Teacher(id: id, title: title, name: name, classIds: classIds),
+  ];
+
+  /// The class teacher of [classId]; null for 1 Amanah.
+  static String? _teacherOf(String classId) => [
+    for (final (id, _, _, classIds) in _teachers)
+      if (classIds.contains(classId)) id,
+  ].firstOrNull;
 
   /// (id, name, submitted today at h:m, already processed today).
   static const _today = [
@@ -56,9 +82,9 @@ abstract final class MockAttendance {
 
   static final classes = [
     for (final (id, name, _, _, _) in _today)
-      SchoolClass(id: id, name: name, teacherId: 'teacher-$id'),
+      SchoolClass(id: id, name: name, teacherId: _teacherOf(id)),
     for (final (id, name) in _missing)
-      SchoolClass(id: id, name: name, teacherId: 'teacher-$id'),
+      SchoolClass(id: id, name: name, teacherId: _teacherOf(id)),
     // No teacher yet, so no register is expected.
     const SchoolClass(id: '1-amanah', name: '1 Amanah'),
   ];
@@ -104,7 +130,7 @@ abstract final class MockAttendance {
           classId: id,
           className: name,
           date: today,
-          teacherId: 'teacher-$id',
+          teacherId: _teacherOf(id),
           entries: _entries(c, classes[c]),
           submittedAt: today.add(Duration(hours: hour, minutes: minute)),
           status: processed
@@ -143,4 +169,12 @@ class MockClassService extends InMemoryClassService {
 class MockAttendanceService extends InMemoryAttendanceService {
   MockAttendanceService({super.now})
     : super(registers: MockAttendance.registers((now ?? DateTime.now)()));
+}
+
+/// [TeacherService] with the sample teachers, assigning classes of
+/// [classes] (the same sample classes the other screens show). Changes
+/// last only until the app restarts.
+class MockTeacherService extends InMemoryTeacherService {
+  MockTeacherService({required super.classes})
+    : super(teachers: MockAttendance.teachers);
 }

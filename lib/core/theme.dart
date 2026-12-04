@@ -46,7 +46,6 @@ abstract final class AppColors {
 
   // Shadows.
   static const shadow = Color(0x300D483A);
-  static const buttonShadow = Color(0x5500A67D);
 
   // Login screen (school colours). Text pairs are checked for at least
   // 4.5:1 contrast in theme_test.dart.
@@ -154,16 +153,24 @@ abstract final class AppTheme {
     labelSmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
   );
 
-  /// The large primary action on a screen, e.g. "Sign In".
+  /// The large primary action on a screen, e.g. "Go to Attendance
+  /// Submission": the login screen's blue (see [filledButtonColors]), as
+  /// tall as a field. Disabled, it uses the theme's standard disabled look.
   static final primaryButton = FilledButton.styleFrom(
-    backgroundColor: AppColors.green,
-    foregroundColor: Colors.white,
-    disabledBackgroundColor: const Color(0xFF7FDFC2),
-    disabledForegroundColor: Colors.white,
+    backgroundColor: AppColors.blue,
+    foregroundColor: AppColors.onBlue,
     minimumSize: const Size.fromHeight(AppSizes.controlHeight),
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
     elevation: 1,
-    shadowColor: AppColors.buttonShadow,
+    shadowColor: AppColors.loginCardShadow,
+  );
+
+  /// Every filled button's colours: the solid dark end of the login
+  /// screen's gradient button, with white text (about 7.9:1; checked in
+  /// theme_test.dart).
+  static const filledButtonColors = (
+    background: AppColors.blue,
+    foreground: AppColors.onBlue,
   );
 
   static OutlineInputBorder _border(
@@ -285,6 +292,8 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          backgroundColor: filledButtonColors.background,
+          foregroundColor: filledButtonColors.foreground,
           minimumSize: minTap,
           textStyle: text.labelLarge,
         ),

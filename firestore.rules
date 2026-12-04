@@ -53,9 +53,18 @@ service cloud.firestore {
         && request.resource.data.processedBy == null;
     }
 
+    // Whether users/{uid} is a teacher's profile. "teacher" exactly, as
+    // sign-up writes it.
+    function isTeacher(uid) {
+      return uid is string
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid))
+             .data.get('role', null) == 'teacher';
+    }
+
     // User profiles (FR-01). Teachers create their own at sign-up; admins
-    // are set up, and classes assigned, in the Firebase console, which
-    // these rules do not restrict.
+    // are set up in the Firebase console, which these rules do not
+    // restrict.
     match /users/{uid} {
       // Each user can read only their own profile.
       allow read: if isOwner(uid);
@@ -82,16 +91,35 @@ service cloud.firestore {
         && (!('title' in changedKeys()) || validTitle(request.resource.data.title))
         && (!('name' in changedKeys()) || validName(request.resource.data.name));
 
+      // Assigning class teachers (FR-01): admins can read teachers'
+      // profiles (the app asks only for role == "teacher"), and change only
+      // a teacher's classIds, never their role, name or anything else, and
+      // never another admin's profile.
+      allow read: if isAdmin() && resource.data.get('role', null) == 'teacher';
+      allow update: if isAdmin()
+        && resource.data.get('role', null) == 'teacher'
+        && changedKeys().hasOnly(['classIds'])
+        && request.resource.data.classIds is list;
+
       // Deleting a profile is left to admins in the console.
       allow delete: if false;
     }
 
-    // Classes and students (docs/data-model.md). Admins read them; they
-    // are edited in the Firebase console until the admin screens for them
-    // are built. Teacher access is added with the teacher screens.
+    // Classes and students (docs/data-model.md). Admins read them and
+    // assign class teachers; otherwise they are edited in the Firebase
+    // console. Teacher access is added with the teacher screens.
     match /classes/{classId} {
       allow read: if isAdmin();
-      allow write: if false;
+
+      // Assigning a class teacher changes only teacherId: to null (no class
+      // teacher) or to a teacher's uid. The teachers' classIds change in
+      // the same transaction (users rules above).
+      allow update: if isAdmin()
+        && changedKeys().hasOnly(['teacherId'])
+        && (request.resource.data.get('teacherId', null) == null
+          || isTeacher(request.resource.data.teacherId));
+
+      allow create, delete: if false;
     }
 
     match /students/{studentId} {

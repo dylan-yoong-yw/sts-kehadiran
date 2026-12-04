@@ -25,7 +25,6 @@ class SignOutButton extends StatelessWidget {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.green),
               onPressed: () => Navigator.pop(context, true),
               child: const Text('Sign Out'),
             ),

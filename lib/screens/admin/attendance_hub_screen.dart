@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/fill_scroll_view.dart';
-import '../../widgets/placeholder_page.dart';
 import '../../widgets/section_app_bar.dart';
+import 'remove_class_teacher_screen.dart';
+import 'teacher_assignment_screen.dart';
 
 /// The Attendance tab's first page (design 9_attendanceAdmin): the way to
-/// the day's submissions (FR-05) and to assigning teachers to classes.
+/// the day's submissions (FR-05), and to assigning and removing class
+/// teachers (FR-01).
 class AttendanceHubScreen extends StatelessWidget {
   const AttendanceHubScreen({super.key, required this.onViewSubmissions});
 
@@ -14,6 +16,7 @@ class AttendanceHubScreen extends StatelessWidget {
   final VoidCallback onViewSubmissions;
 
   static const assignTeacherTitle = 'Assign teacher to class';
+  static const removeTeacherTitle = 'Remove teacher from class';
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -42,7 +45,15 @@ class AttendanceHubScreen extends StatelessWidget {
                   icon: Icons.assignment_ind_rounded,
                   label: assignTeacherTitle,
                   onPressed: () =>
-                      PlaceholderPage.open(context, assignTeacherTitle),
+                      TeacherAssignmentScreen.open(Navigator.of(context)),
+                ),
+                const SizedBox(height: AppSpacing.section),
+                _HubButton(
+                  key: const Key('remove-teacher'),
+                  icon: Icons.person_remove_rounded,
+                  label: removeTeacherTitle,
+                  onPressed: () =>
+                      RemoveClassTeacherScreen.open(Navigator.of(context)),
                 ),
               ],
             ),
@@ -69,8 +80,6 @@ class _HubButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton(
-    // The theme's colours: white on AppTheme.primaryButton's light green
-    // is below 4.5:1.
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(72),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),

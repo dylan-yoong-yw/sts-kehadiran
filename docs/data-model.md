@@ -29,12 +29,23 @@ A class, e.g. "5 Bijak".
 | Field       | Type   | Required | Notes                                            |
 | ----------- | ------ | -------- | ------------------------------------------------ |
 | `name`      | string | yes      | Shown to users, e.g. `"5 Bijak"`.                |
-| `teacherId` | string | no       | The class teacher's uid. Missing or `null` means no teacher is assigned yet. |
+| `teacherId` | string or `null` | no | The class teacher's uid. Missing or `null` means the class has no class teacher. |
 
-`classes.teacherId` is **the** record of which teacher takes a class. The
-older `users/{uid}.classIds` list (below) is kept only until the "Assign
-teacher to class" screen is built; that screen will update both, or
-`classIds` will be removed.
+`classes.teacherId` is **the** record of which teacher takes a class. Each
+class has at most one class teacher; a teacher may have several classes.
+
+`users/{uid}.classIds` mirrors it, so a teacher's app can find their
+classes from their own profile. The two are only ever changed together, in
+one transaction, by the admin's "Teacher assignment" screen
+(`TeacherService` in `lib/services/teacher_service.dart`):
+
+- **Assign** class C to teacher T: `classes/C.teacherId = T`, C is added to
+  `users/T.classIds`, and removed from the previous teacher's `classIds` if
+  C had one.
+- **Remove** the class teacher of C: `classes/C.teacherId = null`, and C is
+  removed from that teacher's `classIds`.
+
+Do not edit either field by hand in the console without editing the other.
 
 ## `students/{studentId}`
 
@@ -120,15 +131,15 @@ Created at sign-up (FR-01); see `lib/models/user_profile.dart`.
 | `name`      | string        |                                         |
 | `email`     | string        |                                         |
 | `role`      | string        | `teacher` or `admin`; set by hand in the console for admins. |
-| `classIds`  | list<string>  | Being replaced by `classes.teacherId` (see above). |
+| `classIds`  | list<string>  | The classes this teacher is class teacher of; mirrors `classes.teacherId` (see above). Empty at sign-up. |
 | `createdAt` | timestamp     |                                         |
 
 ## Who may do what
 
 | Collection   | Teacher                                       | Admin                                   |
 | ------------ | --------------------------------------------- | --------------------------------------- |
-| `users`      | Read and edit own title and name              | Read own; others via the console        |
-| `classes`    | (teacher side, to be added)                   | Read                                    |
+| `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
+| `classes`    | (teacher side, to be added)                   | Read; update only `teacherId` (to `null` or a teacher's uid) |
 | `students`   | (teacher side, to be added)                   | Read                                    |
 | `attendance` | (teacher side, to be added: create and read own classes) | Read; update `status`, `processedAt`, `processedBy` only |
 
