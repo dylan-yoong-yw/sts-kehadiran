@@ -12,6 +12,7 @@ import 'services/auth_service.dart';
 import 'services/class_service.dart';
 import 'services/profile_service.dart';
 import 'services/sign_up_service.dart';
+import 'services/teacher_service.dart';
 
 /// Whether classes and attendance registers come from Firestore. Off by
 /// default, showing sample data ([MockAttendance]) until teachers submit
@@ -27,6 +28,7 @@ Future<void> main() async {
       profileService: FirestoreProfileService(),
       attendanceService: useFirestore ? FirestoreAttendanceService() : null,
       classService: useFirestore ? FirestoreClassService() : null,
+      teacherService: useFirestore ? FirestoreTeacherService() : null,
     ),
   );
 }
@@ -39,6 +41,7 @@ class MyApp extends StatelessWidget {
     this.adminAgendaService,
     this.attendanceService,
     this.classService,
+    this.teacherService,
   });
 
   final AuthService authService;
@@ -54,6 +57,20 @@ class MyApp extends StatelessWidget {
   /// Classes and students; sample data when null.
   final ClassService? classService;
 
+  /// Teachers and class teacher assignment; sample teachers when null, who
+  /// assign the classes of [classService].
+  final TeacherService? teacherService;
+
+  static TeacherService _sampleTeachers(ClassService classes) =>
+      switch (classes) {
+        final InMemoryClassService classes => MockTeacherService(
+          classes: classes,
+        ),
+        _ => throw StateError(
+          'Pass a teacherService together with a Firestore classService.',
+        ),
+      };
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
@@ -62,6 +79,10 @@ class MyApp extends StatelessWidget {
         create: (_) => attendanceService ?? MockAttendanceService(),
       ),
       Provider<ClassService>(create: (_) => classService ?? MockClassService()),
+      Provider<TeacherService>(
+        create: (context) =>
+            teacherService ?? _sampleTeachers(context.read<ClassService>()),
+      ),
       // Counts from the same services as the submissions screen, so "Done"
       // there updates the home screen too.
       Provider<AdminAgendaService>(

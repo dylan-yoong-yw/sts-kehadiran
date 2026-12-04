@@ -78,6 +78,9 @@ class InMemoryClassService with LiveStore implements ClassService {
   final _classes = <String, SchoolClass>{};
   final _students = <String, Student>{};
 
+  /// The class with [id], if any.
+  SchoolClass? operator [](String id) => _classes[id];
+
   /// Adds or replaces [schoolClass].
   void putClass(SchoolClass schoolClass) {
     _classes[schoolClass.id] = schoolClass;
