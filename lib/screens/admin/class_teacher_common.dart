@@ -220,8 +220,6 @@ class ClassTeacherFooter extends StatelessWidget {
             if (note != null) ...[note, const SizedBox(height: 12)],
             FilledButton(
               key: buttonKey,
-              // The theme's colours: white on AppTheme.primaryButton's light
-              // green is below 4.5:1.
               style:
                   (destructive
                           ? destructiveButtonStyle(context)

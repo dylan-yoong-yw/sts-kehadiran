@@ -70,12 +70,17 @@ void main() {
       contrast(AppColors.processedText, AppColors.processedSurface),
       greaterThanOrEqualTo(4.5),
     );
-    // The default filled button, used where AppTheme.primaryButton's light
-    // green would be too pale behind white text.
-    expect(
-      contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
-      greaterThanOrEqualTo(4.5),
-    );
+    // Filled buttons, including the primary button, use the login
+    // screen's blue with white text.
+    for (final style in [
+      theme.filledButtonTheme.style!,
+      AppTheme.primaryButton,
+    ]) {
+      final background = style.backgroundColor!.resolve({})!;
+      final foreground = style.foregroundColor!.resolve({})!;
+      expect(background, AppColors.blue);
+      expect(contrast(foreground, background), greaterThanOrEqualTo(4.5));
+    }
     // The destructive "Remove" button.
     expect(
       contrast(theme.colorScheme.onError, theme.colorScheme.error),

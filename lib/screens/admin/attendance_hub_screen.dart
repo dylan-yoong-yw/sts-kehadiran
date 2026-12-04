@@ -80,8 +80,6 @@ class _HubButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton(
-    // The theme's colours: white on AppTheme.primaryButton's light green
-    // is below 4.5:1.
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(72),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
