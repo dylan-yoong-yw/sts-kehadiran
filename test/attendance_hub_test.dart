@@ -2,19 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/core/theme.dart';
+import 'package:sts_kehadiran/data/mock_attendance.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/admin/attendance_hub_screen.dart';
 import 'package:sts_kehadiran/screens/admin/register_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
+import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
+import 'package:sts_kehadiran/services/teacher_service.dart';
 import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_teacher_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
@@ -38,6 +42,12 @@ Future<void> _pumpShell(
         ),
         Provider<AttendanceService>.value(value: registers),
         Provider<ClassService>.value(value: classes),
+        Provider<TeacherService>.value(
+          value: FakeTeacherService(
+            classes: classes,
+            teachers: MockAttendance.teachers,
+          ),
+        ),
       ],
       child: AuthScope(
         service: FakeAuthService.signedIn(),
@@ -97,23 +107,21 @@ void main() {
     expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
   });
 
-  testWidgets('"Assign teacher to class" opens a placeholder and returns', (
+  testWidgets('"Assign teacher to class" opens teacher assignment', (
     tester,
   ) async {
     await _pumpShell(tester);
     await _openTab(tester);
     await tester.tap(find.byKey(const Key('assign-teacher')));
     await tester.pumpAndSettle();
-    expect(find.byType(PlaceholderPage), findsOneWidget);
-    expect(
-      find.text('Assign teacher to class is under development.'),
-      findsOneWidget,
-    );
+    expect(find.byType(TeacherAssignmentScreen), findsOneWidget);
+    expect(find.text('Teacher assignment'), findsOneWidget);
+    expect(find.byType(PlaceholderPage), findsNothing);
     expect(_navBar, findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.byType(PlaceholderPage), findsNothing);
+    expect(find.byType(TeacherAssignmentScreen), findsNothing);
     expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
   });
 

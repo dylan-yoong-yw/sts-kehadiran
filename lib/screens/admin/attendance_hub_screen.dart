@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/fill_scroll_view.dart';
-import '../../widgets/placeholder_page.dart';
 import '../../widgets/section_app_bar.dart';
+import 'teacher_assignment_screen.dart';
 
 /// The Attendance tab's first page (design 9_attendanceAdmin): the way to
-/// the day's submissions (FR-05) and to assigning teachers to classes.
+/// the day's submissions (FR-05) and to assigning class teachers (FR-01).
 class AttendanceHubScreen extends StatelessWidget {
   const AttendanceHubScreen({super.key, required this.onViewSubmissions});
 
@@ -42,7 +42,7 @@ class AttendanceHubScreen extends StatelessWidget {
                   icon: Icons.assignment_ind_rounded,
                   label: assignTeacherTitle,
                   onPressed: () =>
-                      PlaceholderPage.open(context, assignTeacherTitle),
+                      TeacherAssignmentScreen.open(Navigator.of(context)),
                 ),
               ],
             ),
