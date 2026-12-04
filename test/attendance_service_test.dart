@@ -2,12 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/data/mock_attendance.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/models/attendance_status.dart';
-import 'package:sts_kehadiran/models/day_submissions.dart';
 import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/student.dart';
-import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
-import 'package:sts_kehadiran/models/admin_agenda.dart';
 
 import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_class_service.dart';
@@ -139,21 +136,6 @@ void main() {
   });
 
   group('in-app sample', () {
-    test('today agrees with the home screen\'s sample agenda', () async {
-      final now = DateTime(2026, 10, 21, 10);
-      final registers = await MockAttendanceService(now: () => now)
-          .watchRegistersOn(now)
-          .first;
-      final classes = await MockClassService().watchClasses().first;
-      final day = DaySubmissions.from(registers, classes);
-
-      int agenda(AgendaItemKind kind) => MockAdminAgendaService.sample.items
-          .firstWhere((item) => item.kind == kind)
-          .count;
-      expect(day.awaitingProcessing, agenda(AgendaItemKind.awaitingProcessing));
-      expect(day.notSubmitted.length, agenda(AgendaItemKind.notSubmitted));
-    });
-
     test('every register entry is a student of that class', () async {
       final now = DateTime(2026, 10, 21, 10);
       final service = MockAttendanceService(now: () => now);

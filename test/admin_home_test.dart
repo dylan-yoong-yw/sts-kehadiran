@@ -38,7 +38,7 @@ const _tabs = ['Home', 'Submissions', 'Classes', 'Profile'];
 /// The admin interface on its own, with the sample agenda unless [agenda]
 /// is given.
 Widget _adminApp({
-  AdminAgendaService agenda = const MockAdminAgendaService(),
+  AdminAgendaService agenda = const FixedAdminAgendaService(),
   AuthService? auth,
   DateTime Function()? now,
 }) => MultiProvider(
@@ -62,7 +62,7 @@ Widget _adminApp({
 
 Future<void> _pumpAdmin(
   WidgetTester tester, {
-  AdminAgendaService agenda = const MockAdminAgendaService(),
+  AdminAgendaService agenda = const FixedAdminAgendaService(),
   AuthService? auth,
   DateTime Function()? now,
 }) async {
@@ -107,10 +107,7 @@ void main() {
         const AgendaItem(kind: AgendaItemKind.notSubmitted, count: 1).text,
         '1 class not yet submitted today',
       );
-      expect(
-        MockAdminAgendaService.sample.items.map((item) => item.text),
-        _agendaItems,
-      );
+      expect(sampleAgenda.items.map((item) => item.text), _agendaItems);
     });
 
     test('leaves out items with nothing to do', () {
@@ -151,7 +148,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       Provider<AdminAgendaService>.value(
-        value: const MockAdminAgendaService(),
+        value: const FixedAdminAgendaService(),
         child: MaterialApp(
           theme: AppTheme.light(),
           home: const AdminShell(adminUid: testAdminUid, adminName: 'Mr. Adam'),
@@ -183,7 +180,7 @@ void main() {
       await tester.pump();
       expect(agenda.requests, 2);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      agenda.emit(MockAdminAgendaService.sample);
+      agenda.emit(sampleAgenda);
       await tester.pump();
       expect(find.text(_agendaItems.first), findsOneWidget);
       expect(find.text('Couldn’t load today’s agenda.'), findsNothing);
@@ -203,7 +200,7 @@ void main() {
     testWidgets('updates when the counts change', (tester) async {
       final agenda = FakeAdminAgendaService();
       await _pumpAdmin(tester, agenda: agenda);
-      agenda.emit(MockAdminAgendaService.sample);
+      agenda.emit(sampleAgenda);
       await tester.pump();
       agenda.emit(
         const AdminAgenda([
@@ -350,7 +347,7 @@ void main() {
     setScreen(tester, const Size(390, 844), textScale: 1.3);
     final agenda = FakeAdminAgendaService();
     await _pumpAdmin(tester, agenda: agenda);
-    agenda.emit(MockAdminAgendaService.sample);
+    agenda.emit(sampleAgenda);
     await tester.pump();
     expect(find.text(_agendaItems.last), findsOneWidget);
     expect(tester.takeException(), isNull);

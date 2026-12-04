@@ -36,7 +36,7 @@ class MyApp extends StatelessWidget {
     super.key,
     required this.authService,
     required this.profileService,
-    this.adminAgendaService = const MockAdminAgendaService(),
+    this.adminAgendaService,
     this.attendanceService,
     this.classService,
   });
@@ -44,8 +44,9 @@ class MyApp extends StatelessWidget {
   final AuthService authService;
   final ProfileService profileService;
 
-  /// Sample counts until attendance registers are stored (FR-05, FR-08).
-  final AdminAgendaService adminAgendaService;
+  /// The admin's agenda; when null, counted live from [attendanceService]
+  /// and [classService] (FR-05, FR-08).
+  final AdminAgendaService? adminAgendaService;
 
   /// Attendance registers (FR-05, FR-08); sample data when null.
   final AttendanceService? attendanceService;
@@ -56,12 +57,21 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
-      Provider<AdminAgendaService>.value(value: adminAgendaService),
       // Created once, so changes to the sample data last while the app runs.
       Provider<AttendanceService>(
         create: (_) => attendanceService ?? MockAttendanceService(),
       ),
       Provider<ClassService>(create: (_) => classService ?? MockClassService()),
+      // Counts from the same services as the submissions screen, so "Done"
+      // there updates the home screen too.
+      Provider<AdminAgendaService>(
+        create: (context) =>
+            adminAgendaService ??
+            LiveAdminAgendaService(
+              attendance: context.read<AttendanceService>(),
+              classes: context.read<ClassService>(),
+            ),
+      ),
       Provider<SignUpService>(
         create: (_) =>
             SignUpService(auth: authService, profiles: profileService),

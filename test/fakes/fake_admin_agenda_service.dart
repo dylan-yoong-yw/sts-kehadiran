@@ -25,3 +25,20 @@ class FakeAdminAgendaService implements AdminAgendaService {
   void fail([Object error = 'unavailable']) =>
       _controllers.last.addError(error);
 }
+
+/// The agenda in the admin home design: 3 registers awaiting processing and
+/// 2 classes not yet submitted.
+const sampleAgenda = AdminAgenda([
+  AgendaItem(kind: AgendaItemKind.awaitingProcessing, count: 3),
+  AgendaItem(kind: AgendaItemKind.notSubmitted, count: 2),
+]);
+
+/// [AdminAgendaService] that always emits [agenda] straight away.
+class FixedAdminAgendaService implements AdminAgendaService {
+  const FixedAdminAgendaService([this.agenda = sampleAgenda]);
+
+  final AdminAgenda agenda;
+
+  @override
+  Stream<AdminAgenda> watchToday() => Stream.value(agenda);
+}

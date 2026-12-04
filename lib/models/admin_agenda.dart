@@ -1,6 +1,7 @@
-/// What an agenda item counts. Each kind maps to a real Firestore query
-/// later: registers awaiting processing (FR-08) and classes that have not
-/// submitted today's attendance (FR-05).
+import 'day_submissions.dart';
+
+/// What an agenda item counts: registers awaiting processing (FR-08) and
+/// classes that have not submitted today's attendance (FR-05).
 enum AgendaItemKind { awaitingProcessing, notSubmitted }
 
 /// One line of the admin's "Today's agenda".
@@ -22,6 +23,18 @@ class AgendaItem {
 /// The admin's agenda for today.
 class AdminAgenda {
   const AdminAgenda(this.items);
+
+  /// The agenda for [day]: the same counts the submissions screen shows.
+  factory AdminAgenda.forDay(DaySubmissions day) => AdminAgenda([
+    AgendaItem(
+      kind: AgendaItemKind.awaitingProcessing,
+      count: day.awaitingProcessing,
+    ),
+    AgendaItem(
+      kind: AgendaItemKind.notSubmitted,
+      count: day.notSubmitted.length,
+    ),
+  ]);
 
   final List<AgendaItem> items;
 

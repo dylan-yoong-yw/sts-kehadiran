@@ -18,20 +18,26 @@ import 'fakes/fake_auth_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
+/// The admin interface wired as in the app: the home agenda is counted
+/// live from the same attendance and class services as the screens.
 Future<void> _pumpShell(
   WidgetTester tester, {
   FakeAttendanceService? attendance,
 }) async {
+  final registers = attendance ?? fakeAttendance();
+  final classes = fakeClasses();
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<AdminAgendaService>.value(
-          value: const MockAdminAgendaService(),
+          value: LiveAdminAgendaService(
+            attendance: registers,
+            classes: classes,
+            now: () => testNow,
+          ),
         ),
-        Provider<AttendanceService>.value(
-          value: attendance ?? fakeAttendance(),
-        ),
-        Provider<ClassService>.value(value: fakeClasses()),
+        Provider<AttendanceService>.value(value: registers),
+        Provider<ClassService>.value(value: classes),
       ],
       child: AuthScope(
         service: FakeAuthService.signedIn(),
@@ -184,6 +190,42 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Processed'), findsOneWidget);
+  });
+
+  testWidgets('the home agenda counts today’s registers live', (tester) async {
+    // 5 Bijak has submitted; 5 Mesra, 5 Jujur and 5 Setia have not.
+    final attendance = fakeAttendance();
+    await _pumpShell(tester, attendance: attendance);
+    expect(find.text('1 register awaiting processing'), findsOneWidget);
+    expect(find.text('3 classes not yet submitted today'), findsOneWidget);
+
+    // A teacher submits.
+    attendance.put(testRegister('5-mesra'));
+    await tester.pump();
+    expect(find.text('2 registers awaiting processing'), findsOneWidget);
+    expect(find.text('2 classes not yet submitted today'), findsOneWidget);
+  });
+
+  testWidgets('Done on a register updates the home agenda', (tester) async {
+    await _pumpShell(tester);
+    expect(find.text('1 register awaiting processing'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('go-to-submissions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('register-${bijakRegister.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register-done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Done').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('awaiting processing'), findsNothing);
+    expect(
+      find.text('3 classes not yet submitted today').hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the hub meets tap target, label and contrast guidelines', (
