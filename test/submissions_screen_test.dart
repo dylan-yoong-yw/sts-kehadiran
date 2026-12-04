@@ -320,6 +320,14 @@ void main() {
         setScreen(tester, size, textScale: scale);
         await _pump(tester);
         expect(_tile(_id('5-bijak')), findsOneWidget);
+        // "Processed" stays on one line instead of breaking mid-word.
+        final processed = find.text('Processed');
+        await _scrollTo(tester, processed);
+        final style = tester.widget<Text>(processed).style!;
+        expect(
+          tester.getSize(processed).height,
+          lessThan(style.fontSize! * style.height! * scale * 1.5),
+        );
         await _scrollTo(tester, find.textContaining('Coming soon'));
         expect(tester.takeException(), isNull);
       });

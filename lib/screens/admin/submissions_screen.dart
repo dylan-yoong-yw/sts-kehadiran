@@ -292,6 +292,21 @@ class _RegisterTile extends StatelessWidget {
     final processed = register.isProcessed;
     final submittedAt = register.submittedAt;
     final secondary = processed ? AppColors.processedText : AppColors.muted;
+    // With large text, "Processed" goes under the time instead of beside
+    // it, where it would break mid-word.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    const processedIcon = Icon(
+      Icons.task_alt_rounded,
+      size: 20,
+      color: AppColors.processedText,
+    );
+    final processedText = Text(
+      'Processed',
+      style: text.bodyMedium?.copyWith(
+        color: AppColors.processedText,
+        fontStyle: FontStyle.italic,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: MergeSemantics(
@@ -330,26 +345,22 @@ class _RegisterTile extends StatelessWidget {
                                   : 'Submitted ${DateFormats.time(submittedAt)}',
                               style: text.bodySmall?.copyWith(color: secondary),
                             ),
+                            if (processed && stacked)
+                              Row(
+                                children: [
+                                  processedIcon,
+                                  const SizedBox(width: 4),
+                                  Flexible(child: processedText),
+                                ],
+                              ),
                           ],
                         ),
                       ),
-                      if (processed) ...[
+                      if (processed && !stacked) ...[
                         const SizedBox(width: 8),
-                        const Icon(
-                          Icons.task_alt_rounded,
-                          size: 20,
-                          color: AppColors.processedText,
-                        ),
+                        processedIcon,
                         const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            'Processed',
-                            style: text.bodyMedium?.copyWith(
-                              color: AppColors.processedText,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ),
+                        Flexible(child: processedText),
                       ],
                       const SizedBox(width: 4),
                       Icon(Icons.chevron_right_rounded, color: secondary),
