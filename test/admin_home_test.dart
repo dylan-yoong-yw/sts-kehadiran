@@ -7,7 +7,12 @@ import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/core/date_format.dart';
 import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/admin_agenda.dart';
+import 'package:sts_kehadiran/models/school_class.dart';
+import 'package:sts_kehadiran/models/day_submissions.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
+import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
+import 'package:sts_kehadiran/services/attendance_service.dart';
+import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
@@ -15,6 +20,7 @@ import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_admin_agenda_service.dart';
 import 'fakes/fake_auth_service.dart';
+import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
 /// Wednesday, as in the design.
@@ -34,23 +40,31 @@ const _tabs = ['Home', 'Submissions', 'Classes', 'Profile'];
 /// The admin interface on its own, with the sample agenda unless [agenda]
 /// is given.
 Widget _adminApp({
-  AdminAgendaService agenda = const MockAdminAgendaService(),
+  AdminAgendaService agenda = const FixedAdminAgendaService(),
   AuthService? auth,
   DateTime Function()? now,
-}) => Provider<AdminAgendaService>.value(
-  value: agenda,
+}) => MultiProvider(
+  providers: [
+    Provider<AdminAgendaService>.value(value: agenda),
+    Provider<AttendanceService>.value(value: fakeAttendance()),
+    Provider<ClassService>.value(value: fakeClasses()),
+  ],
   child: AuthScope(
     service: auth ?? FakeAuthService.signedIn(),
     child: MaterialApp(
       theme: AppTheme.light(),
-      home: AdminShell(adminName: 'Mr. Adam', now: now ?? () => _wednesday),
+      home: AdminShell(
+        adminUid: testAdminUid,
+        adminName: 'Mr. Adam',
+        now: now ?? () => _wednesday,
+      ),
     ),
   ),
 );
 
 Future<void> _pumpAdmin(
   WidgetTester tester, {
-  AdminAgendaService agenda = const MockAdminAgendaService(),
+  AdminAgendaService agenda = const FixedAdminAgendaService(),
   AuthService? auth,
   DateTime Function()? now,
 }) async {
@@ -95,9 +109,33 @@ void main() {
         const AgendaItem(kind: AgendaItemKind.notSubmitted, count: 1).text,
         '1 class not yet submitted today',
       );
+      expect(sampleAgenda.items.map((item) => item.text), _agendaItems);
+    });
+
+    test('says how many classes have submitted', () {
       expect(
-        MockAdminAgendaService.sample.items.map((item) => item.text),
-        _agendaItems,
+        const SubmissionProgress(submitted: 6, expected: 8).text,
+        '6 of 8 classes submitted today',
+      );
+      expect(
+        const SubmissionProgress(submitted: 0, expected: 1).text,
+        '0 of 1 class submitted today',
+      );
+    });
+
+    test('is counted from the day’s submissions', () {
+      final agenda = AdminAgenda.forDay(
+        DaySubmissions.from(const [], const [
+          SchoolClass(id: 'c1', name: '5 Bijak', teacherId: 't1'),
+          SchoolClass(id: 'c2', name: '1 Amanah'),
+        ]),
+      );
+      expect(agenda.progress?.text, '0 of 1 class submitted today');
+      expect(agenda.pending.single.text, '1 class not yet submitted today');
+      // No class has a teacher, so none is expected to submit.
+      expect(
+        AdminAgenda.forDay(DaySubmissions.from(const [], const [])).progress,
+        isNull,
       );
     });
 
@@ -120,7 +158,7 @@ void main() {
     expect(find.text('Hello, Mr. Adam'), findsOneWidget);
     expect(find.text('Wednesday, 21 October 2026'), findsOneWidget);
     expect(find.text('Today’s agenda'), findsOneWidget);
-    for (final item in _agendaItems) {
+    for (final item in ['6 of 8 classes submitted today', ..._agendaItems]) {
       expect(find.text(item), findsOneWidget);
       // Body text is at least 16 sp.
       final style = tester.widget<Text>(find.text(item)).style!;
@@ -139,10 +177,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       Provider<AdminAgendaService>.value(
-        value: const MockAdminAgendaService(),
+        value: const FixedAdminAgendaService(),
         child: MaterialApp(
           theme: AppTheme.light(),
-          home: const AdminShell(adminName: 'Mr. Adam'),
+          home: const AdminShell(adminUid: testAdminUid, adminName: 'Mr. Adam'),
         ),
       ),
     );
@@ -171,7 +209,7 @@ void main() {
       await tester.pump();
       expect(agenda.requests, 2);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      agenda.emit(MockAdminAgendaService.sample);
+      agenda.emit(sampleAgenda);
       await tester.pump();
       expect(find.text(_agendaItems.first), findsOneWidget);
       expect(find.text('Couldn’t load today’s agenda.'), findsNothing);
@@ -180,18 +218,25 @@ void main() {
     testWidgets('says when nothing needs attention', (tester) async {
       final agenda = FakeAdminAgendaService();
       await _pumpAdmin(tester, agenda: agenda);
-      agenda.emit(const AdminAgenda([]));
+      agenda.emit(
+        const AdminAgenda(
+          [],
+          progress: SubmissionProgress(submitted: 8, expected: 8),
+        ),
+      );
       await tester.pump();
       expect(
         find.text('Nothing needs your attention right now.'),
         findsOneWidget,
       );
+      // How many submitted stays visible.
+      expect(find.text('8 of 8 classes submitted today'), findsOneWidget);
     });
 
     testWidgets('updates when the counts change', (tester) async {
       final agenda = FakeAdminAgendaService();
       await _pumpAdmin(tester, agenda: agenda);
-      agenda.emit(MockAdminAgendaService.sample);
+      agenda.emit(sampleAgenda);
       await tester.pump();
       agenda.emit(
         const AdminAgenda([
@@ -205,7 +250,9 @@ void main() {
     });
   });
 
-  testWidgets('"Go to Attendance Submission" opens that tab', (tester) async {
+  testWidgets('"Go to Attendance Submission" opens today’s submissions', (
+    tester,
+  ) async {
     await _pumpAdmin(tester);
     final button = find.byKey(const Key('go-to-submissions'));
     expect(tester.getSize(button).height, greaterThanOrEqualTo(56));
@@ -213,13 +260,26 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(_navigationBar(tester).selectedIndex, 1);
-    expect(
-      find.text('Attendance Submission is under development.').hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
+    expect(find.text('Today’s submission'), findsOneWidget);
   });
 
-  for (final action in _quickActions) {
+  testWidgets('"View Attendance Submission" opens today’s submissions', (
+    tester,
+  ) async {
+    await _pumpAdmin(tester);
+    final tile = find.ancestor(
+      of: find.text('View Attendance Submission'),
+      matching: find.byType(QuickActionTile),
+    );
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(_navigationBar(tester).selectedIndex, 1);
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
+  });
+
+  for (final action in _quickActions.skip(1)) {
     testWidgets('$action opens a placeholder page and returns', (tester) async {
       await _pumpAdmin(tester);
       final tile = find.ancestor(
@@ -263,11 +323,7 @@ void main() {
     }
   });
 
-  for (final (i, title) in [
-    (1, 'Attendance Submission'),
-    (2, 'Classes'),
-    (3, 'Profile'),
-  ]) {
+  for (final (i, title) in [(2, 'Classes'), (3, 'Profile')]) {
     testWidgets('The ${_tabs[i]} tab shows its placeholder and returns Home', (
       tester,
     ) async {
@@ -327,7 +383,7 @@ void main() {
     setScreen(tester, const Size(390, 844), textScale: 1.3);
     final agenda = FakeAdminAgendaService();
     await _pumpAdmin(tester, agenda: agenda);
-    agenda.emit(MockAdminAgendaService.sample);
+    agenda.emit(sampleAgenda);
     await tester.pump();
     expect(find.text(_agendaItems.last), findsOneWidget);
     expect(tester.takeException(), isNull);

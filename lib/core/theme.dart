@@ -33,6 +33,17 @@ abstract final class AppColors {
   static const errorBackground = Color(0xFFFDECEA);
   static const errorText = Color(0xFF8C1D18);
 
+  // Attendance marks and processing (FR-05, FR-08). Always shown with an
+  // icon and a word, never by colour alone; text pairs are checked for at
+  // least 4.5:1 contrast in theme_test.dart.
+  static const present = Color(0xFF00694C);
+  static const absent = error;
+  static const late = Color(0xFF8A5300);
+
+  /// Greyed surface and text of a register that has been processed.
+  static const processedSurface = Color(0xFFECEFEE);
+  static const processedText = Color(0xFF4F5D57);
+
   // Shadows.
   static const shadow = Color(0x300D483A);
   static const buttonShadow = Color(0x5500A67D);

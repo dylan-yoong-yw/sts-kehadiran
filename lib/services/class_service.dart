@@ -1,0 +1,101 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+
+import '../models/school_class.dart';
+import '../models/student.dart';
+import 'live_store.dart';
+
+/// Reads classes and their students (`classes`, `students`; see
+/// docs/data-model.md). Screens depend on this interface so tests and the
+/// in-app sample can stand in for Firestore.
+abstract class ClassService {
+  /// Every class, by name; emits again whenever one changes.
+  Stream<List<SchoolClass>> watchClasses();
+
+  /// The students in class [classId], active and archived, by name; emits
+  /// again whenever one changes.
+  Stream<List<Student>> watchStudents(String classId);
+}
+
+int _byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+
+List<SchoolClass> _sortClasses(Iterable<SchoolClass> classes) =>
+    classes.toList()..sort((a, b) => _byName(a.name, b.name));
+
+List<Student> _sortStudents(Iterable<Student> students) =>
+    students.toList()..sort((a, b) => _byName(a.name, b.name));
+
+class FirestoreClassService implements ClassService {
+  FirestoreClassService({FirebaseFirestore? firestore})
+    : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+
+  @override
+  Stream<List<SchoolClass>> watchClasses() => _db
+      .collection('classes')
+      .snapshots()
+      .map(
+        (query) => _sortClasses(
+          query.docs.map((doc) => SchoolClass.fromMap(doc.id, doc.data())),
+        ),
+      );
+
+  @override
+  Stream<List<Student>> watchStudents(String classId) => _db
+      .collection('students')
+      .where('classId', isEqualTo: classId)
+      .snapshots()
+      .map((query) {
+        final students = <Student>[];
+        for (final doc in query.docs) {
+          try {
+            students.add(Student.fromMap(doc.id, doc.data()));
+          } on FormatException catch (error) {
+            // Shown as "Unknown student" in a register instead.
+            debugPrint('Skipping student: ${error.message}');
+          }
+        }
+        return _sortStudents(students);
+      });
+}
+
+/// [ClassService] over classes and students held in memory, for the in-app
+/// sample ([MockClassService]) and tests.
+class InMemoryClassService with LiveStore implements ClassService {
+  InMemoryClassService({
+    Iterable<SchoolClass> classes = const [],
+    Iterable<Student> students = const [],
+  }) {
+    for (final c in classes) {
+      _classes[c.id] = c;
+    }
+    for (final s in students) {
+      _students[s.id] = s;
+    }
+  }
+
+  final _classes = <String, SchoolClass>{};
+  final _students = <String, Student>{};
+
+  /// Adds or replaces [schoolClass].
+  void putClass(SchoolClass schoolClass) {
+    _classes[schoolClass.id] = schoolClass;
+    notifyChanged();
+  }
+
+  /// Adds or replaces [student].
+  void putStudent(Student student) {
+    _students[student.id] = student;
+    notifyChanged();
+  }
+
+  @override
+  Stream<List<SchoolClass>> watchClasses() =>
+      live(() => _sortClasses(_classes.values));
+
+  @override
+  Stream<List<Student>> watchStudents(String classId) => live(
+    () => _sortStudents(_students.values.where((s) => s.classId == classId)),
+  );
+}
