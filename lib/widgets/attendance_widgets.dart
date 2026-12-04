@@ -103,7 +103,7 @@ class EmptyMessage extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Row(
       children: [
-        Icon(icon, color: AppColors.accent),
+        Icon(icon, color: AppColors.blue),
         const SizedBox(width: 12),
         Expanded(
           child: Text(message, style: Theme.of(context).textTheme.bodyLarge),

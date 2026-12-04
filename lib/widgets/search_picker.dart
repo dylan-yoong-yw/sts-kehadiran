@@ -65,7 +65,9 @@ class PickerField extends StatelessWidget {
                     if (detail != null)
                       Text(
                         detail,
-                        style: text.bodySmall?.copyWith(color: AppColors.muted),
+                        style: text.bodySmall?.copyWith(
+                          color: AppColors.navyMuted,
+                        ),
                       ),
                   ],
                 ),
@@ -163,7 +165,7 @@ class _SearchPickerPageState<T> extends State<SearchPickerPage<T>> {
         title: Text(
           widget.title,
           style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: AppColors.darkGreen),
+              ?.copyWith(color: AppColors.navy),
         ),
       ),
       body: Column(
@@ -204,11 +206,11 @@ class _SearchPickerPageState<T> extends State<SearchPickerPage<T>> {
                           horizontal: AppSpacing.screen,
                         ),
                         selected: selected,
-                        selectedColor: AppColors.darkGreen,
+                        selectedColor: AppColors.navy,
                         title: Text(option.title),
                         subtitle: Text(
                           option.subtitle,
-                          style: const TextStyle(color: AppColors.muted),
+                          style: const TextStyle(color: AppColors.navyMuted),
                         ),
                         trailing: selected
                             ? const Icon(Icons.check_rounded)

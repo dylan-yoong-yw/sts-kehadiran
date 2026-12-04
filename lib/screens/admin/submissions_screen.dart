@@ -237,7 +237,7 @@ class _DayHeader extends StatelessWidget {
         Text(
           DateFormats.dayMonthYear(day),
           key: const Key('submissions-date'),
-          style: text.bodyLarge?.copyWith(color: AppColors.muted),
+          style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -291,7 +291,7 @@ class _RegisterTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final processed = register.isProcessed;
     final submittedAt = register.submittedAt;
-    final secondary = processed ? AppColors.processedText : AppColors.muted;
+    final secondary = processed ? AppColors.processedText : AppColors.navyMuted;
     // With large text, "Processed" goes under the time instead of beside
     // it, where it would break mid-word.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
@@ -313,7 +313,7 @@ class _RegisterTile extends StatelessWidget {
         child: Semantics(
           button: true,
           child: Card(
-            color: processed ? AppColors.processedSurface : Colors.white,
+            color: processed ? AppColors.processedSurface : AppColors.surface,
             elevation: processed ? 0 : 1,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -336,7 +336,7 @@ class _RegisterTile extends StatelessWidget {
                               style: text.titleSmall?.copyWith(
                                 color: processed
                                     ? AppColors.processedText
-                                    : AppColors.darkGreen,
+                                    : AppColors.navy,
                               ),
                             ),
                             Text(
@@ -447,13 +447,13 @@ class _ReportButtons extends StatelessWidget {
       const SizedBox(height: 8),
       Row(
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.muted),
+          const Icon(Icons.info_outline_rounded, color: AppColors.navyMuted),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Coming soon: reports and summaries are not available yet.',
               style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.muted),
+                  ?.copyWith(color: AppColors.navyMuted),
             ),
           ),
         ],

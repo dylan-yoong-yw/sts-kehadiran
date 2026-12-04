@@ -43,8 +43,8 @@ class SignOutButton extends StatelessWidget {
     return OutlinedButton.icon(
       key: const Key('sign-out'),
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.darkGreen,
-        side: const BorderSide(color: AppColors.green, width: 1.5),
+        foregroundColor: AppColors.navy,
+        side: const BorderSide(color: AppColors.blue, width: 1.5),
         minimumSize: const Size(160, 48),
       ),
       onPressed: () => _signOut(context, auth),

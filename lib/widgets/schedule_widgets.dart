@@ -16,10 +16,10 @@ class ClassSubmissionChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: submitted ? AppColors.mintTint : Colors.white,
+        color: submitted ? AppColors.blueTint : AppColors.surface,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: submitted ? AppColors.mintTint : AppColors.amber,
+          color: submitted ? AppColors.blueTint : AppColors.amber,
         ),
       ),
       child: Row(
@@ -28,14 +28,14 @@ class ClassSubmissionChip extends StatelessWidget {
           Icon(
             submitted ? Icons.check_circle_rounded : Icons.schedule_rounded,
             size: 18,
-            color: submitted ? AppColors.navSelected : AppColors.amber,
+            color: submitted ? AppColors.present : AppColors.amber,
           ),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               status.label,
               style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: AppColors.darkGreen),
+                  ?.copyWith(color: AppColors.navy),
             ),
           ),
         ],
@@ -63,7 +63,7 @@ class ClassAttendanceRow extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.groups_outlined, color: AppColors.darkGreen),
+            const Icon(Icons.groups_outlined, color: AppColors.navy),
             const SizedBox(width: 10),
             Flexible(
               child: Text(
@@ -96,7 +96,7 @@ class LessonRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: highlighted
           ? BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(14),
             )
           : null,
@@ -118,7 +118,7 @@ class LessonRow extends StatelessWidget {
               ),
               Text(
                 lesson.timeRange,
-                style: text.bodySmall?.copyWith(color: AppColors.muted),
+                style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
               ),
             ],
           ),
@@ -176,7 +176,7 @@ class NextLessonCard extends StatelessWidget {
                     ? Icons.task_alt_rounded
                     : Icons.menu_book_rounded,
                 size: 28,
-                color: AppColors.lessonBlue,
+                color: AppColors.blue,
               ),
             ),
             const SizedBox(width: 16),
@@ -192,7 +192,7 @@ class NextLessonCard extends StatelessWidget {
                         Text(
                           current.isInProgress(now) ? 'Now' : 'Next lesson',
                           style: text.bodySmall?.copyWith(
-                            color: AppColors.accent,
+                            color: AppColors.blue,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -205,7 +205,7 @@ class NextLessonCard extends StatelessWidget {
                         Text(
                           _when(current),
                           style: text.bodySmall?.copyWith(
-                            color: AppColors.muted,
+                            color: AppColors.navyMuted,
                           ),
                         ),
                       ],

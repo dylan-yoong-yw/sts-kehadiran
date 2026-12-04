@@ -1,58 +1,69 @@
 import 'package:flutter/material.dart';
 
-/// The app's colours. Values are unchanged from the original screens; they
-/// were only moved here so every screen shares one definition.
+/// The app's colours: the school's navy, blue and yellow, as on the login
+/// screen, plus colours that carry a meaning (errors, attendance marks).
+/// Screens use these names or the theme's [ColorScheme], never colour
+/// values of their own. Text pairs are checked for at least 4.5:1 contrast
+/// in theme_test.dart.
 abstract final class AppColors {
-  static const green = Color(0xFF00C58B);
-  static const darkGreen = Color(0xFF064C3D);
-  static const accent = Color(0xFF29A884);
-  static const background = Color(0xFFF2FFFA);
-  static const muted = Color(0xFF63796F);
-  static const seed = Color(0xFF27665B);
+  /// Page background: the light blue at the top of the login screen.
+  static const background = sky;
 
-  // Card surfaces.
-  static const attendanceCard = Color(0xFFCFF2E7);
-  static const scheduleCard = Color(0xFFE3F2F9);
-  static const classChip = Color(0xFFC9E2E8);
-  static const scheduleDivider = Color(0xFFCADDE4);
-  static const mintTint = Color(0xFFD9F6EC);
-  static const dateChip = Color(0xFFE2ECE8);
-  static const dateChipIcon = Color(0xFF6A7973);
-  static const dateChipText = Color(0xFF53625D);
-  static const amber = Color(0xFFDCAB4D);
-  static const lessonBlue = Color(0xFF4E9AAB);
+  /// Cards, the navigation bar and other white surfaces.
+  static const surface = Colors.white;
+
+  // Tinted surfaces.
+  /// Highlighted cards, e.g. "Today's agenda" and "Today's Attendance".
+  static const cardTint = skyDeep;
+
+  /// The "Today's Schedule" card, set apart from [cardTint].
+  static const scheduleCard = Color(0xFFE4E9F7);
+
+  /// Class names on the schedule.
+  static const classChip = Color(0xFFD3DCF2);
+
+  /// Icon circles, chips and the selected navigation tab.
+  static const blueTint = Color(0xFFDAE7F8);
+
+  /// Lines between rows and around footers.
+  static const divider = Color(0xFFC6D3E6);
+
+  /// Today's date chip on the home screens.
+  static const dateChip = Color(0xFFDFE7F3);
 
   // Navigation.
-  static const navSelected = Color(0xFF008D67);
   static const navUnselected = Color(0xFF9BA6B5);
   static const navLabel = Color(0xFF647082);
 
   // Forms and errors.
-  static const fieldBorder = Color(0xFFD5EDE4);
+  static const fieldBorder = Color(0xFFC6D6EB);
   static const error = Color(0xFFB3261E);
   static const errorBackground = Color(0xFFFDECEA);
   static const errorText = Color(0xFF8C1D18);
 
-  // Attendance marks and processing (FR-05, FR-08). Always shown with an
-  // icon and a word, never by colour alone; text pairs are checked for at
-  // least 4.5:1 contrast in theme_test.dart.
+  // Meaning colours, unchanged by the school colours. Always shown with an
+  // icon and a word, never by colour alone.
+  /// "Present", and a submitted register.
   static const present = Color(0xFF00694C);
   static const absent = error;
   static const late = Color(0xFF8A5300);
 
+  /// "Not taken" yet.
+  static const amber = Color(0xFFDCAB4D);
+
   /// Greyed surface and text of a register that has been processed.
-  static const processedSurface = Color(0xFFECEFEE);
-  static const processedText = Color(0xFF4F5D57);
+  static const processedSurface = Color(0xFFE9EDF3);
+  static const processedText = Color(0xFF4B5568);
 
   // Shadows.
-  static const shadow = Color(0x300D483A);
+  static const shadow = Color(0x260D1B5E);
 
-  // Login screen (school colours). Text pairs are checked for at least
-  // 4.5:1 contrast in theme_test.dart.
-  /// Headings and the app name.
+  // School colours, from the login screen.
+  /// Headings, app bar titles and the app name.
   static const navy = Color(0xFF0D1B5E);
 
-  /// Links, the dark end of the "Log In" button and the waves.
+  /// The primary colour: links, icons, the dark end of the gradient
+  /// buttons and the login waves.
   static const blue = Color(0xFF0B4FA3);
 
   /// Light end of the "Log In" button; still 4.5:1 against white text.
@@ -61,7 +72,7 @@ abstract final class AppColors {
   /// Accent wave.
   static const yellow = Color(0xFFF6C23E);
 
-  /// Secondary text and field icons on the login card.
+  /// Secondary (muted) text, and field icons on the login card.
   static const navyMuted = Color(0xFF4A5578);
 
   /// Login background, top and bottom.
@@ -229,14 +240,42 @@ abstract final class AppTheme {
     ],
   );
 
+  /// The colour scheme the login and sign-up screens were designed and
+  /// approved with. They keep it, so recolouring the signed-in app leaves
+  /// them pixel for pixel as they were: cursor, body text, the title menu
+  /// and disabled fields all derive from it.
+  static final _authColorScheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF27665B),
+  );
+
+  /// Outline of a disabled login or sign-up field (while signing in).
+  static const _authDisabledBorder = Color(0xFFE2ECE8);
+
   /// [theme] for the login and sign-up forms: pill-shaped fields with navy
   /// icons, at least [AppSizes.controlHeight] tall (taller with large system
-  /// text), and blue links.
+  /// text), and blue links, in the forms' own colour scheme
+  /// ([_authColorScheme]).
   static ThemeData authForm(ThemeData theme) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         _border(color, width: width, radius: loginPillRadius);
-    final text = theme.textTheme;
+    final own = ThemeData(colorScheme: _authColorScheme, useMaterial3: true);
+    final text = own.textTheme.merge(textTheme);
     return theme.copyWith(
+      colorScheme: _authColorScheme,
+      textTheme: text,
+      canvasColor: own.canvasColor,
+      disabledColor: own.disabledColor,
+      hintColor: own.hintColor,
+      focusColor: own.focusColor,
+      hoverColor: own.hoverColor,
+      highlightColor: own.highlightColor,
+      splashColor: own.splashColor,
+      // The cursor and selection otherwise follow the app's primary colour.
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: _authColorScheme.primary,
+        selectionColor: _authColorScheme.primary.withValues(alpha: 0.4),
+        selectionHandleColor: _authColorScheme.primary,
+      ),
       inputDecorationTheme: theme.inputDecorationTheme.copyWith(
         fillColor: AppColors.loginField,
         constraints: const BoxConstraints(minHeight: AppSizes.controlHeight),
@@ -252,7 +291,7 @@ abstract final class AppTheme {
         focusedBorder: border(AppColors.blue, 2),
         errorBorder: border(AppColors.error),
         focusedErrorBorder: border(AppColors.error, 2),
-        disabledBorder: border(AppColors.dateChip),
+        disabledBorder: border(_authDisabledBorder),
       ),
       textButtonTheme: TextButtonThemeData(
         style: theme.textButtonTheme.style?.copyWith(
@@ -265,12 +304,41 @@ abstract final class AppTheme {
     );
   }
 
+  /// The signed-in app's colours: school blue as the primary colour, navy
+  /// for headings, light blue tints, and yellow as the (rarely used)
+  /// tertiary accent.
+  static final colorScheme = ColorScheme.fromSeed(seedColor: AppColors.blue)
+      .copyWith(
+        primary: AppColors.blue,
+        onPrimary: AppColors.onBlue,
+        primaryContainer: AppColors.blueTint,
+        onPrimaryContainer: AppColors.navy,
+        secondary: AppColors.navy,
+        onSecondary: AppColors.onBlue,
+        tertiary: AppColors.yellow,
+        onTertiary: AppColors.navy,
+        // Body text keeps its near-black, which the login and sign-up
+        // screens also use; headings are navy (see [light]).
+        onSurface: _authColorScheme.onSurface,
+        onSurfaceVariant: AppColors.navyMuted,
+        outlineVariant: AppColors.divider,
+        error: AppColors.error,
+      );
+
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(seedColor: AppColors.seed);
-    final base = ThemeData(colorScheme: scheme, useMaterial3: true);
+    final base = ThemeData(colorScheme: colorScheme, useMaterial3: true);
     // Sizes from [textTheme] on top of the platform font (family, colour),
-    // so every style below renders in the app's font.
-    final text = base.textTheme.merge(textTheme);
+    // so every style below renders in the app's font. Headings are navy,
+    // like "STS Kehadiran" on the login screen.
+    final merged = base.textTheme.merge(textTheme);
+    TextStyle? heading(TextStyle? style) =>
+        style?.copyWith(color: AppColors.navy);
+    final text = merged.copyWith(
+      displaySmall: heading(merged.displaySmall),
+      headlineSmall: heading(merged.headlineSmall),
+      titleLarge: heading(merged.titleLarge),
+      titleMedium: heading(merged.titleMedium),
+    );
     OutlineInputBorder border(Color color, [double width = 1]) =>
         _border(color, width: width, radius: 16);
     const minTap = Size(48, 48);
@@ -281,7 +349,7 @@ abstract final class AppTheme {
       iconTheme: const IconThemeData(size: 24),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       cardTheme: const CardThemeData(
-        color: Colors.white,
+        color: AppColors.surface,
         elevation: 1,
         shadowColor: AppColors.shadow,
         surfaceTintColor: Colors.transparent,
@@ -321,34 +389,40 @@ abstract final class AppTheme {
           vertical: 18,
         ),
         labelStyle: text.bodyLarge,
-        prefixIconColor: AppColors.accent,
+        prefixIconColor: AppColors.blue,
         enabledBorder: border(AppColors.fieldBorder),
-        focusedBorder: border(AppColors.green, 2),
+        focusedBorder: border(AppColors.blue, 2),
         errorBorder: border(AppColors.error),
         focusedErrorBorder: border(AppColors.error, 2),
         disabledBorder: border(AppColors.dateChip),
         errorStyle: text.bodySmall?.copyWith(color: AppColors.error),
       ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: AppColors.navy,
+        titleTextStyle: text.titleMedium,
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shadowColor: AppColors.shadow,
         height: 72,
-        indicatorColor: AppColors.mintTint,
+        indicatorColor: AppColors.blueTint,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: 26,
             color: states.contains(WidgetState.selected)
-                ? AppColors.navSelected
+                ? AppColors.navy
                 : AppColors.navUnselected,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? text.labelSmall!.copyWith(
-                  color: AppColors.darkGreen,
+                  color: AppColors.navy,
                   fontWeight: FontWeight.w800,
                 )
               : text.labelSmall!.copyWith(color: AppColors.navLabel),
@@ -356,10 +430,13 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        // A neutral dark grey, unchanged by the recolour, so snackbars on
+        // the login screen (outside its form theme) look as they did.
+        backgroundColor: _authColorScheme.inverseSurface,
         contentTextStyle: text.bodyLarge?.copyWith(color: Colors.white),
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.scheduleDivider,
+        color: AppColors.divider,
         space: 1,
         thickness: 1,
       ),

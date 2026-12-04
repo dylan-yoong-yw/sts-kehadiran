@@ -38,7 +38,7 @@ class _AgendaCardState extends State<AgendaCard> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return DashboardCard(
-      color: AppColors.attendanceCard,
+      color: AppColors.cardTint,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,7 +132,7 @@ class _AgendaLine extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Row(
       children: [
-        Icon(icon, color: AppColors.accent),
+        Icon(icon, color: AppColors.blue),
         const SizedBox(width: 12),
         Expanded(
           child: Text(text, style: Theme.of(context).textTheme.bodyLarge),

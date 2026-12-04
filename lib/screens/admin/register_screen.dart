@@ -221,7 +221,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 4),
         Text(
           DateFormats.long(register.date),
-          style: text.bodyLarge?.copyWith(color: AppColors.muted),
+          style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
         ),
         const SizedBox(height: AppSpacing.section),
         _SummaryCards(register: register),
@@ -402,7 +402,7 @@ class _StudentList extends StatelessWidget {
             ExcludeSemantics(
               child: Text(
                 'Remarks',
-                style: text.bodySmall?.copyWith(color: AppColors.muted),
+                style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
               ),
             ),
           ],
@@ -472,7 +472,7 @@ class _Footer extends StatelessWidget {
       child: CircularProgressIndicator(
         strokeWidth: 2.5,
         semanticsLabel: 'Saving',
-        color: register.isProcessed ? AppColors.darkGreen : Colors.white,
+        color: register.isProcessed ? AppColors.navy : AppColors.surface,
       ),
     );
 
@@ -516,8 +516,8 @@ class _Footer extends StatelessWidget {
 
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.scheduleDivider)),
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(

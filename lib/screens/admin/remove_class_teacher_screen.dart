@@ -179,7 +179,7 @@ class _CurrentTeacherCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.person_rounded, color: AppColors.accent),
+              const Icon(Icons.person_rounded, color: AppColors.blue),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -194,7 +194,9 @@ class _CurrentTeacherCard extends StatelessWidget {
                       otherClasses.isEmpty
                           ? 'No other classes'
                           : 'Other classes: ${otherClasses.join(', ')}',
-                      style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
                     ),
                   ],
                 ),

@@ -19,7 +19,7 @@ class SectionAppBar extends StatelessWidget implements PreferredSizeWidget {
     title: Text(
       title,
       style: Theme.of(context).textTheme.titleMedium
-          ?.copyWith(color: AppColors.darkGreen),
+          ?.copyWith(color: AppColors.navy),
     ),
   );
 }

@@ -99,10 +99,10 @@ class QuickActionTile extends StatelessWidget {
     final icon = Container(
       padding: EdgeInsets.all(compact ? 10 : 12),
       decoration: const BoxDecoration(
-        color: AppColors.mintTint,
+        color: AppColors.blueTint,
         shape: BoxShape.circle,
       ),
-      child: Icon(action.icon, size: 28, color: AppColors.accent),
+      child: Icon(action.icon, size: 28, color: AppColors.blue),
     );
     final content = compact
         ? Row(
@@ -110,7 +110,10 @@ class QuickActionTile extends StatelessWidget {
               icon,
               const SizedBox(width: 16),
               Expanded(child: Text(action.label, style: text.titleSmall)),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.navyMuted,
+              ),
             ],
           )
         : Column(

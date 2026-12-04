@@ -206,8 +206,8 @@ class ClassTeacherFooter extends StatelessWidget {
     final note = this.note;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.scheduleDivider)),
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -259,13 +259,13 @@ class SignUpNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(Icons.person_add_alt_rounded, color: AppColors.muted),
+      const Icon(Icons.person_add_alt_rounded, color: AppColors.navyMuted),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           'Teacher not listed? Ask them to sign up in the app first.',
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.muted),
+              ?.copyWith(color: AppColors.navyMuted),
         ),
       ),
     ],

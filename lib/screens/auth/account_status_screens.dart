@@ -28,7 +28,7 @@ class AccountNotSetUpScreen extends StatelessWidget {
       icon: const Icon(
         Icons.manage_accounts_rounded,
         size: 56,
-        color: AppColors.accent,
+        color: AppColors.blue,
       ),
       title: 'Account not set up',
       message:
@@ -49,11 +49,7 @@ class AccountErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _AccountMessage(
-    icon: const Icon(
-      Icons.cloud_off_rounded,
-      size: 56,
-      color: AppColors.accent,
-    ),
+    icon: const Icon(Icons.cloud_off_rounded, size: 56, color: AppColors.blue),
     title: 'Couldn’t load your account',
     message: 'Check your internet connection and try again.',
     actions: [
@@ -105,7 +101,7 @@ class _AccountMessage extends StatelessWidget {
                       title,
                       textAlign: TextAlign.center,
                       style: text.headlineSmall?.copyWith(
-                        color: AppColors.darkGreen,
+                        color: AppColors.navy,
                       ),
                     ),
                   ),
@@ -122,7 +118,9 @@ class _AccountMessage extends StatelessWidget {
                     Text(
                       detail,
                       textAlign: TextAlign.center,
-                      style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 28),
