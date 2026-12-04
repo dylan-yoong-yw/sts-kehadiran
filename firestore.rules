@@ -25,6 +25,34 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    // Whether the signed-in user is an admin: users/{uid}.role is "admin",
+    // ignoring case and surrounding spaces as the app does
+    // (UserRole.parse). Costs one document read per request.
+    function isAdmin() {
+      return request.auth != null && isAdminProfile(
+        /databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdminProfile(path) {
+      return exists(path)
+        && get(path).data.get('role', null) is string
+        && get(path).data.role.trim().lower() == 'admin';
+    }
+
+    // "Done" (FR-08): processed now, by the admin making the request.
+    function isMarkingProcessed() {
+      return request.resource.data.status == 'processed'
+        && request.resource.data.processedBy == request.auth.uid
+        && request.resource.data.processedAt == request.time;
+    }
+
+    // "Undo": back to submitted, with who and when cleared.
+    function isMarkingUnprocessed() {
+      return request.resource.data.status == 'submitted'
+        && request.resource.data.processedAt == null
+        && request.resource.data.processedBy == null;
+    }
+
     // User profiles (FR-01). Teachers create their own at sign-up; admins
     // are set up, and classes assigned, in the Firebase console, which
     // these rules do not restrict.
@@ -56,6 +84,34 @@ service cloud.firestore {
 
       // Deleting a profile is left to admins in the console.
       allow delete: if false;
+    }
+
+    // Classes and students (docs/data-model.md). Admins read them; they
+    // are edited in the Firebase console until the admin screens for them
+    // are built. Teacher access is added with the teacher screens.
+    match /classes/{classId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /students/{studentId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Attendance registers, one per class per day:
+    // attendance/{classId}_{yyyy-MM-dd} (FR-05, FR-08).
+    match /attendance/{registerId} {
+      allow read: if isAdmin();
+
+      // Admins only record whether a register has been keyed into the
+      // school system; the marks themselves belong to the teacher.
+      allow update: if isAdmin()
+        && changedKeys().hasOnly(['status', 'processedAt', 'processedBy'])
+        && (isMarkingProcessed() || isMarkingUnprocessed());
+
+      // Teachers' create rule is added with the teacher screens (FR-03).
+      allow create, delete: if false;
     }
 
     // Everything else stays denied until it is needed.
