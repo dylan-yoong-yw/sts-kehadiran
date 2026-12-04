@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme.dart';
+
 /// Body content for unfinished tabs; TeacherShell owns the shared navigation.
 class FeaturePlaceholder extends StatelessWidget {
   const FeaturePlaceholder({super.key, required this.title, this.action});
@@ -22,7 +24,7 @@ class FeaturePlaceholder extends StatelessWidget {
             Text(
               title,
               style: const TextStyle(
-                color: Color(0xFF064C3D),
+                color: AppColors.navy,
                 fontSize: 23,
                 fontWeight: FontWeight.w800,
               ),

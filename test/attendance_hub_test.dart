@@ -15,6 +15,7 @@ import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/teacher_service.dart';
+import 'package:sts_kehadiran/widgets/gradient_button.dart';
 import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_attendance_service.dart';
@@ -266,6 +267,48 @@ void main() {
       find.text('3 classes not yet submitted today').hitTestable(),
       findsOneWidget,
     );
+  });
+
+  testWidgets('primary actions use the login screen’s gradient button', (
+    tester,
+  ) async {
+    bool isGradient(Finder button) => find
+        .ancestor(of: button, matching: find.byType(GradientButton))
+        .evaluate()
+        .isNotEmpty;
+    await _pumpShell(tester);
+    expect(isGradient(find.byKey(const Key('go-to-submissions'))), isTrue);
+    await _openTab(tester);
+    for (final key in [
+      'view-submissions',
+      'assign-teacher',
+      'remove-teacher',
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(GradientButton),
+        ),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+    await tester.tap(find.byKey(const Key('assign-teacher')));
+    await tester.pumpAndSettle();
+    expect(isGradient(find.byKey(const Key('assignment-submit'))), isTrue);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('remove-teacher')));
+    await tester.pumpAndSettle();
+    // Removing keeps the error colour.
+    expect(isGradient(find.byKey(const Key('remove-submit'))), isFalse);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('view-submissions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('register-${bijakRegister.id}')));
+    await tester.pumpAndSettle();
+    expect(isGradient(find.byKey(const Key('register-done'))), isTrue);
   });
 
   testWidgets('the hub meets tap target, label and contrast guidelines', (

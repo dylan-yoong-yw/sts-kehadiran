@@ -5,6 +5,7 @@ import '../../data/mock_schedule.dart';
 import '../../models/lesson.dart';
 import '../../widgets/dashboard_widgets.dart';
 import '../../widgets/fill_scroll_view.dart';
+import '../../widgets/gradient_button.dart';
 import '../../widgets/greeting_header.dart';
 import '../../widgets/schedule_widgets.dart';
 
@@ -100,7 +101,7 @@ class HomeTab extends StatelessWidget {
                 GreetingHeader(name: teacherName, now: now),
                 const SizedBox(height: 20),
                 DashboardCard(
-                  color: AppColors.attendanceCard,
+                  color: AppColors.cardTint,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -109,7 +110,9 @@ class HomeTab extends StatelessWidget {
                         'Submit to the admin by '
                         '${Lesson.formatTime(MockSchedule.reportDeadline)} '
                         'AM',
-                        style: text.bodySmall?.copyWith(color: AppColors.muted),
+                        style: text.bodySmall?.copyWith(
+                          color: AppColors.navyMuted,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       if (!hasClasses)
@@ -118,8 +121,7 @@ class HomeTab extends StatelessWidget {
                         for (final item in MockSchedule.classes)
                           ClassAttendanceRow(attendance: item),
                         const SizedBox(height: 12),
-                        FilledButton(
-                          style: AppTheme.primaryButton,
+                        GradientButton(
                           onPressed: () => _selectClass(context),
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -194,7 +196,7 @@ class HomeTab extends StatelessWidget {
                 Text(
                   'Sample classes and lessons',
                   textAlign: TextAlign.center,
-                  style: text.bodySmall?.copyWith(color: AppColors.muted),
+                  style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
                 ),
                 gap,
               ],
@@ -219,7 +221,7 @@ class _NoClassesMessage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.darkGreen),
+          const Icon(Icons.info_outline_rounded, color: AppColors.navy),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -230,7 +232,7 @@ class _NoClassesMessage extends StatelessWidget {
                 Text(
                   'Your school admin will assign your classes. They will '
                   'appear here once they have.',
-                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                  style: text.bodyMedium?.copyWith(color: AppColors.navyMuted),
                 ),
               ],
             ),

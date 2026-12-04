@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/gradient_button.dart';
 import '../../widgets/sign_out_button.dart';
 
 /// Shown while the signed-in user's profile is first read.
@@ -28,7 +29,7 @@ class AccountNotSetUpScreen extends StatelessWidget {
       icon: const Icon(
         Icons.manage_accounts_rounded,
         size: 56,
-        color: AppColors.accent,
+        color: AppColors.blue,
       ),
       title: 'Account not set up',
       message:
@@ -49,19 +50,21 @@ class AccountErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _AccountMessage(
-    icon: const Icon(
-      Icons.cloud_off_rounded,
-      size: 56,
-      color: AppColors.accent,
-    ),
+    icon: const Icon(Icons.cloud_off_rounded, size: 56, color: AppColors.blue),
     title: 'Couldn’t load your account',
     message: 'Check your internet connection and try again.',
     actions: [
-      FilledButton.icon(
-        style: AppTheme.primaryButton,
+      GradientButton(
         onPressed: onRetry,
-        icon: const Icon(Icons.refresh_rounded),
-        label: const Text('Try again'),
+        // The same 8 dp icon gap as before.
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.refresh_rounded),
+            SizedBox(width: 8),
+            Flexible(child: Text('Try again')),
+          ],
+        ),
       ),
       const SignOutButton(confirm: false),
     ],
@@ -105,7 +108,7 @@ class _AccountMessage extends StatelessWidget {
                       title,
                       textAlign: TextAlign.center,
                       style: text.headlineSmall?.copyWith(
-                        color: AppColors.darkGreen,
+                        color: AppColors.navy,
                       ),
                     ),
                   ),
@@ -122,7 +125,9 @@ class _AccountMessage extends StatelessWidget {
                     Text(
                       detail,
                       textAlign: TextAlign.center,
-                      style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 28),

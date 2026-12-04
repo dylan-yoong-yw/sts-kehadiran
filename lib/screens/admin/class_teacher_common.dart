@@ -9,6 +9,7 @@ import '../../models/teacher.dart';
 import '../../services/class_service.dart';
 import '../../services/teacher_service.dart';
 import '../../widgets/attendance_widgets.dart';
+import '../../widgets/gradient_button.dart';
 
 /// What the class teacher screens share (FR-01): teachers and classes
 /// followed live, how they are named, the confirm dialog, and saving with a
@@ -206,8 +207,8 @@ class ClassTeacherFooter extends StatelessWidget {
     final note = this.note;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.scheduleDivider)),
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -218,31 +219,35 @@ class ClassTeacherFooter extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (note != null) ...[note, const SizedBox(height: 12)],
-            FilledButton(
-              key: buttonKey,
-              style:
-                  (destructive
-                          ? destructiveButtonStyle(context)
-                          : const ButtonStyle())
-                      .merge(
-                        FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(
-                            AppSizes.controlHeight,
-                          ),
+            if (destructive)
+              FilledButton(
+                key: buttonKey,
+                style: destructiveButtonStyle(context).merge(
+                  FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(AppSizes.controlHeight),
+                  ),
+                ),
+                onPressed: onPressed,
+                child: saving
+                    ? SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          semanticsLabel: 'Saving',
+                          color: scheme.error,
                         ),
-                      ),
-              onPressed: onPressed,
-              child: saving
-                  ? SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        semanticsLabel: 'Saving',
-                        color: destructive ? scheme.error : null,
-                      ),
-                    )
-                  : Text(label),
-            ),
+                      )
+                    : Text(label),
+              )
+            else
+              // The login screen's gradient button.
+              GradientButton(
+                buttonKey: buttonKey,
+                label: label,
+                busy: saving,
+                busyLabel: 'Saving',
+                onPressed: onPressed,
+              ),
           ],
         ),
       ),
@@ -259,13 +264,13 @@ class SignUpNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(Icons.person_add_alt_rounded, color: AppColors.muted),
+      const Icon(Icons.person_add_alt_rounded, color: AppColors.navyMuted),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           'Teacher not listed? Ask them to sign up in the app first.',
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.muted),
+              ?.copyWith(color: AppColors.navyMuted),
         ),
       ),
     ],

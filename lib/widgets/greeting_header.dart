@@ -10,13 +10,13 @@ class AppHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(Icons.school, size: 28, color: AppColors.darkGreen),
+      const Icon(Icons.school, size: 28, color: AppColors.navy),
       const SizedBox(width: 12),
       Expanded(
         child: Text(
           'STS Kehadiran',
           style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(color: AppColors.darkGreen),
+              ?.copyWith(color: AppColors.navy),
         ),
       ),
     ],
@@ -45,7 +45,7 @@ class GreetingHeader extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 DateFormats.long(now),
-                style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                style: text.bodyMedium?.copyWith(color: AppColors.navyMuted),
               ),
             ],
           ),
@@ -61,13 +61,11 @@ class GreetingHeader extends StatelessWidget {
             children: [
               const Icon(
                 Icons.calendar_month_outlined,
-                color: AppColors.dateChipIcon,
+                color: AppColors.navyMuted,
               ),
               Text(
                 DateFormats.dayMonth(now),
-                style: text.labelMedium?.copyWith(
-                  color: AppColors.dateChipText,
-                ),
+                style: text.labelMedium?.copyWith(color: AppColors.navyMuted),
               ),
             ],
           ),

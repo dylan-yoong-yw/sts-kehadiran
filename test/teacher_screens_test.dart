@@ -34,7 +34,7 @@ void _expectNavigation(WidgetTester tester, String selectedTab) {
     final icon = find.descendant(of: item, matching: find.byType(Icon));
     expect(
       IconTheme.of(tester.element(icon)).color,
-      tab == selectedTab ? const Color(0xFF008D67) : const Color(0xFF9BA6B5),
+      tab == selectedTab ? AppColors.navy : AppColors.navUnselected,
     );
     // Large enough to tap comfortably.
     final size = tester.getSize(item);
