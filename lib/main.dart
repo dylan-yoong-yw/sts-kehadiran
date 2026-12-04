@@ -4,11 +4,19 @@ import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
 import 'firebase_options.dart';
+import 'data/mock_attendance.dart';
 import 'screens/auth/auth_gate.dart';
 import 'services/admin_agenda_service.dart';
+import 'services/attendance_service.dart';
 import 'services/auth_service.dart';
+import 'services/class_service.dart';
 import 'services/profile_service.dart';
 import 'services/sign_up_service.dart';
+
+/// Whether classes and attendance registers come from Firestore. Off by
+/// default, showing sample data ([MockAttendance]) until teachers submit
+/// real registers; turn on with `--dart-define=USE_FIRESTORE=true`.
+const useFirestore = bool.fromEnvironment('USE_FIRESTORE');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +25,8 @@ Future<void> main() async {
     MyApp(
       authService: FirebaseAuthService(),
       profileService: FirestoreProfileService(),
+      attendanceService: useFirestore ? FirestoreAttendanceService() : null,
+      classService: useFirestore ? FirestoreClassService() : null,
     ),
   );
 }
@@ -27,6 +37,8 @@ class MyApp extends StatelessWidget {
     required this.authService,
     required this.profileService,
     this.adminAgendaService = const MockAdminAgendaService(),
+    this.attendanceService,
+    this.classService,
   });
 
   final AuthService authService;
@@ -35,10 +47,21 @@ class MyApp extends StatelessWidget {
   /// Sample counts until attendance registers are stored (FR-05, FR-08).
   final AdminAgendaService adminAgendaService;
 
+  /// Attendance registers (FR-05, FR-08); sample data when null.
+  final AttendanceService? attendanceService;
+
+  /// Classes and students; sample data when null.
+  final ClassService? classService;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider<AdminAgendaService>.value(value: adminAgendaService),
+      // Created once, so changes to the sample data last while the app runs.
+      Provider<AttendanceService>(
+        create: (_) => attendanceService ?? MockAttendanceService(),
+      ),
+      Provider<ClassService>(create: (_) => classService ?? MockClassService()),
       Provider<SignUpService>(
         create: (_) =>
             SignUpService(auth: authService, profiles: profileService),
