@@ -1,9 +1,9 @@
 /// Whether today's attendance for a class has been submitted (FR-03).
-enum AttendanceStatus {
+enum ClassSubmissionStatus {
   notTaken('Not taken'),
   submitted('Submitted');
 
-  const AttendanceStatus(this.label);
+  const ClassSubmissionStatus(this.label);
 
   final String label;
 }
@@ -13,5 +13,5 @@ class ClassAttendance {
   const ClassAttendance({required this.className, required this.status});
 
   final String className;
-  final AttendanceStatus status;
+  final ClassSubmissionStatus status;
 }

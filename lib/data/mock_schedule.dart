@@ -27,10 +27,13 @@ abstract final class MockSchedule {
   ];
 
   static const classes = [
-    ClassAttendance(className: '3 Bestari', status: AttendanceStatus.notTaken),
+    ClassAttendance(
+      className: '3 Bestari',
+      status: ClassSubmissionStatus.notTaken,
+    ),
     ClassAttendance(
       className: '4 Cemerlang',
-      status: AttendanceStatus.submitted,
+      status: ClassSubmissionStatus.submitted,
     ),
   ];
 

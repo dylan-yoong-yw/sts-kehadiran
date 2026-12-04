@@ -5,14 +5,14 @@ import '../models/class_attendance.dart';
 import '../models/lesson.dart';
 
 /// Pill showing whether a class's attendance is submitted (FR-03).
-class AttendanceStatusChip extends StatelessWidget {
-  const AttendanceStatusChip({super.key, required this.status});
+class ClassSubmissionChip extends StatelessWidget {
+  const ClassSubmissionChip({super.key, required this.status});
 
-  final AttendanceStatus status;
+  final ClassSubmissionStatus status;
 
   @override
   Widget build(BuildContext context) {
-    final submitted = status == AttendanceStatus.submitted;
+    final submitted = status == ClassSubmissionStatus.submitted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -73,7 +73,7 @@ class ClassAttendanceRow extends StatelessWidget {
             ),
           ],
         ),
-        AttendanceStatusChip(status: attendance.status),
+        ClassSubmissionChip(status: attendance.status),
       ],
     ),
   );

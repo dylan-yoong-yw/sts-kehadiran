@@ -50,7 +50,7 @@ void main() {
   });
 
   test('attendance statuses have readable labels', () {
-    expect(AttendanceStatus.notTaken.label, 'Not taken');
-    expect(AttendanceStatus.submitted.label, 'Submitted');
+    expect(ClassSubmissionStatus.notTaken.label, 'Not taken');
+    expect(ClassSubmissionStatus.submitted.label, 'Submitted');
   });
 }
