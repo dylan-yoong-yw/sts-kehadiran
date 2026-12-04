@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/fill_scroll_view.dart';
+import '../../widgets/gradient_button.dart';
 import '../../widgets/section_app_bar.dart';
 import 'remove_class_teacher_screen.dart';
 import 'teacher_assignment_screen.dart';
@@ -79,12 +80,10 @@ class _HubButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    style: FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(72),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
+  Widget build(BuildContext context) => GradientButton(
+    minimumSize: const Size.fromHeight(72),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    borderRadius: 16,
     onPressed: onPressed,
     child: Row(
       children: [

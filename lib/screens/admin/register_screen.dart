@@ -9,6 +9,7 @@ import '../../models/student.dart';
 import '../../services/attendance_service.dart';
 import '../../services/class_service.dart';
 import '../../widgets/attendance_widgets.dart';
+import '../../widgets/gradient_button.dart';
 import '../../widgets/section_app_bar.dart';
 
 /// Which students [RegisterScreen] lists.
@@ -472,7 +473,7 @@ class _Footer extends StatelessWidget {
       child: CircularProgressIndicator(
         strokeWidth: 2.5,
         semanticsLabel: 'Saving',
-        color: register.isProcessed ? AppColors.navy : AppColors.surface,
+        color: AppColors.navy,
       ),
     );
 
@@ -506,11 +507,13 @@ class _Footer extends StatelessWidget {
         'Click ‘Done’ once keyed into the school system',
         style: text.bodyLarge,
       );
-      button = FilledButton(
-        key: const Key('register-done'),
-        style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
-        onPressed: saving ? null : onDone,
-        child: saving ? spinner : const Text('Done'),
+      button = GradientButton(
+        buttonKey: const Key('register-done'),
+        label: 'Done',
+        minimumSize: const Size(96, 48),
+        busy: saving,
+        busyLabel: 'Saving',
+        onPressed: onDone,
       );
     }
 

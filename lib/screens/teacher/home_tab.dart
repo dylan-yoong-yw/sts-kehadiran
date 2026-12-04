@@ -5,6 +5,7 @@ import '../../data/mock_schedule.dart';
 import '../../models/lesson.dart';
 import '../../widgets/dashboard_widgets.dart';
 import '../../widgets/fill_scroll_view.dart';
+import '../../widgets/gradient_button.dart';
 import '../../widgets/greeting_header.dart';
 import '../../widgets/schedule_widgets.dart';
 
@@ -120,8 +121,7 @@ class HomeTab extends StatelessWidget {
                         for (final item in MockSchedule.classes)
                           ClassAttendanceRow(attendance: item),
                         const SizedBox(height: 12),
-                        FilledButton(
-                          style: AppTheme.primaryButton,
+                        GradientButton(
                           onPressed: () => _selectClass(context),
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,

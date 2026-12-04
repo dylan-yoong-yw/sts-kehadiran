@@ -36,16 +36,16 @@ void main() {
     for (final entry in styles.entries) {
       expect(entry.value?.fontFamily, isNotNull, reason: entry.key);
     }
-    // The primary button inherits the themed label style instead of
+    // The gradient button inherits the themed label style instead of
     // replacing it with one that has no font.
-    expect(AppTheme.primaryButton.textStyle?.resolve({}), isNull);
+    expect(AppTheme.gradientButton.textStyle?.resolve({}), isNull);
   });
 
   test('buttons meet the minimum tap target', () {
     final minimum = theme.filledButtonTheme.style?.minimumSize?.resolve({});
     expect(minimum?.height, greaterThanOrEqualTo(48));
     expect(
-      AppTheme.primaryButton.minimumSize?.resolve({})?.height,
+      AppTheme.gradientButton.minimumSize?.resolve({})?.height,
       greaterThanOrEqualTo(56),
     );
   });
@@ -70,17 +70,16 @@ void main() {
       contrast(AppColors.processedText, AppColors.processedSurface),
       greaterThanOrEqualTo(4.5),
     );
-    // Filled buttons, including the primary button, use the login
-    // screen's blue with white text.
-    for (final style in [
-      theme.filledButtonTheme.style!,
-      AppTheme.primaryButton,
-    ]) {
-      final background = style.backgroundColor!.resolve({})!;
-      final foreground = style.foregroundColor!.resolve({})!;
-      expect(background, AppColors.blue);
-      expect(contrast(foreground, background), greaterThanOrEqualTo(4.5));
-    }
+    // Flat filled buttons (dialogs) use the login screen's blue with white
+    // text; primary buttons use its gradient, checked under "login and
+    // sign-up".
+    final flat = theme.filledButtonTheme.style!;
+    final background = flat.backgroundColor!.resolve({})!;
+    expect(background, AppColors.blue);
+    expect(
+      contrast(flat.foregroundColor!.resolve({})!, background),
+      greaterThanOrEqualTo(4.5),
+    );
     // The destructive "Remove" button.
     expect(
       contrast(theme.colorScheme.onError, theme.colorScheme.error),

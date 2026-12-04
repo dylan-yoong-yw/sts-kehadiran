@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../models/admin_agenda.dart';
 import '../../services/admin_agenda_service.dart';
 import '../../widgets/dashboard_widgets.dart';
+import '../../widgets/gradient_button.dart';
 
 /// "Today's agenda" on the admin home: what needs attention today (FR-05,
 /// FR-08) and a button to the attendance submissions.
@@ -97,9 +98,8 @@ class _AgendaCardState extends State<AgendaCard> {
             ],
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('go-to-submissions'),
-            style: AppTheme.primaryButton,
+          GradientButton(
+            buttonKey: const Key('go-to-submissions'),
             onPressed: widget.onOpenSubmissions,
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,

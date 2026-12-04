@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/gradient_button.dart';
 import '../../widgets/sign_out_button.dart';
 
 /// Shown while the signed-in user's profile is first read.
@@ -53,11 +54,17 @@ class AccountErrorScreen extends StatelessWidget {
     title: 'Couldn’t load your account',
     message: 'Check your internet connection and try again.',
     actions: [
-      FilledButton.icon(
-        style: AppTheme.primaryButton,
+      GradientButton(
         onPressed: onRetry,
-        icon: const Icon(Icons.refresh_rounded),
-        label: const Text('Try again'),
+        // The same 8 dp icon gap as before.
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.refresh_rounded),
+            SizedBox(width: 8),
+            Flexible(child: Text('Try again')),
+          ],
+        ),
       ),
       const SignOutButton(confirm: false),
     ],
