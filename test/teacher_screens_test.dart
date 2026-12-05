@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_class_service.dart';
 import 'helpers/test_app.dart';
 
 import 'package:sts_kehadiran/core/theme.dart';
+import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/attendance_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
-import 'package:sts_kehadiran/screens/teacher/profile_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/students_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/timetable_screen.dart';
 
@@ -58,7 +59,6 @@ void main() {
     'Attendance': AttendanceScreen,
     'Students': StudentsScreen,
     'Timetable': TimetableScreen,
-    'Profile': ProfileScreen,
   }.entries) {
     testWidgets('${destination.key} shows its placeholder and returns Home', (
       tester,
@@ -94,6 +94,30 @@ void main() {
     });
   }
 
+  testWidgets('Profile shows the signed-in teacher and returns Home', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeAuthService.signedIn());
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+    final screen = find.byType(ProfileScreen);
+    expect(screen, findsOneWidget);
+    for (final text in ['My Profile', 'Mr. Leong', 'Homeroom teacher of:']) {
+      expect(
+        find.descendant(of: screen, matching: find.text(text)),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Profile is under development.'), findsNothing);
+    _expectNavigation(tester, 'Profile');
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Mr. Leong'), findsOneWidget);
+    _expectNavigation(tester, 'Home');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Switching and reselecting tabs preserves Home without routes', (
     tester,
   ) async {
@@ -104,10 +128,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final observer = _NavigationObserver();
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        navigatorObservers: [observer],
-        home: const TeacherShell(teacherName: 'Mr. Leong'),
+      withProfile(
+        classes: FakeClassService(),
+        MaterialApp(
+          theme: AppTheme.light(),
+          navigatorObservers: [observer],
+          home: const TeacherShell(teacherName: 'Mr. Leong'),
+        ),
       ),
     );
     final initialPushes = observer.pushes;
@@ -137,7 +164,10 @@ void main() {
         Navigator.of(tester.element(find.byType(TeacherShell))).canPop(),
         isFalse,
       );
-      if (tab != 'Home') {
+      if (tab == 'Profile') {
+        expect(find.text('My Profile'), findsOneWidget);
+        expect(find.textContaining('is under development.'), findsNothing);
+      } else if (tab != 'Home') {
         expect(find.text('$tab is under development.'), findsOneWidget);
         expect(find.textContaining('is under development.'), findsOneWidget);
       }

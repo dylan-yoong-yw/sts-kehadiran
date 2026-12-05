@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../models/user_profile.dart';
 import '../../widgets/app_navigation_bar.dart';
+import '../shared/profile_screen.dart';
 import 'attendance_screen.dart';
 import 'home_tab.dart';
-import 'profile_screen.dart';
 import 'students_screen.dart';
 import 'timetable_screen.dart';
 
@@ -49,7 +50,7 @@ class _TeacherShellState extends State<TeacherShell> {
             const AttendanceScreen(),
             const StudentsScreen(),
             const TimetableScreen(),
-            const ProfileScreen(),
+            const ProfileScreen(role: UserRole.teacher),
           ],
         ),
       ),

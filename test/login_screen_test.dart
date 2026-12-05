@@ -338,6 +338,7 @@ void main() {
     await pumpApp(tester, FakeAuthService.signedIn());
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
+    await scrollToSignOut(tester);
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
     expect(find.text('Sign out?'), findsOneWidget);
