@@ -29,6 +29,35 @@ void main() {
       );
     });
 
+    test('reads the email, treating blank or non-text as missing', () {
+      expect(
+        UserProfile.fromMap({'email': ' ali@school.edu.my '}).email,
+        'ali@school.edu.my',
+      );
+      for (final value in [null, '', '  ', 42]) {
+        expect(
+          UserProfile.fromMap({'email': value}).email,
+          isNull,
+          reason: '$value',
+        );
+      }
+    });
+
+    test('takes the email into account in equality', () {
+      expect(
+        const UserProfile(name: 'A', email: 'a@x.my'),
+        const UserProfile(name: 'A', email: 'a@x.my'),
+      );
+      expect(
+        const UserProfile(name: 'A', email: 'a@x.my').hashCode,
+        const UserProfile(name: 'A', email: 'a@x.my').hashCode,
+      );
+      expect(
+        const UserProfile(name: 'A'),
+        isNot(const UserProfile(name: 'A', email: 'a@x.my')),
+      );
+    });
+
     test('treats a blank or non-text name as no name', () {
       expect(UserProfile.fromMap({}).displayName, isNull);
       expect(UserProfile.fromMap({'name': '  '}).displayName, isNull);

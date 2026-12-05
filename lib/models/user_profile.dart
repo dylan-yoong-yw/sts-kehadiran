@@ -20,20 +20,26 @@ enum UserRole {
 
 /// A user's details, stored in Firestore at `users/{uid}`.
 ///
-/// Fields: `title` (e.g. "Mr."), `name` (e.g. "Adam"), `role` ("teacher" or
-/// "admin") and `classIds` (the classes an admin has assigned). Teachers
+/// Fields: `title` (e.g. "Mr."), `name` (e.g. "Adam"), `email`, `role`
+/// ("teacher" or "admin") and `classIds` (the classes an admin has
+/// assigned). Teachers
 /// create their own document at sign-up; admins are set up in the Firebase
 /// console.
 class UserProfile {
   const UserProfile({
     this.name,
     this.title,
+    this.email,
     this.role,
     this.classIds = const [],
   });
 
   final String? name;
   final String? title;
+
+  /// The contact email written at sign-up; null for accounts set up by hand
+  /// without one.
+  final String? email;
 
   /// Null when the document has no role, or one the app does not know.
   final UserRole? role;
@@ -63,6 +69,7 @@ class UserProfile {
     return UserProfile(
       name: text('name'),
       title: text('title'),
+      email: text('email'),
       role: UserRole.parse(data['role']),
       classIds: switch (data['classIds']) {
         final List<dynamic> ids => [
@@ -79,9 +86,11 @@ class UserProfile {
       other is UserProfile &&
       other.name == name &&
       other.title == title &&
+      other.email == email &&
       other.role == role &&
       listEquals(other.classIds, classIds);
 
   @override
-  int get hashCode => Object.hash(name, title, role, Object.hashAll(classIds));
+  int get hashCode =>
+      Object.hash(name, title, email, role, Object.hashAll(classIds));
 }

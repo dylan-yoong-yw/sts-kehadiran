@@ -20,6 +20,7 @@ import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_profile_service.dart';
 import 'fakes/fake_teacher_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
@@ -53,12 +54,15 @@ Future<void> _pumpShell(
       ],
       child: AuthScope(
         service: FakeAuthService.signedIn(),
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: AdminShell(
-            adminUid: testAdminUid,
-            adminName: 'Mr. Adam',
-            now: () => testNow,
+        child: withProfile(
+          profile: adminAdam,
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: AdminShell(
+              adminUid: testAdminUid,
+              adminName: 'Mr. Adam',
+              now: () => testNow,
+            ),
           ),
         ),
       ),

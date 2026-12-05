@@ -11,6 +11,7 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/day_submissions.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
+import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
@@ -20,6 +21,7 @@ import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_admin_agenda_service.dart';
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_profile_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
@@ -51,12 +53,15 @@ Widget _adminApp({
   ],
   child: AuthScope(
     service: auth ?? FakeAuthService.signedIn(),
-    child: MaterialApp(
-      theme: AppTheme.light(),
-      home: AdminShell(
-        adminUid: testAdminUid,
-        adminName: 'Mr. Adam',
-        now: now ?? () => _wednesday,
+    child: withProfile(
+      profile: adminAdam,
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: AdminShell(
+          adminUid: testAdminUid,
+          adminName: 'Mr. Adam',
+          now: now ?? () => _wednesday,
+        ),
       ),
     ),
   ),
@@ -178,9 +183,15 @@ void main() {
     await tester.pumpWidget(
       Provider<AdminAgendaService>.value(
         value: const FixedAdminAgendaService(),
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: const AdminShell(adminUid: testAdminUid, adminName: 'Mr. Adam'),
+        child: withProfile(
+          profile: adminAdam,
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const AdminShell(
+              adminUid: testAdminUid,
+              adminName: 'Mr. Adam',
+            ),
+          ),
         ),
       ),
     );
@@ -323,28 +334,51 @@ void main() {
     }
   });
 
-  for (final (i, title) in [(2, 'Classes'), (3, 'Profile')]) {
-    testWidgets('The ${_tabs[i]} tab shows its placeholder and returns Home', (
-      tester,
-    ) async {
-      await _pumpAdmin(tester);
-      await tester.tap(find.text(_tabs[i]));
-      await tester.pumpAndSettle();
-      expect(_navigationBar(tester).selectedIndex, i);
-      expect(find.text('$title is under development.'), findsOneWidget);
-      expect(find.text('Hello, Mr. Adam').hitTestable(), findsNothing);
+  testWidgets('The Classes tab shows its placeholder and returns Home', (
+    tester,
+  ) async {
+    await _pumpAdmin(tester);
+    await tester.tap(find.text('Classes'));
+    await tester.pumpAndSettle();
+    expect(_navigationBar(tester).selectedIndex, 2);
+    expect(find.text('Classes is under development.'), findsOneWidget);
+    expect(find.text('Hello, Mr. Adam').hitTestable(), findsNothing);
 
-      await tester.tap(find.text('Home'));
-      await tester.pumpAndSettle();
-      expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
-    });
-  }
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('The Profile tab shows the admin’s profile and returns Home', (
+    tester,
+  ) async {
+    await _pumpAdmin(tester);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(_navigationBar(tester).selectedIndex, 3);
+    final screen = find.byType(ProfileScreen);
+    expect(screen, findsOneWidget);
+    for (final text in ['My Profile', 'Mr. Adam', 'Administrator']) {
+      expect(
+        find.descendant(of: screen, matching: find.text(text)),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Homeroom teacher of:'), findsNothing);
+    expect(find.text('Profile is under development.'), findsNothing);
+    expect(find.text('Hello, Mr. Adam').hitTestable(), findsNothing);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
+  });
 
   testWidgets('Profile signs the admin out after confirming', (tester) async {
     final auth = FakeAuthService.signedIn();
     await _pumpAdmin(tester, auth: auth);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    await scrollToSignOut(tester);
     final signOut = find.byKey(const Key('sign-out'));
     expect(tester.getSize(signOut).height, greaterThanOrEqualTo(48));
     await tester.tap(signOut);

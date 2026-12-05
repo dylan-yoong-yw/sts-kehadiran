@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../models/user_profile.dart';
 import '../../widgets/app_navigation_bar.dart';
+import '../shared/profile_screen.dart';
 import 'admin_home_tab.dart';
-import 'admin_profile_screen.dart';
 import 'attendance_hub_screen.dart';
 import 'classes_screen.dart';
 import 'submissions_screen.dart';
 
-/// The admin interface: home dashboard, attendance (FR-05, FR-08) and
-/// placeholder tabs, sharing one navigation bar (FR-01).
+/// The admin interface: home dashboard, attendance (FR-05, FR-08), a
+/// placeholder Classes tab and the shared profile, sharing one navigation
+/// bar (FR-01).
 class AdminShell extends StatefulWidget {
   const AdminShell({
     super.key,
@@ -89,7 +91,7 @@ class _AdminShellState extends State<AdminShell> {
             ),
           ),
           const ClassesScreen(),
-          const AdminProfileScreen(),
+          const ProfileScreen(role: UserRole.admin),
         ],
       ),
     ),

@@ -9,12 +9,16 @@ import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
 import 'package:sts_kehadiran/widgets/schedule_widgets.dart';
 
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_class_service.dart';
 import 'helpers/test_app.dart';
 
 /// The dashboard on its own, at a fixed time so "next lesson" is stable.
-Widget _dashboardAt(DateTime time) => MaterialApp(
-  theme: AppTheme.light(),
-  home: TeacherShell(teacherName: 'Mr. Leong', now: () => time),
+Widget _dashboardAt(DateTime time) => withProfile(
+  classes: FakeClassService(),
+  MaterialApp(
+    theme: AppTheme.light(),
+    home: TeacherShell(teacherName: 'Mr. Leong', now: () => time),
+  ),
 );
 
 DateTime _at(int hour, [int minute = 0]) =>

@@ -1,14 +1,38 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/main.dart';
+import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
+import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/profile_service.dart';
+import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
 import '../fakes/fake_profile_service.dart';
 
 /// The app wired to test fakes instead of Firebase.
 MyApp testApp(AuthService auth, {ProfileService? profiles}) =>
     MyApp(authService: auth, profileService: profiles ?? FakeProfileService());
+
+/// [child] (a shell) with the signed-in user's [profile], which its Profile
+/// tab reads, as RoleGate provides it. A teacher's Profile tab also reads
+/// class names: give [classes] unless a [ClassService] is already above.
+Widget withProfile(
+  Widget child, {
+  UserProfile profile = teacherLeong,
+  ClassService? classes,
+}) => MultiProvider(
+  providers: [
+    if (classes != null) Provider<ClassService>.value(value: classes),
+    ChangeNotifierProvider(
+      create: (_) => UserProfileController(
+        service: FakeProfileService(defaultProfile: profile),
+        uid: 'test-user',
+      ),
+    ),
+  ],
+  child: child,
+);
 
 /// Pumps the app, then one more frame so the teacher profile has loaded.
 Future<void> pumpApp(
@@ -18,6 +42,22 @@ Future<void> pumpApp(
 }) async {
   await tester.pumpWidget(testApp(auth, profiles: profiles));
   await tester.pump();
+}
+
+/// Scrolls the open Profile tab down to its Sign Out button, which a lazy
+/// list only builds once it is near the screen.
+Future<void> scrollToSignOut(WidgetTester tester) async {
+  final button = find.byKey(const Key('sign-out'));
+  await tester.scrollUntilVisible(
+    button,
+    200,
+    scrollable: find.descendant(
+      of: find.byKey(const Key('profile-scroll')),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
 }
 
 /// Phone sizes the layout must support, in logical pixels.
