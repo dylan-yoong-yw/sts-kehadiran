@@ -5,12 +5,12 @@ import '../../widgets/app_navigation_bar.dart';
 import '../shared/profile_screen.dart';
 import 'admin_home_tab.dart';
 import 'attendance_hub_screen.dart';
-import 'classes_screen.dart';
+import 'student_management_screen.dart';
 import 'submissions_screen.dart';
 
-/// The admin interface: home dashboard, attendance (FR-05, FR-08), a
-/// placeholder Classes tab and the shared profile, sharing one navigation
-/// bar (FR-01).
+/// The admin interface: home dashboard, attendance (FR-05, FR-08), Student
+/// Management in the Classes tab (FR-02) and the shared profile, sharing
+/// one navigation bar (FR-01).
 class AdminShell extends StatefulWidget {
   const AdminShell({
     super.key,
@@ -34,20 +34,39 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   static const submissionsTab = 1;
+  static const classesTab = 2;
 
-  /// The Submissions tab keeps its own page stack (hub → submissions →
-  /// register), so the navigation bar stays visible, as in the designs.
+  /// The Submissions and Classes tabs keep their own page stacks (hub →
+  /// submissions → register; students → student details), so the
+  /// navigation bar stays visible, as in the designs.
   final _attendanceNavigator = GlobalKey<NavigatorState>();
+  final _classesNavigator = GlobalKey<NavigatorState>();
 
   int _selectedTab = 0;
 
+  /// Whether the Classes tab has been opened. It is built then, so the
+  /// school's teachers and classes load only when needed, and kept, with
+  /// the chosen class, until sign-out.
+  bool _classesOpened = false;
+
+  GlobalKey<NavigatorState>? _navigatorOf(int tab) => switch (tab) {
+    submissionsTab => _attendanceNavigator,
+    classesTab => _classesNavigator,
+    _ => null,
+  };
+
   void _selectTab(int index) {
-    // Tapping the open Submissions tab again returns to its first page.
-    if (index == submissionsTab && _selectedTab == submissionsTab) {
-      _attendanceNavigator.currentState?.popUntil((route) => route.isFirst);
-    }
-    setState(() => _selectedTab = index);
+    // Tapping the open Submissions or Classes tab again returns to its
+    // first page.
+    if (index == _selectedTab) _popToFirst(index);
+    setState(() {
+      _selectedTab = index;
+      if (index == classesTab) _classesOpened = true;
+    });
   }
+
+  void _popToFirst(int tab) =>
+      _navigatorOf(tab)?.currentState?.popUntil((route) => route.isFirst);
 
   void _pushSubmissions(NavigatorState navigator) => SubmissionsScreen.open(
     navigator,
@@ -63,6 +82,30 @@ class _AdminShellState extends State<AdminShell> {
     _pushSubmissions(navigator);
   }
 
+  /// From the home screen: Student Management, at its student list.
+  void _openClasses() {
+    _popToFirst(classesTab);
+    setState(() {
+      _selectedTab = classesTab;
+      _classesOpened = true;
+    });
+  }
+
+  /// [tab]'s own page stack, starting at [firstPage]. The system back
+  /// gesture closes the tab's pages first; only while the tab is showing,
+  /// as the other tabs stay built.
+  Widget _tabNavigator(int tab, WidgetBuilder firstPage) {
+    final navigator = _navigatorOf(tab)!;
+    return NavigatorPopHandler(
+      enabled: _selectedTab == tab,
+      onPopWithResult: (_) => navigator.currentState?.pop(),
+      child: Navigator(
+        key: navigator,
+        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: firstPage),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
@@ -74,23 +117,18 @@ class _AdminShellState extends State<AdminShell> {
             adminName: widget.adminName,
             now: (widget.now ?? DateTime.now)(),
             onOpenSubmissions: _openSubmissions,
+            onOpenClasses: _openClasses,
           ),
-          // The system back gesture closes the tab's pages first; only
-          // while the tab is showing, as the other tabs stay built.
-          NavigatorPopHandler(
-            enabled: _selectedTab == submissionsTab,
-            onPopWithResult: (_) => _attendanceNavigator.currentState?.pop(),
-            child: Navigator(
-              key: _attendanceNavigator,
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (context) => AttendanceHubScreen(
-                  onViewSubmissions: () =>
-                      _pushSubmissions(Navigator.of(context)),
-                ),
-              ),
+          _tabNavigator(
+            submissionsTab,
+            (context) => AttendanceHubScreen(
+              onViewSubmissions: () => _pushSubmissions(Navigator.of(context)),
             ),
           ),
-          const ClassesScreen(),
+          if (_classesOpened)
+            _tabNavigator(classesTab, (_) => const StudentManagementScreen())
+          else
+            const SizedBox.shrink(),
           const ProfileScreen(role: UserRole.admin),
         ],
       ),

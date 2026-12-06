@@ -14,6 +14,7 @@ class AdminHomeTab extends StatelessWidget {
     required this.adminName,
     required this.now,
     required this.onOpenSubmissions,
+    required this.onOpenClasses,
   });
 
   final String adminName;
@@ -22,13 +23,16 @@ class AdminHomeTab extends StatelessWidget {
   /// Opens the day's attendance submissions, in the Submissions tab.
   final VoidCallback onOpenSubmissions;
 
+  /// Opens Student Management, in the Classes tab (FR-02).
+  final VoidCallback onOpenClasses;
+
   static const viewSubmissions = 'View Attendance Submission';
+  static const manageClasses = 'Manage Classes';
 
   /// Quick Actions not built yet, which open a placeholder page.
   static const _placeholderActions = [
     // Parent/guardian contact for absences (FR-02).
     (Icons.contact_phone_rounded, 'Contact Parents'),
-    (Icons.groups, 'Manage Classes'),
   ];
 
   @override
@@ -79,6 +83,11 @@ class AdminHomeTab extends StatelessWidget {
                         label: label,
                         onTap: () => PlaceholderPage.open(context, label),
                       ),
+                    QuickAction(
+                      icon: Icons.groups,
+                      label: manageClasses,
+                      onTap: onOpenClasses,
+                    ),
                   ],
                 ),
                 gap,

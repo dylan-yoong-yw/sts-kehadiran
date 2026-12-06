@@ -253,6 +253,44 @@ void main() {
     expect(find.byType(AdminShell), findsNothing);
   });
 
+  testWidgets('Signing out forgets the class chosen in Student Management', (
+    tester,
+  ) async {
+    final classField = find.byKey(const Key('student-class-field'));
+    await pumpApp(
+      tester,
+      FakeAuthService(user: _signedIn),
+      profiles: FakeProfileService(profiles: {_uid: adminAdam}),
+    );
+    await tester.tap(find.text('Classes'));
+    await tester.pumpAndSettle();
+    await tester.tap(classField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 Bijak'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a class to see its students.'), findsNothing);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await scrollToSignOut(tester);
+    await tester.tap(find.byKey(const Key('sign-out')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('login-email')), testEmail);
+    await tester.enterText(
+      find.byKey(const Key('login-password')),
+      testPassword,
+    );
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+    _expectAdmin();
+
+    await tester.tap(find.text('Classes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a class to see its students.'), findsOneWidget);
+  });
+
   for (final size in phoneSizes) {
     testWidgets('"No classes assigned yet" has no overflow at $size, text x2', (
       tester,

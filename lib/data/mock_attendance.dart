@@ -54,31 +54,76 @@ abstract final class MockAttendance {
   /// Assigned classes that have not submitted today.
   static const _missing = [('5-cerdik', '5 Cerdik'), ('5-setia', '5 Setia')];
 
-  static const _names = [
-    'Ahmad Faiz bin Rosli',
-    'Aisyah binti Kamal',
-    'Alvin Jong',
-    'Amanda Ling',
-    'Brandon anak Jimbun',
-    'Chong Wei Jie',
-    'Dayang Nur Syafiqah',
-    'Elvina anak Sagang',
-    'Faridah binti Osman',
-    'Gabriel Lee',
-    'Hazwan bin Hamdan',
-    'Ivy Tiong',
-    'Jessica anak Nyipa',
-    'Kelvin Wong',
-    'Lim Jia Hui',
-    'Muhammad Hafiz bin Abdullah',
-    'Nurul Aina binti Zulkifli',
-    'Ong Kai Xin',
-    'Priscilla anak Ugak',
-    'Rachel Chai',
-    'Siti Hajar binti Rahman',
-    'Tan Mei Ling',
-    'Vanessa Lau',
+  /// Invented students, each with an invented parent or guardian, in A-Z
+  /// order. They are not real people.
+  static const _people = [
+    ('Ahmad Faiz bin Rosli', 'Rosli bin Hamid'),
+    ('Aisyah binti Kamal', 'Kamal bin Yusof'),
+    ('Alvin Jong', 'Jong Siew Ming'),
+    ('Amanda Ling', 'Ling Mei Fong'),
+    ('Arif Hakimi bin Salleh', 'Salleh bin Omar'),
+    ('Bella Tiong', 'Tiong Hui Ling'),
+    ('Brandon anak Jimbun', 'Jimbun anak Sagau'),
+    ('Chong Wei Jie', 'Chong Kah Wai'),
+    ('Clarissa anak Lawai', 'Lawai anak Ngelai'),
+    ('Daniel Wee', 'Wee Chun Hock'),
+    ('Dayang Nur Syafiqah', 'Salmah binti Ahmad'),
+    ('Elvina anak Sagang', 'Sagang anak Bujang'),
+    ('Emily Chua', 'Chua Lay Kim'),
+    ('Farhan bin Zulkarnain', 'Zulkarnain bin Sulaiman'),
+    ('Faridah binti Osman', 'Osman bin Jamil'),
+    ('Gabriel Lee', 'Lee Chee Keong'),
+    ('Grace anak Nyandang', 'Nyandang anak Entri'),
+    ('Hannah Sim', 'Sim Ai Ling'),
+    ('Hazwan bin Hamdan', 'Hamdan bin Musa'),
+    ('Irfan bin Rashid', 'Rashid bin Bakar'),
+    ('Ivy Tiong', 'Tiong Kah Seng'),
+    ('Jason Ngu', 'Ngu Sing Hua'),
+    ('Jessica anak Nyipa', 'Nyipa anak Gani'),
+    ('Kelvin Wong', 'Wong Mei Yee'),
+    ('Khairul Anwar bin Idris', 'Idris bin Mahmud'),
+    ('Lim Jia Hui', 'Lim Boon Hock'),
+    ('Liyana binti Saiful', 'Saiful bin Ramli'),
+    ('Melissa anak Unting', 'Unting anak Jelani'),
+    ('Muhammad Hafiz bin Abdullah', 'Abdullah bin Rahim'),
+    ('Nicholas Ting', 'Ting Siew Lan'),
+    ('Nurul Aina binti Zulkifli', 'Zulkifli bin Hassan'),
+    ('Ong Kai Xin', 'Ong Teck Seng'),
+    ('Priscilla anak Ugak', 'Ugak anak Linggi'),
+    ('Puteri Balqis binti Azman', 'Azman bin Daud'),
+    ('Qistina binti Firdaus', 'Firdaus bin Arshad'),
+    ('Rachel Chai', 'Chai Lee Hua'),
+    ('Raymond anak Bayang', 'Bayang anak Kanyan'),
+    ('Sharon Kho', 'Kho Bee Lian'),
+    ('Siti Hajar binti Rahman', 'Rahman bin Ali'),
+    ('Tan Mei Ling', 'Tan Kok Wah'),
+    ('Teo Zhi Hao', 'Teo Choon Seng'),
+    ('Umairah binti Hisham', 'Hisham bin Karim'),
+    ('Vanessa Lau', 'Lau Siew Ping'),
+    ('Vincent anak Juing', 'Juing anak Mawang'),
+    ('Wan Nur Iman binti Wan Azlan', 'Wan Azlan bin Wan Ahmad'),
+    ('Winnie Yap', 'Yap Swee Lin'),
+    ('Yong Jia Xuan', 'Yong Kim Chuan'),
+    ('Yusri bin Mokhtar', 'Mokhtar bin Said'),
+    ('Zachary Liew', 'Liew Sook Fun'),
+    ('Zara Sofea binti Johari', 'Johari bin Talib'),
   ];
+
+  /// How many active and archived students each class has. 5 Bijak has
+  /// two who left the school; 1 Amanah has none yet. Every class with a
+  /// teacher has at least 13, so each sample register has two absences
+  /// and one late arrival at different students.
+  static const _rollSizes = {
+    '5-bijak': (active: 32, archived: 2),
+    '5-mesra': (active: 24, archived: 0),
+    '4-cerdik': (active: 27, archived: 0),
+    '5-jujur': (active: 22, archived: 0),
+    '4-mesra': (active: 26, archived: 0),
+    '4-setia': (active: 20, archived: 0),
+    '5-cerdik': (active: 25, archived: 0),
+    '5-setia': (active: 23, archived: 0),
+    '1-amanah': (active: 0, archived: 0),
+  };
 
   static final classes = [
     for (final (id, name, _, _, _) in _today)
@@ -89,26 +134,48 @@ abstract final class MockAttendance {
     const SchoolClass(id: '1-amanah', name: '1 Amanah'),
   ];
 
+  /// Each class's students, picked from [_people] in steps of 3 from a
+  /// different start, so classes differ and spread over the alphabet. The
+  /// last few of a class are archived. Phone numbers are a run of zeros
+  /// and a count, e.g. +60120000101, so they read as samples.
   static final students = [
     for (final (c, schoolClass) in classes.indexed)
-      for (var i = 0; i < _names.length; i++)
-        Student(
-          id: '${schoolClass.id}-s${i + 1}',
-          // Each class starts at a different name.
-          name: _names[(i + c * 5) % _names.length],
-          classId: schoolClass.id,
-          guardianName: 'Guardian',
-          guardianPhone: '+6012${1000000 + c * 1000 + i}',
-        ),
+      for (var i = 0; i < _rollSize(schoolClass.id); i++)
+        _student(c, schoolClass.id, i),
   ];
 
-  /// A sample register for [schoolClass]: mostly present, with two
-  /// absences and one late arrival at positions that differ per class.
+  static int _rollSize(String classId) {
+    final size = _rollSizes[classId]!;
+    return size.active + size.archived;
+  }
+
+  static Student _student(int c, String classId, int i) {
+    final (name, guardian) = _people[(c * 7 + i * 3) % _people.length];
+    return Student(
+      id: '$classId-s${i + 1}',
+      name: name,
+      classId: classId,
+      guardianName: guardian,
+      guardianPhone: '+6012000${(c * 100 + i + 1).toString().padLeft(4, '0')}',
+      status: i < _rollSizes[classId]!.active
+          ? StudentStatus.active
+          : StudentStatus.archived,
+    );
+  }
+
+  /// A sample register for [schoolClass]'s active students: mostly
+  /// present, with two absences and one late arrival at positions that
+  /// differ per class.
   static Map<String, AttendanceStatus> _entries(
     int c,
     SchoolClass schoolClass,
   ) {
-    final roll = students.where((s) => s.classId == schoolClass.id).toList();
+    final roll = students
+        .where(
+          (s) =>
+              s.classId == schoolClass.id && s.status == StudentStatus.active,
+        )
+        .toList();
     final n = roll.length;
     return {
       for (final (i, student) in roll.indexed)
