@@ -6,6 +6,7 @@ import '../../widgets/attendance_widgets.dart';
 import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
 import 'class_teacher_common.dart';
+import 'teachers_and_classes_data.dart';
 
 /// Leaves a class with no class teacher (FR-01). The class's teacher loses
 /// it from their own classes too (`TeacherService.removeClassTeacher`).
@@ -23,7 +24,7 @@ class RemoveClassTeacherScreen extends StatefulWidget {
 }
 
 class _RemoveClassTeacherScreenState extends State<RemoveClassTeacherScreen>
-    with ClassTeacherData {
+    with TeachersAndClassesData, ClassTeacherData {
   String? _classId;
 
   /// The chosen class, while it still has a class teacher.
@@ -44,24 +45,10 @@ class _RemoveClassTeacherScreenState extends State<RemoveClassTeacherScreen>
   }
 
   Future<void> _pickClass() async {
-    final assigned = [
-      for (final schoolClass in classes ?? const <SchoolClass>[])
-        if (schoolClass.isAssigned) schoolClass,
-    ];
-    final id = await SearchPickerPage.open<String>(
-      Navigator.of(context),
-      title: 'Choose a class',
-      searchLabel: 'Search classes',
-      emptyMessage: 'No classes have a class teacher yet.',
+    final id = await pickClass(
       selected: _chosen?.id,
-      options: [
-        for (final schoolClass in assigned)
-          PickerOption(
-            value: schoolClass.id,
-            title: schoolClass.name,
-            subtitle: classTeacherOf(schoolClass),
-          ),
-      ],
+      where: (schoolClass) => schoolClass.isAssigned,
+      emptyMessage: 'No classes have a class teacher yet.',
     );
     if (id != null && mounted) setState(() => _classId = id);
   }

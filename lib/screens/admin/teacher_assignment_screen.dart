@@ -7,6 +7,7 @@ import '../../widgets/attendance_widgets.dart';
 import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
 import 'class_teacher_common.dart';
+import 'teachers_and_classes_data.dart';
 
 /// Assigns a class teacher (FR-01, design 9_assignTeacherAdmin). Each class
 /// has at most one class teacher; a teacher may have several classes.
@@ -25,7 +26,7 @@ class TeacherAssignmentScreen extends StatefulWidget {
 }
 
 class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
-    with ClassTeacherData {
+    with TeachersAndClassesData, ClassTeacherData {
   String? _teacherId;
   String? _classId;
 
@@ -70,22 +71,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
   }
 
   Future<void> _pickClass() async {
-    final list = classes ?? const <SchoolClass>[];
-    final id = await SearchPickerPage.open<String>(
-      Navigator.of(context),
-      title: 'Choose a class',
-      searchLabel: 'Search classes',
-      emptyMessage: 'No classes yet.',
-      selected: _classId,
-      options: [
-        for (final schoolClass in list)
-          PickerOption(
-            value: schoolClass.id,
-            title: schoolClass.name,
-            subtitle: classTeacherOf(schoolClass),
-          ),
-      ],
-    );
+    final id = await pickClass(selected: _classId);
     if (id != null && mounted) setState(() => _classId = id);
   }
 
