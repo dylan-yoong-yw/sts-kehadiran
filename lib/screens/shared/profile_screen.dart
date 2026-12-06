@@ -10,6 +10,7 @@ import '../../services/auth_service.dart';
 import '../../services/class_service.dart';
 import '../../state/user_profile_controller.dart';
 import '../../widgets/gradient_button.dart';
+import '../../widgets/info_section.dart';
 import '../../widgets/placeholder_page.dart';
 import '../../widgets/section_app_bar.dart';
 import '../../widgets/sign_out_button.dart';
@@ -125,16 +126,16 @@ class _ProfileBody extends StatelessWidget {
           children: [
             _ProfileHeader(profile: profile, role: role),
             const SizedBox(height: 28),
-            const _SectionHeading('Personal Information'),
+            const SectionHeading('Personal Information'),
             const SizedBox(height: 8),
-            _InfoLine(
+            InfoLine(
               label: 'Name',
               value: profile.displayName ?? 'Not provided',
             ),
-            _InfoLine(label: 'Email', value: email),
-            _InfoLine(label: 'Role', value: ProfileScreen.roleLabel(role)),
+            InfoLine(label: 'Email', value: email),
+            InfoLine(label: 'Role', value: ProfileScreen.roleLabel(role)),
             const SizedBox(height: 24),
-            const _SectionHeading('App Settings'),
+            const SectionHeading('App Settings'),
             for (final (i, item) in settings.indexed) ...[
               if (i > 0) const Divider(height: 1, color: AppColors.divider),
               _SettingsRow(item),
@@ -328,70 +329,6 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
           ],
         );
       },
-    );
-  }
-}
-
-/// A section title with a line running to the right, as in the design.
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Stack(
-      alignment: Alignment.centerLeft,
-      children: [
-        // The line runs the full width behind the title, whose background
-        // hides it, so a title that wraps at large text sizes never
-        // overflows.
-        const Positioned.fill(
-          child: Center(child: Divider(height: 1, color: AppColors.navy)),
-        ),
-        Container(
-          color: AppColors.background,
-          padding: const EdgeInsets.only(right: 12),
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: AppColors.navy),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// "Label: value", wrapping onto more lines when long.
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge
-        ?.copyWith(color: AppColors.navy);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label: ',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            TextSpan(text: value),
-          ],
-        ),
-        style: style,
-      ),
     );
   }
 }
