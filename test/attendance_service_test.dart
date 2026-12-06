@@ -136,7 +136,7 @@ void main() {
   });
 
   group('in-app sample', () {
-    test('every register entry is a student of that class', () async {
+    test('every register entry is an active student of that class', () async {
       final now = DateTime(2026, 10, 21, 10);
       final service = MockAttendanceService(now: () => now);
       final classes = MockClassService();
@@ -144,7 +144,8 @@ void main() {
         for (final register in await service.watchRegistersOn(day).first) {
           final roll = await classes.watchStudents(register.classId).first;
           expect(register.entries.keys.toSet(), {
-            for (final s in roll) s.id,
+            for (final s in roll)
+              if (s.status == StudentStatus.active) s.id,
           }, reason: register.id);
           expect(register.count(AttendanceStatus.absent), 2);
           expect(register.count(AttendanceStatus.late), 1);
