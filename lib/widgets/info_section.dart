@@ -41,10 +41,19 @@ class SectionHeading extends StatelessWidget {
 
 /// "Label: value", wrapping onto more lines when long.
 class InfoLine extends StatelessWidget {
-  const InfoLine({super.key, required this.label, required this.value});
+  const InfoLine({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueSemantics,
+  });
 
   final String label;
   final String value;
+
+  /// How screen readers say [value] when it differs from the text, e.g. a
+  /// phone number digit by digit.
+  final String? valueSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +68,7 @@ class InfoLine extends StatelessWidget {
               text: '$label: ',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            TextSpan(text: value),
+            TextSpan(text: value, semanticsLabel: valueSemantics),
           ],
         ),
         style: style,
