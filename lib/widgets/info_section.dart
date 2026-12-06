@@ -25,7 +25,9 @@ class SectionHeading extends StatelessWidget {
         Container(
           color: AppColors.background,
           padding: const EdgeInsets.only(right: 12),
+          // Its own node, so nothing next to it is read as part of it.
           child: Semantics(
+            container: true,
             header: true,
             child: Text(
               title,
