@@ -9,19 +9,24 @@ import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/admin_agenda.dart';
 import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/day_submissions.dart';
+import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
+import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
 import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
+import 'package:sts_kehadiran/screens/shared/student_details_screen.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
+import 'package:sts_kehadiran/services/teacher_service.dart';
 import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
 import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_admin_agenda_service.dart';
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_profile_service.dart';
+import 'fakes/fake_teacher_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
@@ -45,27 +50,36 @@ Widget _adminApp({
   AdminAgendaService agenda = const FixedAdminAgendaService(),
   AuthService? auth,
   DateTime Function()? now,
-}) => MultiProvider(
-  providers: [
-    Provider<AdminAgendaService>.value(value: agenda),
-    Provider<AttendanceService>.value(value: fakeAttendance()),
-    Provider<ClassService>.value(value: fakeClasses()),
-  ],
-  child: AuthScope(
-    service: auth ?? FakeAuthService.signedIn(),
-    child: withProfile(
-      profile: adminAdam,
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: AdminShell(
-          adminUid: testAdminUid,
-          adminName: 'Mr. Adam',
-          now: now ?? () => _wednesday,
+}) {
+  final classes = fakeClasses();
+  return MultiProvider(
+    providers: [
+      Provider<AdminAgendaService>.value(value: agenda),
+      Provider<AttendanceService>.value(value: fakeAttendance()),
+      Provider<ClassService>.value(value: classes),
+      Provider<TeacherService>.value(
+        value: FakeTeacherService(
+          classes: classes,
+          teachers: const [Teacher(id: 't1', title: 'Mr.', name: 'Ali')],
+        ),
+      ),
+    ],
+    child: AuthScope(
+      service: auth ?? FakeAuthService.signedIn(),
+      child: withProfile(
+        profile: adminAdam,
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: AdminShell(
+            adminUid: testAdminUid,
+            adminName: 'Mr. Adam',
+            now: now ?? () => _wednesday,
+          ),
         ),
       ),
     ),
-  ),
-);
+  );
+}
 
 Future<void> _pumpAdmin(
   WidgetTester tester, {
@@ -290,7 +304,7 @@ void main() {
     expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
   });
 
-  for (final action in _quickActions.skip(1)) {
+  for (final action in ['Contact Parents']) {
     testWidgets('$action opens a placeholder page and returns', (tester) async {
       await _pumpAdmin(tester);
       final tile = find.ancestor(
@@ -334,19 +348,146 @@ void main() {
     }
   });
 
-  testWidgets('The Classes tab shows its placeholder and returns Home', (
-    tester,
-  ) async {
-    await _pumpAdmin(tester);
-    await tester.tap(find.text('Classes'));
-    await tester.pumpAndSettle();
-    expect(_navigationBar(tester).selectedIndex, 2);
-    expect(find.text('Classes is under development.'), findsOneWidget);
-    expect(find.text('Hello, Mr. Adam').hitTestable(), findsNothing);
+  group('Classes tab', () {
+    final field = find.byKey(const Key('student-class-field'));
 
-    await tester.tap(find.text('Home'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
+    Future<void> openTab(WidgetTester tester, String tab) async {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choose(WidgetTester tester, String className) async {
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(className));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openDetails(WidgetTester tester, String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(find.byType(StudentDetailsScreen).hitTestable(), findsOneWidget);
+    }
+
+    Future<void> tapManageClasses(WidgetTester tester) async {
+      final tile = find.ancestor(
+        of: find.text('Manage Classes'),
+        matching: find.byType(QuickActionTile),
+      );
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+
+    void expectChosen(WidgetTester tester, String className) => expect(
+      find.descendant(of: field, matching: find.text(className)).hitTestable(),
+      findsOneWidget,
+    );
+
+    testWidgets('shows Student Management and returns Home', (tester) async {
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      expect(_navigationBar(tester).selectedIndex, 2);
+      expect(find.text('Student Management').hitTestable(), findsOneWidget);
+      expect(
+        find.text('Choose a class to see its students.').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Classes is under development.'), findsNothing);
+      expect(find.text('Hello, Mr. Adam').hitTestable(), findsNothing);
+
+      await openTab(tester, 'Home');
+      expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('is built only once opened', (tester) async {
+      await _pumpAdmin(tester);
+      expect(
+        find.byType(StudentManagementScreen, skipOffstage: false),
+        findsNothing,
+      );
+      await openTab(tester, 'Classes');
+      expect(find.byType(StudentManagementScreen), findsOneWidget);
+    });
+
+    testWidgets('keeps the chosen class while switching tabs', (tester) async {
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      await choose(tester, '5 Bijak');
+      await openTab(tester, 'Home');
+      await openTab(tester, 'Profile');
+      await openTab(tester, 'Classes');
+      expectChosen(tester, '5 Bijak');
+      expect(find.text('Alvin Jong').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('details keep the navigation bar; tapping Classes again '
+        'returns to the list', (tester) async {
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      await choose(tester, '5 Bijak');
+      await openDetails(tester, 'Alvin Jong');
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+
+      // Other tabs leave the details open.
+      await openTab(tester, 'Home');
+      await openTab(tester, 'Classes');
+      expect(find.byType(StudentDetailsScreen).hitTestable(), findsOneWidget);
+
+      await openTab(tester, 'Classes');
+      expect(find.byType(StudentDetailsScreen), findsNothing);
+      expectChosen(tester, '5 Bijak');
+    });
+
+    testWidgets('the back gesture closes details first', (tester) async {
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      await choose(tester, '5 Bijak');
+      await openDetails(tester, 'Alvin Jong');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(StudentDetailsScreen), findsNothing);
+      expect(_navigationBar(tester).selectedIndex, 2);
+      expectChosen(tester, '5 Bijak');
+    });
+
+    testWidgets('Manage Classes on Home opens the tab at its student list', (
+      tester,
+    ) async {
+      await _pumpAdmin(tester);
+      await tapManageClasses(tester);
+      expect(_navigationBar(tester).selectedIndex, 2);
+      expect(find.byType(PlaceholderPage), findsNothing);
+      expect(
+        find.byType(StudentManagementScreen).hitTestable(),
+        findsOneWidget,
+      );
+
+      await choose(tester, '5 Bijak');
+      await openDetails(tester, 'Alvin Jong');
+      await openTab(tester, 'Home');
+      await tapManageClasses(tester);
+      expect(find.byType(StudentDetailsScreen), findsNothing);
+      expectChosen(tester, '5 Bijak');
+    });
+
+    testWidgets('fits at 360x640 with text x2, the list scrolling under '
+        'the field', (tester) async {
+      setScreen(tester, const Size(360, 640), textScale: 2);
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      await choose(tester, '5 Bijak');
+      expect(tester.takeException(), isNull);
+      await tester.drag(
+        find.byKey(const Key('student-list')),
+        const Offset(0, -4000),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Tan Mei Ling').hitTestable(), findsOneWidget);
+      expect(field.hitTestable(), findsOneWidget);
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('The Profile tab shows the admin’s profile and returns Home', (
