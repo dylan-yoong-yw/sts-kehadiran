@@ -58,7 +58,6 @@ void main() {
   for (final destination in {
     'Attendance': AttendanceScreen,
     'Students': StudentsScreen,
-    'Timetable': TimetableScreen,
   }.entries) {
     testWidgets('${destination.key} shows its placeholder and returns Home', (
       tester,
@@ -93,6 +92,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Timetable shows the day picker and switches days', (
+    tester,
+  ) async {
+    // A Tuesday at 9:20, during the second sample lesson.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: TimetableScreen(now: () => DateTime(2026, 12, 8, 9, 20)),
+        ),
+      ),
+    );
+    expect(find.text('8 December 2026'), findsOneWidget);
+    expect(find.text('Happening Now'), findsOneWidget);
+    expect(find.text('Today’s Schedule'), findsOneWidget);
+    expect(find.text('Timetable is under development.'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('timetable-day-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('10 December 2026'), findsOneWidget);
+    expect(find.text('Thursday’s Schedule'), findsOneWidget);
+    expect(find.text('First Class'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('edit-timetable')));
+    await tester.pump();
+    expect(find.text('Edit timetable: Not implemented yet.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Profile shows the signed-in teacher and returns Home', (
     tester,
@@ -166,6 +194,9 @@ void main() {
       );
       if (tab == 'Profile') {
         expect(find.text('My Profile'), findsOneWidget);
+        expect(find.textContaining('is under development.'), findsNothing);
+      } else if (tab == 'Timetable') {
+        expect(find.byType(TimetableScreen), findsOneWidget);
         expect(find.textContaining('is under development.'), findsNothing);
       } else if (tab != 'Home') {
         expect(find.text('$tab is under development.'), findsOneWidget);
