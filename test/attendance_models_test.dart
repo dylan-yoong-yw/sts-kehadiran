@@ -78,6 +78,24 @@ void main() {
       expect(archived.toMap()['status'], 'archived');
     });
 
+    test('reads and writes who last changed the student', () {
+      final changed = Student(
+        id: 's3',
+        name: 'Siti',
+        classId: 'c1',
+        updatedAt: DateTime(2026, 10, 21, 7, 30),
+        updatedBy: 'teacher-1',
+      );
+      expect(Student.fromMap('s3', changed.toMap()), changed);
+      expect(student.toMap()['updatedAt'], isNull);
+      final read = Student.fromMap('s3', {
+        ...changed.toMap(),
+        'updatedAt': Timestamp.fromDate(DateTime(2026, 10, 21, 7, 30)),
+      });
+      expect(read.updatedAt, DateTime(2026, 10, 21, 7, 30));
+      expect(read.updatedBy, 'teacher-1');
+    });
+
     test('an unknown status counts as active', () {
       final read = Student.fromMap('s1', {
         ...student.toMap(),

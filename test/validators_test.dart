@@ -94,4 +94,65 @@ void main() {
       expect(validateConfirmPassword('secret123', 'secret123'), isNull);
     });
   });
+
+  group('student forms (FR-02)', () {
+    test('student and guardian names are required, up to 100 chars', () {
+      expect(validateStudentName(' '), 'Please enter the student’s name.');
+      expect(
+        validateGuardianName(null),
+        'Please enter the parent or guardian’s name.',
+      );
+      expect(validateStudentName('a' * 100), isNull);
+      expect(
+        validateGuardianName('a' * 101),
+        'Name must be 100 characters or fewer.',
+      );
+    });
+
+    test('Malaysian numbers are stored as +60 and every other digit', () {
+      const cases = {
+        '012-345 6789': '+60123456789',
+        '0123456789': '+60123456789',
+        '011-2345 6789': '+601123456789',
+        '+60 12-345 6789': '+60123456789',
+        '60123456789': '+60123456789',
+        '+60 012 345 6789': '+60123456789',
+        '(03) 2161 2345': '+60321612345',
+        '082-123456': '+6082123456',
+        '04.123.4567': '+6041234567',
+      };
+      cases.forEach((input, stored) {
+        expect(normaliseMalaysianPhone(input), stored, reason: input);
+        expect(validateGuardianPhone(input), isNull, reason: input);
+      });
+    });
+
+    test('other numbers are refused', () {
+      for (final input in [
+        '12345',
+        '123456789',
+        '+65 9123 4567',
+        '012-345',
+        '012-3456-78901',
+        '0012345678',
+        'phone',
+      ]) {
+        expect(normaliseMalaysianPhone(input), isNull, reason: input);
+        expect(
+          validateGuardianPhone(input),
+          'Please enter a Malaysian phone number, e.g. 012-345 6789.',
+          reason: input,
+        );
+      }
+      expect(
+        validateGuardianPhone('  '),
+        'Please enter the parent or guardian’s phone number.',
+      );
+    });
+
+    test('the stored form matches the pattern the rules use', () {
+      expect(malaysianPhonePattern.hasMatch('+60123456789'), isTrue);
+      expect(malaysianPhonePattern.hasMatch('0123456789'), isFalse);
+    });
+  });
 }

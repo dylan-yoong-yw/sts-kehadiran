@@ -59,3 +59,21 @@ class NotAvailableOfflineException extends TeacherDataException {
         'Connect to the internet and try again.',
       );
 }
+
+/// A student's details are not valid (FR-02). [fieldErrors] gives a message
+/// for each field that is wrong, keyed `name`, `guardianName` or
+/// `guardianPhone`, to show under that field.
+class StudentValidationException extends TeacherDataException {
+  StudentValidationException(this.fieldErrors)
+    : super(fieldErrors.values.first);
+
+  final Map<String, String> fieldErrors;
+}
+
+/// The student no longer exists (e.g. removed in the console).
+class StudentNotFoundException extends TeacherDataException {
+  const StudentNotFoundException(this.studentId)
+    : super('This student could not be found. Reload the list.');
+
+  final String studentId;
+}

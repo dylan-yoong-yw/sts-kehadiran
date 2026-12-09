@@ -14,9 +14,9 @@ match the fields below. Security rules are in `firestore.rules`.
   the school's local calendar day (Malaysia time, UTC+8). Strings, not
   timestamps, so a day never shifts with the device's time zone and can be
   used in document IDs and equality queries.
-- **Times** (`submittedAt`, `processedAt`, `editedAt`) are Firestore
-  timestamps set to the server's time (`FieldValue.serverTimestamp()`),
-  never the device clock.
+- **Times** (`submittedAt`, `processedAt`, `editedAt`, `updatedAt`) are
+  Firestore timestamps set to the server's time
+  (`FieldValue.serverTimestamp()`), never the device clock.
 - **IDs** are Firestore document IDs. A field ending in `Id` holds the ID of
   a document in another collection (`teacherId` is a `users/{uid}` ID).
 - **Enums** are stored as lower-case strings. Readers ignore unknown values
@@ -54,11 +54,19 @@ Do not edit either field by hand in the console without editing the other.
 | `name`          | string | yes      | Full name.                               |
 | `classId`       | string | yes      | The student's current class.             |
 | `guardianName`  | string | yes      | Parent or guardian to contact (FR-02).   |
-| `guardianPhone` | string | yes      | e.g. `"+60123456789"`.                   |
+| `guardianPhone` | string | yes      | Malaysian number in one form: `+60` and the number without its leading 0, e.g. `"+60123456789"` (typed as `012-345 6789`). Mobiles have 9 or 10 digits after `+60`, landlines 8 or 9. |
 | `status`        | string | yes      | `active` or `archived`.                  |
+| `updatedAt`     | timestamp | set by the app | Server time a teacher last added or changed the student in the app. Missing on students entered in the console. |
+| `updatedBy`     | string | set by the app | uid of that teacher. Missing on students entered in the console. |
 
 Archived students (e.g. who have left the school) are kept so old registers
 still show their names. New registers include only `active` students.
+Students are never deleted from the app; archive them instead.
+
+Teachers add students with an automatic document ID and edit only `name`,
+`guardianName`, `guardianPhone` and `status`. They cannot change
+`classId`: moving a student to another class is the admin's transfer
+(FR-09). Names are 1 to 100 characters with no surrounding spaces.
 
 ## `attendance/{classId}_{yyyy-MM-dd}`
 
