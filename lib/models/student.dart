@@ -24,6 +24,8 @@ class Student {
     this.guardianName = '',
     this.guardianPhone = '',
     this.status = StudentStatus.active,
+    this.updatedAt,
+    this.updatedBy,
   });
 
   final String id;
@@ -34,6 +36,14 @@ class Student {
   final String guardianName;
   final String guardianPhone;
   final StudentStatus status;
+
+  /// When a teacher last added or changed the student in the app; null for
+  /// students entered in the console, and for a moment after a change
+  /// until the server has set its time.
+  final DateTime? updatedAt;
+
+  /// uid of that teacher; null for students entered in the console.
+  final String? updatedBy;
 
   /// Reads `students/{id}`.
   ///
@@ -53,15 +63,21 @@ class Student {
       guardianName: data.text('guardianName') ?? '',
       guardianPhone: data.text('guardianPhone') ?? '',
       status: StudentStatus.parse(data['status']),
+      updatedAt: data.time('updatedAt'),
+      updatedBy: data.text('updatedBy'),
     );
   }
 
-  Map<String, Object> toMap() => {
+  /// The document's fields. [updatedAt] is a [DateTime], which Firestore
+  /// stores as a timestamp; the app itself writes the server's time.
+  Map<String, Object?> toMap() => {
     'name': name,
     'classId': classId,
     'guardianName': guardianName,
     'guardianPhone': guardianPhone,
     'status': status.name,
+    'updatedAt': updatedAt,
+    'updatedBy': updatedBy,
   };
 
   @override
@@ -72,11 +88,21 @@ class Student {
       other.classId == classId &&
       other.guardianName == guardianName &&
       other.guardianPhone == guardianPhone &&
-      other.status == status;
+      other.status == status &&
+      other.updatedAt == updatedAt &&
+      other.updatedBy == updatedBy;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, classId, guardianName, guardianPhone, status);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    classId,
+    guardianName,
+    guardianPhone,
+    status,
+    updatedAt,
+    updatedBy,
+  );
 
   @override
   String toString() => 'Student($id, $name, $classId, ${status.name})';

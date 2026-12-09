@@ -1,0 +1,57 @@
+# Firestore rules tests
+
+Checks `firestore.rules` in the Firestore emulator: the teacher side
+(classes, students, attendance; FR-02, FR-03) and that the admin rules
+still work. **Not part of Flutter CI**: run it by hand after changing the
+rules, before publishing them.
+
+## Needs
+
+- Node.js 20 or later.
+- The Firebase CLI (`npm install -g firebase-tools`).
+- **Java 21 or later** (firebase-tools 15 refuses older Java). Check with
+  `java -version`. If several JDKs are installed, put a 21+ one first for
+  the run, e.g. in Git Bash:
+
+  ```bash
+  export JAVA_HOME="C:\Program Files\Java\jdk-25.0.2"
+  export PATH="/c/Program Files/Java/jdk-25.0.2/bin:$PATH"
+  ```
+
+  or in PowerShell:
+
+  ```powershell
+  $env:JAVA_HOME = 'C:\Program Files\Java\jdk-25.0.2'
+  $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+  ```
+
+## Run
+
+```bash
+cd tools/rules-test
+npm install      # first time only
+npm test
+```
+
+`npm test` starts the emulator from the repository root (so it loads the
+real `firestore.rules` through `firebase.json`), runs `rules.test.js` with
+Node's built-in test runner, and stops the emulator. The project ID
+`demo-sts-rules` is a demo project: nothing touches the real database.
+
+Every test should show ✔. Each `assertFails` case is a request the rules
+must refuse; each `assertSucceeds` case one they must allow.
+
+## What it covers
+
+- **classes**: a teacher reads only the classes whose `teacherId` is
+  theirs.
+- **students**: read, add, edit, archive and restore only in an own class;
+  new students active with valid fields and `updatedAt`/`updatedBy`;
+  `classId` never changed; no deletes.
+- **attendance**: submit only for an own class, at the ID
+  `{classId}_{date}`, as yourself, `submitted`, sent now; read own
+  registers (by ID even before one exists, or by `classId` query);
+  resubmit only while `submitted`, changing only `entries`, `submittedAt`
+  and `editedAt`; a teacher can never mark a register `processed`; no
+  deletes.
+- **admin**: reading, Done and Undo still work; admins cannot change marks.
