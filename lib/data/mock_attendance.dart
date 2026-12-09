@@ -5,27 +5,37 @@ import '../models/student.dart';
 import '../models/teacher.dart';
 import '../services/attendance_service.dart';
 import '../services/class_service.dart';
+import '../services/my_classes_service.dart';
+import '../services/register_service.dart';
+import '../services/student_service.dart';
 import '../services/teacher_service.dart';
 
-/// Sample teachers, classes, students and registers, so the admin screens
-/// can be
+/// Sample teachers, classes, students and registers, so the screens can be
 /// used before teachers submit real registers (run without
 /// `--dart-define=USE_FIRESTORE=true`).
 ///
 /// Today matches the home screen's sample agenda: 3 registers awaiting
 /// processing and 2 classes not yet submitted. Yesterday's registers are
 /// all processed.
+///
+/// The teacher screens act as [sampleTeacherId], Mr. Ali, whoever signed
+/// in: 5 Bijak and 4 Cerdik are submitted today and wait for the office
+/// (so editing, and the lock after the admin's "Done", can be tried), and
+/// 5 Cerdik has no register today (so a first submission can be tried).
 abstract final class MockAttendance {
   static const _admin = 'sample-admin';
 
+  /// The sample teacher the teacher screens act as: Mr. Ali.
+  static const sampleTeacherId = 'sample-ali';
+
   /// Invented sample teachers, with the classes each is class teacher of.
-  /// Ms. Aina has none yet.
+  /// Ms. Lina and Ms. Aina have none yet.
   static const _teachers = [
-    ('sample-ali', 'Mr.', 'Ali', ['5-bijak', '4-cerdik']),
+    ('sample-ali', 'Mr.', 'Ali', ['5-bijak', '4-cerdik', '5-cerdik']),
     ('sample-tan', 'Ms.', 'Tan', ['5-mesra']),
     ('sample-siti', 'Mdm.', 'Siti', ['5-jujur', '4-mesra']),
     ('sample-jong', 'Mr.', 'Jong', ['4-setia']),
-    ('sample-lina', 'Ms.', 'Lina', ['5-cerdik']),
+    ('sample-lina', 'Ms.', 'Lina', <String>[]),
     ('sample-ravi', 'Dr.', 'Ravi', ['5-setia']),
     ('sample-aina', 'Ms.', 'Aina', <String>[]),
   ];
@@ -244,4 +254,31 @@ class MockAttendanceService extends InMemoryAttendanceService {
 class MockTeacherService extends InMemoryTeacherService {
   MockTeacherService({required super.classes})
     : super(teachers: MockAttendance.teachers);
+}
+
+/// [MyClassesService] for the sample teacher (Mr. Ali), over the same
+/// sample classes the admin screens show.
+class MockMyClassesService extends InMemoryMyClassesService {
+  MockMyClassesService({required super.classes})
+    : super(currentUid: () => MockAttendance.sampleTeacherId);
+}
+
+/// [RegisterService] for the sample teacher (Mr. Ali), over the same
+/// sample registers and students the admin screens show: a submission
+/// appears on the admin's dashboard, and the admin's "Done" locks it.
+/// Changes last only until the app restarts.
+class MockRegisterService extends InMemoryRegisterService {
+  MockRegisterService({
+    required super.attendance,
+    required super.classes,
+    super.now,
+  }) : super(currentUid: () => MockAttendance.sampleTeacherId);
+}
+
+/// [StudentService] for the sample teacher (Mr. Ali), over the same sample
+/// students the admin screens show. Changes last only until the app
+/// restarts.
+class MockStudentService extends InMemoryStudentService {
+  MockStudentService({required super.classes, super.now})
+    : super(currentUid: () => MockAttendance.sampleTeacherId);
 }
