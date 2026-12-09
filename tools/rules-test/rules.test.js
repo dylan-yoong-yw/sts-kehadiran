@@ -1,0 +1,372 @@
+// Firestore security rules tests for the teacher side (FR-02, FR-03) and a
+// regression check of the admin side. Runs in the Firestore emulator; see
+// README.md. Not part of Flutter CI.
+
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, describe, test } from 'node:test';
+
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+
+let env;
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-sts-rules',
+    firestore: {
+      rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
+    },
+  });
+});
+
+after(() => env?.cleanup());
+
+// ali: class teacher of 5-bijak and form_5 (an ID with "_").
+// tan: class teacher of 5-mesra. lee: a teacher with no class.
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    const set = (path, data) => setDoc(doc(db, path), data);
+    await set('users/admin', { name: 'Admin', role: 'admin', classIds: [] });
+    await set('users/ali', { name: 'Ali', role: 'teacher', classIds: ['5-bijak', 'form_5'] });
+    await set('users/tan', { name: 'Tan', role: 'teacher', classIds: ['5-mesra'] });
+    await set('users/lee', { name: 'Lee', role: 'teacher', classIds: [] });
+
+    await set('classes/5-bijak', { name: '5 Bijak', teacherId: 'ali' });
+    await set('classes/form_5', { name: 'Form 5', teacherId: 'ali' });
+    await set('classes/5-mesra', { name: '5 Mesra', teacherId: 'tan' });
+    await set('classes/1-amanah', { name: '1 Amanah', teacherId: null });
+
+    const student = (classId, name) => ({
+      name,
+      classId,
+      guardianName: 'Guardian',
+      guardianPhone: '+60120000001',
+      status: 'active',
+    });
+    await set('students/b1', student('5-bijak', 'Aisyah'));
+    await set('students/m1', student('5-mesra', 'Emily'));
+
+    const register = (classId, date, status, teacherId) => ({
+      classId,
+      className: classId,
+      date,
+      teacherId,
+      entries: { b1: 'present' },
+      status,
+      submittedAt: Timestamp.fromDate(new Date('2026-10-20T07:30:00+08:00')),
+      processedAt: status === 'processed' ? Timestamp.now() : null,
+      processedBy: status === 'processed' ? 'admin' : null,
+      editedAt: null,
+    });
+    await set('attendance/5-bijak_2026-10-20', register('5-bijak', '2026-10-20', 'submitted', 'ali'));
+    await set('attendance/5-bijak_2026-10-19', register('5-bijak', '2026-10-19', 'processed', 'ali'));
+    await set('attendance/5-mesra_2026-10-20', register('5-mesra', '2026-10-20', 'submitted', 'tan'));
+  });
+});
+
+const as = (uid) => env.authenticatedContext(uid).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+
+// A student as StudentService.addStudent writes it.
+const newStudent = (classId, uid, changes = {}) => ({
+  name: 'Zara Sofea',
+  classId,
+  guardianName: 'Johari bin Talib',
+  guardianPhone: '+60120000999',
+  status: 'active',
+  updatedAt: serverTimestamp(),
+  updatedBy: uid,
+  ...changes,
+});
+
+// A register as RegisterService.submitRegister writes it.
+const newRegister = (classId, date, uid, changes = {}) => ({
+  classId,
+  className: classId,
+  date,
+  teacherId: uid,
+  entries: { b1: 'present', b2: 'absent', b3: 'late' },
+  status: 'submitted',
+  submittedAt: serverTimestamp(),
+  processedAt: null,
+  processedBy: null,
+  editedAt: null,
+  ...changes,
+});
+
+// What RegisterService writes when resubmitting.
+const resubmit = (changes = {}) => ({
+  entries: { b1: 'absent' },
+  submittedAt: serverTimestamp(),
+  editedAt: serverTimestamp(),
+  ...changes,
+});
+
+describe('classes', () => {
+  test('a teacher reads their own class', () =>
+    assertSucceeds(getDoc(doc(as('ali'), 'classes/5-bijak'))));
+
+  test("a teacher cannot read another teacher's class", () =>
+    assertFails(getDoc(doc(as('ali'), 'classes/5-mesra'))));
+
+  test('a teacher lists their classes by teacherId', async () => {
+    const snap = await assertSucceeds(
+      getDocs(query(collection(as('ali'), 'classes'), where('teacherId', '==', 'ali'))),
+    );
+    if (snap.size !== 2) throw new Error(`expected 2 classes, got ${snap.size}`);
+  });
+
+  test('a teacher cannot list all classes', () =>
+    assertFails(getDocs(collection(as('ali'), 'classes'))));
+
+  test('an unassigned teacher can list (no) classes of their own only', async () => {
+    await assertSucceeds(
+      getDocs(query(collection(as('lee'), 'classes'), where('teacherId', '==', 'lee'))),
+    );
+    await assertFails(getDoc(doc(as('lee'), 'classes/5-bijak')));
+  });
+
+  test('a teacher cannot change a class teacher', () =>
+    assertFails(updateDoc(doc(as('ali'), 'classes/1-amanah'), { teacherId: 'ali' })));
+
+  test('signed-out users read nothing', () =>
+    assertFails(getDoc(doc(anon(), 'classes/5-bijak'))));
+});
+
+describe('students', () => {
+  const ofClass = (db, classId) =>
+    query(collection(db, 'students'), where('classId', '==', classId));
+
+  test("own class: read, list, add, edit, archive, restore", async () => {
+    const db = as('ali');
+    await assertSucceeds(getDoc(doc(db, 'students/b1')));
+    await assertSucceeds(getDocs(ofClass(db, '5-bijak')));
+    await assertSucceeds(setDoc(doc(db, 'students/new1'), newStudent('5-bijak', 'ali')));
+    const by = { updatedAt: serverTimestamp(), updatedBy: 'ali' };
+    await assertSucceeds(
+      updateDoc(doc(db, 'students/b1'), {
+        name: 'Aisyah binti Kamal',
+        guardianName: 'Kamal bin Yusof',
+        guardianPhone: '+60198765432',
+        ...by,
+      }),
+    );
+    await assertSucceeds(updateDoc(doc(db, 'students/b1'), { status: 'archived', ...by }));
+    await assertSucceeds(updateDoc(doc(db, 'students/b1'), { status: 'active', ...by }));
+  });
+
+  test("another teacher's class: no read, list, add or edit", async () => {
+    const db = as('ali');
+    await assertFails(getDoc(doc(db, 'students/m1')));
+    await assertFails(getDocs(ofClass(db, '5-mesra')));
+    await assertFails(setDoc(doc(db, 'students/new1'), newStudent('5-mesra', 'ali')));
+    await assertFails(
+      updateDoc(doc(db, 'students/m1'), {
+        status: 'archived',
+        updatedAt: serverTimestamp(),
+        updatedBy: 'ali',
+      }),
+    );
+  });
+
+  test('an unassigned teacher is denied', async () => {
+    const db = as('lee');
+    await assertFails(getDocs(ofClass(db, '5-bijak')));
+    await assertFails(setDoc(doc(db, 'students/new1'), newStudent('5-bijak', 'lee')));
+  });
+
+  test('a teacher cannot list all students', () =>
+    assertFails(getDocs(collection(as('ali'), 'students'))));
+
+  test('a new student must be active and valid, with who and when', async () => {
+    const db = as('ali');
+    const add = (changes) => setDoc(doc(db, 'students/new1'), newStudent('5-bijak', 'ali', changes));
+    await assertFails(add({ status: 'archived' }));
+    await assertFails(add({ guardianPhone: '012-345 6789' }));
+    await assertFails(add({ guardianPhone: '+6512345678' }));
+    await assertFails(add({ name: '' }));
+    await assertFails(add({ name: ' Padded ' }));
+    await assertFails(add({ name: 'x'.repeat(101) }));
+    await assertFails(add({ guardianName: '' }));
+    await assertFails(add({ updatedBy: 'tan' }));
+    await assertFails(add({ updatedAt: Timestamp.fromDate(new Date('2026-01-01')) }));
+    await assertFails(add({ extra: true }));
+  });
+
+  test('changing classId is denied, even to another own class', async () => {
+    const db = as('ali');
+    const by = { updatedAt: serverTimestamp(), updatedBy: 'ali' };
+    await assertFails(updateDoc(doc(db, 'students/b1'), { classId: '5-mesra', ...by }));
+    await assertFails(updateDoc(doc(db, 'students/b1'), { classId: 'form_5', ...by }));
+  });
+
+  test('edits must be valid and record who and when', async () => {
+    const ref = doc(as('ali'), 'students/b1');
+    const by = { updatedAt: serverTimestamp(), updatedBy: 'ali' };
+    await assertFails(updateDoc(ref, { status: 'deleted', ...by }));
+    await assertFails(updateDoc(ref, { guardianPhone: '0123456789', ...by }));
+    await assertFails(updateDoc(ref, { name: '' , ...by }));
+    await assertFails(updateDoc(ref, { name: 'Aisyah' }));
+    await assertFails(updateDoc(ref, { name: 'Aisyah', updatedAt: serverTimestamp(), updatedBy: 'tan' }));
+  });
+
+  test('nobody deletes students from the app', async () => {
+    await assertFails(deleteDoc(doc(as('ali'), 'students/b1')));
+    await assertFails(deleteDoc(doc(as('admin'), 'students/b1')));
+  });
+});
+
+describe('attendance', () => {
+  const register = (db, id) => doc(db, `attendance/${id}`);
+
+  test('own class: submit a new register', () =>
+    assertSucceeds(
+      setDoc(register(as('ali'), '5-bijak_2026-10-21'), newRegister('5-bijak', '2026-10-21', 'ali')),
+    ));
+
+  test('a class ID with "_" works', () =>
+    assertSucceeds(
+      setDoc(register(as('ali'), 'form_5_2026-10-21'), newRegister('form_5', '2026-10-21', 'ali')),
+    ));
+
+  test("another teacher's class is denied", () =>
+    assertFails(
+      setDoc(register(as('ali'), '5-mesra_2026-10-21'), newRegister('5-mesra', '2026-10-21', 'ali')),
+    ));
+
+  test('an unassigned teacher is denied', () =>
+    assertFails(
+      setDoc(register(as('lee'), '5-bijak_2026-10-21'), newRegister('5-bijak', '2026-10-21', 'lee')),
+    ));
+
+  test('a class with no teacher is denied', () =>
+    assertFails(
+      setDoc(register(as('ali'), '1-amanah_2026-10-21'), newRegister('1-amanah', '2026-10-21', 'ali')),
+    ));
+
+  test('a new register must be the teacher\'s own, unprocessed, sent now', async () => {
+    const db = as('ali');
+    const submit = (changes) =>
+      setDoc(register(db, '5-bijak_2026-10-21'), newRegister('5-bijak', '2026-10-21', 'ali', changes));
+    await assertFails(submit({ teacherId: 'tan' }));
+    await assertFails(submit({ status: 'processed' }));
+    await assertFails(submit({ processedAt: serverTimestamp(), processedBy: 'ali' }));
+    await assertFails(submit({ processedBy: 'ali' }));
+    await assertFails(submit({ editedAt: serverTimestamp() }));
+    await assertFails(submit({ submittedAt: Timestamp.fromDate(new Date('2026-10-21T07:00:00+08:00')) }));
+    await assertFails(submit({ entries: 'everyone present' }));
+    await assertFails(submit({ extra: 1 }));
+    // The ID must match the class and date inside.
+    await assertFails(submit({ date: '2026-10-22' }));
+    await assertFails(
+      setDoc(register(db, '5-bijak_2026-10-21'), newRegister('5-mesra', '2026-10-21', 'ali')),
+    );
+  });
+
+  test('read: own class by ID (even before it exists) and by query', async () => {
+    const db = as('ali');
+    await assertSucceeds(getDoc(register(db, '5-bijak_2026-10-20')));
+    await assertSucceeds(getDoc(register(db, '5-bijak_2026-10-21')));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, 'attendance'),
+          where('classId', '==', '5-bijak'),
+          where('date', '>=', '2026-10-01'),
+          where('date', '<=', '2026-10-31'),
+        ),
+      ),
+    );
+  });
+
+  test("read: another teacher's class, or all registers, is denied", async () => {
+    const db = as('ali');
+    await assertFails(getDoc(register(db, '5-mesra_2026-10-20')));
+    await assertFails(getDoc(register(db, '5-mesra_2026-10-21')));
+    await assertFails(getDocs(query(collection(db, 'attendance'), where('classId', '==', '5-mesra'))));
+    await assertFails(getDocs(query(collection(db, 'attendance'), where('date', '==', '2026-10-20'))));
+    await assertFails(getDocs(query(collection(as('lee'), 'attendance'), where('classId', '==', '5-bijak'))));
+  });
+
+  test('resubmitting while submitted: entries, submittedAt, editedAt', () =>
+    assertSucceeds(updateDoc(register(as('ali'), '5-bijak_2026-10-20'), resubmit())));
+
+  test('editing a processed register is denied', () =>
+    assertFails(updateDoc(register(as('ali'), '5-bijak_2026-10-19'), resubmit())));
+
+  test('a teacher cannot mark a register processed', async () => {
+    const ref = register(as('ali'), '5-bijak_2026-10-20');
+    await assertFails(
+      updateDoc(ref, { status: 'processed', processedAt: serverTimestamp(), processedBy: 'ali' }),
+    );
+    await assertFails(updateDoc(ref, resubmit({ status: 'processed' })));
+  });
+
+  test('a resubmission may not change anything else', async () => {
+    const ref = register(as('ali'), '5-bijak_2026-10-20');
+    await assertFails(updateDoc(ref, resubmit({ classId: 'form_5' })));
+    await assertFails(updateDoc(ref, resubmit({ teacherId: 'tan' })));
+    await assertFails(updateDoc(ref, resubmit({ date: '2026-10-21' })));
+    // Must say it was edited, now.
+    await assertFails(updateDoc(ref, { entries: { b1: 'absent' }, submittedAt: serverTimestamp() }));
+    await assertFails(
+      updateDoc(ref, resubmit({ editedAt: Timestamp.fromDate(new Date('2026-10-20T08:00:00+08:00')) })),
+    );
+  });
+
+  test("another teacher cannot resubmit someone else's class", () =>
+    assertFails(updateDoc(register(as('tan'), '5-bijak_2026-10-20'), resubmit())));
+
+  test('nobody deletes registers from the app', async () => {
+    await assertFails(deleteDoc(register(as('ali'), '5-bijak_2026-10-20')));
+    await assertFails(deleteDoc(register(as('admin'), '5-bijak_2026-10-20')));
+  });
+});
+
+describe('admin rules are unchanged', () => {
+  test('admins read registers and students', async () => {
+    const db = as('admin');
+    await assertSucceeds(getDocs(query(collection(db, 'attendance'), where('date', '==', '2026-10-20'))));
+    await assertSucceeds(getDocs(collection(db, 'students')));
+    await assertSucceeds(getDocs(collection(db, 'classes')));
+  });
+
+  test('Done and Undo', async () => {
+    const ref = doc(as('admin'), 'attendance/5-bijak_2026-10-20');
+    await assertSucceeds(
+      updateDoc(ref, { status: 'processed', processedAt: serverTimestamp(), processedBy: 'admin' }),
+    );
+    await assertSucceeds(updateDoc(ref, { status: 'submitted', processedAt: null, processedBy: null }));
+  });
+
+  test('admins do not change marks or submit registers', async () => {
+    const db = as('admin');
+    await assertFails(updateDoc(doc(db, 'attendance/5-bijak_2026-10-20'), resubmit()));
+    await assertFails(
+      setDoc(doc(db, 'attendance/5-bijak_2026-10-21'), newRegister('5-bijak', '2026-10-21', 'admin')),
+    );
+  });
+
+  test('a teacher still reads only their own profile', async () => {
+    await assertSucceeds(getDoc(doc(as('ali'), 'users/ali')));
+    await assertFails(getDoc(doc(as('ali'), 'users/tan')));
+  });
+});
