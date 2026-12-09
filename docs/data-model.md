@@ -148,13 +148,25 @@ Created at sign-up (FR-01); see `lib/models/user_profile.dart`.
 | `classIds`  | list<string>  | The classes this teacher is class teacher of; mirrors `classes.teacherId` (see above). Empty at sign-up. |
 | `createdAt` | timestamp     |                                         |
 
+## Indexes
+
+`firestore.indexes.json` defines one composite index, on `attendance`:
+`classId` ascending, `date` ascending. A teacher's month of registers
+(`RegisterService.watchRegisters`) asks for one `classId` and a range of
+`date`, which Firestore cannot answer without it. Deploy it together with
+the rules (`firebase deploy --only firestore:rules,firestore:indexes`).
+
 ## Who may do what
+
+A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 
 | Collection   | Teacher                                       | Admin                                   |
 | ------------ | --------------------------------------------- | --------------------------------------- |
 | `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
-| `classes`    | (teacher side, to be added)                   | Read; update only `teacherId` (to `null` or a teacher's uid) |
-| `students`   | (teacher side, to be added)                   | Read                                    |
-| `attendance` | (teacher side, to be added: create and read own classes) | Read; update `status`, `processedAt`, `processedBy` only |
+| `classes`    | Read own classes only                         | Read; update only `teacherId` (to `null` or a teacher's uid) |
+| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
+| `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (both server time) | Read; update `status`, `processedAt`, `processedBy` only |
 
-Anything not listed is denied. See `firestore.rules`.
+Nobody deletes students or registers from the app. Anything not listed is
+denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests
+that check it.
