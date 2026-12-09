@@ -32,6 +32,7 @@ class AttendanceRegister {
     this.submittedAt,
     this.processedAt,
     this.processedBy,
+    this.editedAt,
   }) : date = DateTime(date.year, date.month, date.day);
 
   final String classId;
@@ -59,6 +60,12 @@ class AttendanceRegister {
 
   /// uid of the admin who pressed "Done"; null while submitted.
   final String? processedBy;
+
+  /// When the teacher last changed the register after first submitting it
+  /// (FR-03), so the admin can see it was edited; null if never edited.
+  final DateTime? editedAt;
+
+  bool get isEdited => editedAt != null;
 
   /// The document ID: `{classId}_{yyyy-MM-dd}`.
   String get id => idFor(classId, date);
@@ -125,6 +132,7 @@ class AttendanceRegister {
       submittedAt: data.time('submittedAt'),
       processedAt: data.time('processedAt'),
       processedBy: data.text('processedBy'),
+      editedAt: data.time('editedAt'),
     );
   }
 
@@ -140,32 +148,49 @@ class AttendanceRegister {
     'submittedAt': submittedAt,
     'processedAt': processedAt,
     'processedBy': processedBy,
+    'editedAt': editedAt,
   };
 
   /// This register after an admin pressed "Done".
   AttendanceRegister markedProcessed({
     required String by,
     required DateTime? at,
-  }) => _copyWith(status: RegisterStatus.processed, at: at, by: by);
+  }) => _copyWith(status: RegisterStatus.processed, processed: (at, by));
 
   /// This register after an admin pressed "Undo".
   AttendanceRegister markedUnprocessed() =>
-      _copyWith(status: RegisterStatus.submitted, at: null, by: null);
+      _copyWith(status: RegisterStatus.submitted, processed: (null, null));
 
+  /// This register after the teacher submitted it again with [entries] at
+  /// [at] (FR-03): only the marks, [submittedAt] and [editedAt] change.
+  AttendanceRegister resubmitted({
+    required Map<String, AttendanceStatus> entries,
+    required DateTime at,
+  }) => _copyWith(
+    entries: Map.unmodifiable(entries),
+    submittedAt: at,
+    editedAt: at,
+  );
+
+  /// A copy with the given fields changed. [processed] is (processedAt,
+  /// processedBy), given together because either may become null.
   AttendanceRegister _copyWith({
-    required RegisterStatus status,
-    required DateTime? at,
-    required String? by,
+    RegisterStatus? status,
+    Map<String, AttendanceStatus>? entries,
+    DateTime? submittedAt,
+    DateTime? editedAt,
+    (DateTime?, String?)? processed,
   }) => AttendanceRegister(
     classId: classId,
     className: className,
     date: date,
     teacherId: teacherId,
-    entries: entries,
-    status: status,
-    submittedAt: submittedAt,
-    processedAt: at,
-    processedBy: by,
+    entries: entries ?? this.entries,
+    status: status ?? this.status,
+    submittedAt: submittedAt ?? this.submittedAt,
+    processedAt: processed == null ? processedAt : processed.$1,
+    processedBy: processed == null ? processedBy : processed.$2,
+    editedAt: editedAt ?? this.editedAt,
   );
 
   @override
@@ -179,7 +204,8 @@ class AttendanceRegister {
       other.status == status &&
       other.submittedAt == submittedAt &&
       other.processedAt == processedAt &&
-      other.processedBy == processedBy;
+      other.processedBy == processedBy &&
+      other.editedAt == editedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -194,6 +220,7 @@ class AttendanceRegister {
     submittedAt,
     processedAt,
     processedBy,
+    editedAt,
   );
 
   @override

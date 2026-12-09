@@ -14,9 +14,9 @@ match the fields below. Security rules are in `firestore.rules`.
   the school's local calendar day (Malaysia time, UTC+8). Strings, not
   timestamps, so a day never shifts with the device's time zone and can be
   used in document IDs and equality queries.
-- **Times** (`submittedAt`, `processedAt`) are Firestore timestamps set to
-  the server's time (`FieldValue.serverTimestamp()`), never the device
-  clock.
+- **Times** (`submittedAt`, `processedAt`, `editedAt`) are Firestore
+  timestamps set to the server's time (`FieldValue.serverTimestamp()`),
+  never the device clock.
 - **IDs** are Firestore document IDs. A field ending in `Id` holds the ID of
   a document in another collection (`teacherId` is a `users/{uid}` ID).
 - **Enums** are stored as lower-case strings. Readers ignore unknown values
@@ -81,6 +81,7 @@ Build the ID with `AttendanceRegister.idFor(classId, date)`.
 | `submittedAt` | timestamp            | yes      | Server time of the latest submission. |
 | `processedAt` | timestamp or `null`  | yes      | Server time the admin pressed "Done"; `null` while `submitted`. |
 | `processedBy` | string or `null`     | yes      | uid of that admin; `null` while `submitted`. |
+| `editedAt`    | timestamp or `null`  | yes      | Server time the teacher last resubmitted the register while it was `submitted` (FR-03 edit rule), so the admin can see it was changed; `null` if never edited. Registers written before this field existed may lack it: read as `null`. |
 
 ### Status lifecycle (FR-08)
 
@@ -91,7 +92,11 @@ teacher submits ──► submitted ──(admin: Done)──► processed
 ```
 
 - **Submit** (teacher): creates the document with `status: submitted`,
-  `processedAt: null`, `processedBy: null`.
+  `processedAt: null`, `processedBy: null`, `editedAt: null`.
+- **Resubmit** (teacher, only while `submitted`): changes only `entries`,
+  `submittedAt` and `editedAt` (both set to the server time). A
+  `processed` register cannot be changed by the teacher; the admin must
+  Undo first.
 - **Done** (admin), once the register is keyed into the school system:
   `status: processed`, `processedAt: <server time>`, `processedBy: <admin uid>`.
 - **Undo** (admin): `status: submitted`, `processedAt: null`,
@@ -117,7 +122,8 @@ to the teacher.
   "status": "submitted",
   "submittedAt": "<timestamp>",
   "processedAt": null,
-  "processedBy": null
+  "processedBy": null,
+  "editedAt": null
 }
 ```
 

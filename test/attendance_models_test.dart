@@ -160,12 +160,14 @@ void main() {
         'submittedAt': _submitted,
         'processedAt': null,
         'processedBy': null,
+        'editedAt': null,
       });
     });
 
     test('round-trips through toMap and fromMap', () {
       final processed = register.markedProcessed(by: 'admin-1', at: _processed);
-      for (final r in [register, processed]) {
+      final edited = register.resubmitted(entries: const {}, at: _processed);
+      for (final r in [register, processed, edited]) {
         expect(AttendanceRegister.fromMap(r.id, r.toMap()), r);
       }
     });
@@ -175,9 +177,12 @@ void main() {
         ...register.toMap(),
         'submittedAt': Timestamp.fromDate(_submitted),
         'processedAt': Timestamp.fromDate(_processed),
+        'editedAt': Timestamp.fromDate(_processed),
       });
       expect(read.submittedAt, _submitted);
       expect(read.processedAt, _processed);
+      expect(read.editedAt, _processed);
+      expect(read.isEdited, isTrue);
     });
 
     test('skips unknown marks and recovers the class and date from the ID', () {
@@ -226,6 +231,31 @@ void main() {
         expect(undone, register);
         expect(undone.processedAt, isNull);
         expect(undone.processedBy, isNull);
+      });
+
+      test('a resubmission changes only the marks and the two times', () {
+        final edited = register.resubmitted(
+          entries: const {'s1': AttendanceStatus.absent},
+          at: _processed,
+        );
+        expect(edited.entries, {'s1': AttendanceStatus.absent});
+        expect(edited.submittedAt, _processed);
+        expect(edited.editedAt, _processed);
+        expect(edited.isEdited, isTrue);
+        expect(register.isEdited, isFalse);
+        expect(edited.teacherId, register.teacherId);
+        expect(edited.className, register.className);
+        expect(edited.status, RegisterStatus.submitted);
+      });
+
+      test('Done and Undo keep editedAt', () {
+        final edited = register.resubmitted(
+          entries: register.entries,
+          at: _processed,
+        );
+        final done = edited.markedProcessed(by: 'admin-1', at: _processed);
+        expect(done.editedAt, _processed);
+        expect(done.markedUnprocessed().editedAt, _processed);
       });
     });
   });
