@@ -116,6 +116,9 @@ class InMemoryAttendanceService with LiveStore implements AttendanceService {
   /// The register with [id], if any.
   AttendanceRegister? operator [](String id) => _registers[id];
 
+  /// Every register held, in no particular order.
+  Iterable<AttendanceRegister> get registers => _registers.values;
+
   @override
   Stream<List<AttendanceRegister>> watchRegistersOn(DateTime day) {
     final key = AttendanceRegister.dateKey(day);

@@ -62,6 +62,43 @@ service cloud.firestore {
              .data.get('role', null) == 'teacher';
     }
 
+    // Whether the signed-in user is the class teacher of classes/{classId}:
+    // its teacherId is their uid (docs/data-model.md). Costs one document
+    // read per request.
+    function ownsClass(classId) {
+      return request.auth != null
+        && classId is string
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && get(/databases/$(database)/documents/classes/$(classId))
+             .data.get('teacherId', null) == request.auth.uid;
+    }
+
+    // A Malaysian phone number in the one stored form, e.g. +60123456789
+    // (malaysianPhonePattern in lib/core/validators.dart).
+    function validPhone(phone) {
+      return phone is string
+        && phone.matches('[+]60(1[0-9]{8,9}|[2-9][0-9]{7,8})');
+    }
+
+    // The fields of students/{id} written by the app.
+    function studentFields() {
+      return ['name', 'classId', 'guardianName', 'guardianPhone', 'status',
+              'updatedAt', 'updatedBy'];
+    }
+
+    // The fields of attendance/{id} written by the app.
+    function registerFields() {
+      return ['classId', 'className', 'date', 'teacherId', 'entries',
+              'status', 'submittedAt', 'processedAt', 'processedBy',
+              'editedAt'];
+    }
+
+    // The class of attendance/{classId}_{yyyy-MM-dd}: the ID without its
+    // last 11 characters ("_yyyy-MM-dd"). Class IDs may contain "_".
+    function registerClass(registerId) {
+      return registerId[0:registerId.size() - 11];
+    }
+
     // User profiles (FR-01). Teachers create their own at sign-up; admins
     // are set up in the Firebase console, which these rules do not
     // restrict.
@@ -133,10 +170,16 @@ service cloud.firestore {
     }
 
     // Classes and students (docs/data-model.md). Admins read them and
-    // assign class teachers; otherwise they are edited in the Firebase
-    // console. Teacher access is added with the teacher screens.
+    // assign class teachers; classes are otherwise edited in the Firebase
+    // console. Class teachers read their own classes and manage their own
+    // classes' students (FR-02).
     match /classes/{classId} {
       allow read: if isAdmin();
+
+      // A teacher reads only the classes they are class teacher of (the
+      // app asks for teacherId == their uid).
+      allow read: if request.auth != null
+        && resource.data.get('teacherId', null) == request.auth.uid;
 
       // Assigning a class teacher changes only teacherId: to null (no class
       // teacher) or to a teacher's uid. The teachers' classIds change in
@@ -151,13 +194,84 @@ service cloud.firestore {
 
     match /students/{studentId} {
       allow read: if isAdmin();
-      allow write: if false;
+
+      // Class teachers read their own classes' students (the app asks for
+      // one classId at a time).
+      allow read: if ownsClass(resource.data.get('classId', null));
+
+      // Adding a student: to an own class, active, with exactly the fields
+      // the app writes and who added them, when.
+      allow create: if ownsClass(request.resource.data.get('classId', null))
+        && request.resource.data.keys().hasOnly(studentFields())
+        && request.resource.data.keys().hasAll(studentFields())
+        && validName(request.resource.data.name)
+        && validName(request.resource.data.guardianName)
+        && validPhone(request.resource.data.guardianPhone)
+        && request.resource.data.status == 'active'
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      // Editing, archiving or restoring an own class's student. Never
+      // classId: moving a student is the admin's transfer (FR-09).
+      allow update: if ownsClass(resource.data.get('classId', null))
+        && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
+                                  'status', 'updatedAt', 'updatedBy'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && (!('name' in changedKeys())
+          || validName(request.resource.data.name))
+        && (!('guardianName' in changedKeys())
+          || validName(request.resource.data.guardianName))
+        && (!('guardianPhone' in changedKeys())
+          || validPhone(request.resource.data.guardianPhone))
+        && (!('status' in changedKeys())
+          || request.resource.data.status in ['active', 'archived']);
+
+      // Students are archived, never deleted, so old registers keep their
+      // names.
+      allow delete: if false;
     }
 
     // Attendance registers, one per class per day:
-    // attendance/{classId}_{yyyy-MM-dd} (FR-05, FR-08).
+    // attendance/{classId}_{yyyy-MM-dd} (FR-03, FR-05, FR-08).
     match /attendance/{registerId} {
       allow read: if isAdmin();
+
+      // Class teachers read their own classes' registers. Reading one
+      // register goes by its ID, so checking for today's register before it
+      // exists is allowed; queries must ask for one classId.
+      allow get: if ownsClass(registerClass(registerId));
+      allow list: if ownsClass(resource.data.get('classId', null));
+
+      // Submitting (FR-03): for an own class, at the ID made of its class
+      // and date, with exactly the app's fields, by the teacher, now, and
+      // not yet processed or edited. Marks are checked by the app; rules
+      // cannot look inside the map.
+      allow create: if ownsClass(registerClass(registerId))
+        && request.resource.data.keys().hasOnly(registerFields())
+        && request.resource.data.keys().hasAll(registerFields())
+        && request.resource.data.classId is string
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && registerId == request.resource.data.classId + '_'
+             + request.resource.data.date
+        && request.resource.data.className is string
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.entries is map
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.processedAt == null
+        && request.resource.data.processedBy == null
+        && request.resource.data.editedAt == null;
+
+      // Resubmitting (FR-03 edit rule): only while not yet processed, and
+      // only the marks and the two times, so the admin can see it changed.
+      allow update: if ownsClass(registerClass(registerId))
+        && resource.data.get('status', null) == 'submitted'
+        && changedKeys().hasOnly(['entries', 'submittedAt', 'editedAt'])
+        && request.resource.data.entries is map
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.editedAt == request.time;
 
       // Admins only record whether a register has been keyed into the
       // school system; the marks themselves belong to the teacher.
@@ -165,8 +279,8 @@ service cloud.firestore {
         && changedKeys().hasOnly(['status', 'processedAt', 'processedBy'])
         && (isMarkingProcessed() || isMarkingUnprocessed());
 
-      // Teachers' create rule is added with the teacher screens (FR-03).
-      allow create, delete: if false;
+      // Registers are never deleted from the app.
+      allow delete: if false;
     }
 
     // Everything else stays denied until it is needed.

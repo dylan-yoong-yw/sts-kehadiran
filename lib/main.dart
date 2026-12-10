@@ -10,15 +10,20 @@ import 'services/admin_agenda_service.dart';
 import 'services/attendance_service.dart';
 import 'services/auth_service.dart';
 import 'services/class_service.dart';
+import 'services/my_classes_service.dart';
 import 'services/profile_service.dart';
+import 'services/register_service.dart';
 import 'services/sign_up_service.dart';
+import 'services/student_service.dart';
 import 'services/teacher_service.dart';
-import 'services/timetable_service.dart';
-import 'data/mock_schedule.dart';
 
-/// Whether classes and attendance registers come from Firestore. Off by
-/// default, showing sample data ([MockAttendance]) until teachers submit
-/// real registers; turn on with `--dart-define=USE_FIRESTORE=true`.
+import 'data/mock_schedule.dart';
+import 'services/timetable_service.dart';
+
+/// Whether classes, students and attendance registers come from Firestore.
+/// Off by default, showing sample data ([MockAttendance]) until teachers
+/// submit real registers; turn on with `--dart-define=USE_FIRESTORE=true`.
+/// With sample data the teacher screens act as the sample teacher Mr. Ali.
 const useFirestore = bool.fromEnvironment('USE_FIRESTORE');
 
 Future<void> main() async {
@@ -32,6 +37,9 @@ Future<void> main() async {
       classService: useFirestore ? FirestoreClassService() : null,
       teacherService: useFirestore ? FirestoreTeacherService() : null,
       timetableService: useFirestore ? FirestoreTimetableService() : null,
+      myClassesService: useFirestore ? FirestoreMyClassesService() : null,
+      registerService: useFirestore ? FirestoreRegisterService() : null,
+      studentService: useFirestore ? FirestoreStudentService() : null,
     ),
   );
 }
@@ -46,6 +54,9 @@ class MyApp extends StatelessWidget {
     this.classService,
     this.teacherService,
     this.timetableService,
+    this.myClassesService,
+    this.registerService,
+    this.studentService,
   });
 
   final AuthService authService;
@@ -68,15 +79,42 @@ class MyApp extends StatelessWidget {
   /// Teachers' weekly timetables; sample lessons when null.
   final TimetableService? timetableService;
 
-  static TeacherService _sampleTeachers(ClassService classes) =>
+  /// The signed-in teacher's classes (FR-02, FR-03); when null, the sample
+  /// teacher's classes in [classService].
+  final MyClassesService? myClassesService;
+
+  /// Taking attendance (FR-03, FR-04); when null, the sample teacher
+  /// submitting to [attendanceService], so the admin screens see it.
+  final RegisterService? registerService;
+
+  /// The teacher's students (FR-02); when null, the sample teacher's
+  /// students in [classService].
+  final StudentService? studentService;
+
+  /// The sample [ClassService]; Firestore services must be given together.
+  static InMemoryClassService _sampleClasses(ClassService classes, String of) =>
       switch (classes) {
-        final InMemoryClassService classes => MockTeacherService(
-          classes: classes,
-        ),
+        final InMemoryClassService classes => classes,
         _ => throw StateError(
-          'Pass a teacherService together with a Firestore classService.',
+          'Pass a $of together with a Firestore classService.',
         ),
       };
+
+  static TeacherService _sampleTeachers(ClassService classes) =>
+      MockTeacherService(classes: _sampleClasses(classes, 'teacherService'));
+
+  static RegisterService _sampleRegisters(
+    AttendanceService attendance,
+    ClassService classes,
+  ) => switch (attendance) {
+    final InMemoryAttendanceService attendance => MockRegisterService(
+      attendance: attendance,
+      classes: _sampleClasses(classes, 'registerService'),
+    ),
+    _ => throw StateError(
+      'Pass a registerService together with a Firestore attendanceService.',
+    ),
+  };
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -89,6 +127,36 @@ class MyApp extends StatelessWidget {
       Provider<TeacherService>(
         create: (context) =>
             teacherService ?? _sampleTeachers(context.read<ClassService>()),
+      ),
+      // The teacher side shares the admin's sample data, so a sample
+      // submission shows on the admin's screens and "Done" there locks it.
+      Provider<MyClassesService>(
+        create: (context) =>
+            myClassesService ??
+            MockMyClassesService(
+              classes: _sampleClasses(
+                context.read<ClassService>(),
+                'myClassesService',
+              ),
+            ),
+      ),
+      Provider<RegisterService>(
+        create: (context) =>
+            registerService ??
+            _sampleRegisters(
+              context.read<AttendanceService>(),
+              context.read<ClassService>(),
+            ),
+      ),
+      Provider<StudentService>(
+        create: (context) =>
+            studentService ??
+            MockStudentService(
+              classes: _sampleClasses(
+                context.read<ClassService>(),
+                'studentService',
+              ),
+            ),
       ),
       // Counts from the same services as the submissions screen, so "Done"
       // there updates the home screen too.

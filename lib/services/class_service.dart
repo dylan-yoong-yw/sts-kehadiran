@@ -17,13 +17,17 @@ abstract class ClassService {
   Stream<List<Student>> watchStudents(String classId);
 }
 
-int _byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+/// Compares names A-Z, ignoring case.
+int compareNames(String a, String b) =>
+    a.toLowerCase().compareTo(b.toLowerCase());
 
-List<SchoolClass> _sortClasses(Iterable<SchoolClass> classes) =>
-    classes.toList()..sort((a, b) => _byName(a.name, b.name));
+/// [classes] sorted by name.
+List<SchoolClass> sortClasses(Iterable<SchoolClass> classes) =>
+    classes.toList()..sort((a, b) => compareNames(a.name, b.name));
 
-List<Student> _sortStudents(Iterable<Student> students) =>
-    students.toList()..sort((a, b) => _byName(a.name, b.name));
+/// [students] sorted by name.
+List<Student> sortStudents(Iterable<Student> students) =>
+    students.toList()..sort((a, b) => compareNames(a.name, b.name));
 
 class FirestoreClassService implements ClassService {
   FirestoreClassService({FirebaseFirestore? firestore})
@@ -36,7 +40,7 @@ class FirestoreClassService implements ClassService {
       .collection('classes')
       .snapshots()
       .map(
-        (query) => _sortClasses(
+        (query) => sortClasses(
           query.docs.map((doc) => SchoolClass.fromMap(doc.id, doc.data())),
         ),
       );
@@ -56,7 +60,7 @@ class FirestoreClassService implements ClassService {
             debugPrint('Skipping student: ${error.message}');
           }
         }
-        return _sortStudents(students);
+        return sortStudents(students);
       });
 }
 
@@ -81,6 +85,12 @@ class InMemoryClassService with LiveStore implements ClassService {
   /// The class with [id], if any.
   SchoolClass? operator [](String id) => _classes[id];
 
+  /// The student with [id], if any.
+  Student? student(String id) => _students[id];
+
+  /// Every student held, in no particular order.
+  Iterable<Student> get students => _students.values;
+
   /// Adds or replaces [schoolClass].
   void putClass(SchoolClass schoolClass) {
     _classes[schoolClass.id] = schoolClass;
@@ -95,10 +105,10 @@ class InMemoryClassService with LiveStore implements ClassService {
 
   @override
   Stream<List<SchoolClass>> watchClasses() =>
-      live(() => _sortClasses(_classes.values));
+      live(() => sortClasses(_classes.values));
 
   @override
   Stream<List<Student>> watchStudents(String classId) => live(
-    () => _sortStudents(_students.values.where((s) => s.classId == classId)),
+    () => sortStudents(_students.values.where((s) => s.classId == classId)),
   );
 }
