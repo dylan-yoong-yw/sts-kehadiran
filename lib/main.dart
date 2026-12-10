@@ -17,6 +17,9 @@ import 'services/sign_up_service.dart';
 import 'services/student_service.dart';
 import 'services/teacher_service.dart';
 
+import 'data/mock_schedule.dart';
+import 'services/timetable_service.dart';
+
 /// Whether classes, students and attendance registers come from Firestore.
 /// Off by default, showing sample data ([MockAttendance]) until teachers
 /// submit real registers; turn on with `--dart-define=USE_FIRESTORE=true`.
@@ -33,6 +36,7 @@ Future<void> main() async {
       attendanceService: useFirestore ? FirestoreAttendanceService() : null,
       classService: useFirestore ? FirestoreClassService() : null,
       teacherService: useFirestore ? FirestoreTeacherService() : null,
+      timetableService: useFirestore ? FirestoreTimetableService() : null,
       myClassesService: useFirestore ? FirestoreMyClassesService() : null,
       registerService: useFirestore ? FirestoreRegisterService() : null,
       studentService: useFirestore ? FirestoreStudentService() : null,
@@ -49,6 +53,7 @@ class MyApp extends StatelessWidget {
     this.attendanceService,
     this.classService,
     this.teacherService,
+    this.timetableService,
     this.myClassesService,
     this.registerService,
     this.studentService,
@@ -70,6 +75,9 @@ class MyApp extends StatelessWidget {
   /// Teachers and class teacher assignment; sample teachers when null, who
   /// assign the classes of [classService].
   final TeacherService? teacherService;
+
+  /// Teachers' weekly timetables; sample lessons when null.
+  final TimetableService? timetableService;
 
   /// The signed-in teacher's classes (FR-02, FR-03); when null, the sample
   /// teacher's classes in [classService].
@@ -159,6 +167,9 @@ class MyApp extends StatelessWidget {
               attendance: context.read<AttendanceService>(),
               classes: context.read<ClassService>(),
             ),
+      ),
+      Provider<TimetableService>(
+        create: (_) => timetableService ?? MockTimetableService(),
       ),
       Provider<SignUpService>(
         create: (_) =>
