@@ -13,6 +13,8 @@ import 'services/class_service.dart';
 import 'services/profile_service.dart';
 import 'services/sign_up_service.dart';
 import 'services/teacher_service.dart';
+import 'services/timetable_service.dart';
+import 'data/mock_schedule.dart';
 
 /// Whether classes and attendance registers come from Firestore. Off by
 /// default, showing sample data ([MockAttendance]) until teachers submit
@@ -29,6 +31,7 @@ Future<void> main() async {
       attendanceService: useFirestore ? FirestoreAttendanceService() : null,
       classService: useFirestore ? FirestoreClassService() : null,
       teacherService: useFirestore ? FirestoreTeacherService() : null,
+      timetableService: useFirestore ? FirestoreTimetableService() : null,
     ),
   );
 }
@@ -42,6 +45,7 @@ class MyApp extends StatelessWidget {
     this.attendanceService,
     this.classService,
     this.teacherService,
+    this.timetableService,
   });
 
   final AuthService authService;
@@ -60,6 +64,9 @@ class MyApp extends StatelessWidget {
   /// Teachers and class teacher assignment; sample teachers when null, who
   /// assign the classes of [classService].
   final TeacherService? teacherService;
+
+  /// Teachers' weekly timetables; sample lessons when null.
+  final TimetableService? timetableService;
 
   static TeacherService _sampleTeachers(ClassService classes) =>
       switch (classes) {
@@ -92,6 +99,9 @@ class MyApp extends StatelessWidget {
               attendance: context.read<AttendanceService>(),
               classes: context.read<ClassService>(),
             ),
+      ),
+      Provider<TimetableService>(
+        create: (_) => timetableService ?? MockTimetableService(),
       ),
       Provider<SignUpService>(
         create: (_) =>

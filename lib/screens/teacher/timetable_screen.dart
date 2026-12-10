@@ -1,98 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/date_format.dart';
 import '../../core/theme.dart';
-import '../../data/mock_schedule.dart';
 import '../../models/lesson.dart';
 import '../../widgets/dashboard_widgets.dart';
-import 'home_tab.dart';
-
-/// Sample week shown until timetables come from Firestore. Monday uses
-/// [MockSchedule.lessons], the same lessons the Home tab shows.
-const _sampleWeek = <int, List<Lesson>>{
-  DateTime.monday: MockSchedule.lessons,
-  DateTime.tuesday: [
-    Lesson(
-      subject: 'Mathematics',
-      className: '4 Bijak',
-      start: TimeOfDay(hour: 8, minute: 0),
-      end: TimeOfDay(hour: 9, minute: 0),
-    ),
-    Lesson(
-      subject: 'Mathematics',
-      className: '3 Mesra',
-      start: TimeOfDay(hour: 9, minute: 0),
-      end: TimeOfDay(hour: 10, minute: 0),
-    ),
-    Lesson(
-      subject: 'Add. Maths',
-      className: '4 Bijak',
-      start: TimeOfDay(hour: 11, minute: 0),
-      end: TimeOfDay(hour: 12, minute: 0),
-    ),
-  ],
-  DateTime.wednesday: [
-    Lesson(
-      subject: 'Physics',
-      className: '5 Bijak',
-      start: TimeOfDay(hour: 7, minute: 30),
-      end: TimeOfDay(hour: 8, minute: 30),
-    ),
-    Lesson(
-      subject: 'Mathematics',
-      className: '4 Cemerlang',
-      start: TimeOfDay(hour: 10, minute: 0),
-      end: TimeOfDay(hour: 11, minute: 0),
-    ),
-  ],
-  DateTime.thursday: [
-    Lesson(
-      subject: 'Add. Maths',
-      className: '3 Bestari',
-      start: TimeOfDay(hour: 8, minute: 0),
-      end: TimeOfDay(hour: 9, minute: 30),
-    ),
-    Lesson(
-      subject: 'Physics',
-      className: '5 Bijak',
-      start: TimeOfDay(hour: 11, minute: 0),
-      end: TimeOfDay(hour: 12, minute: 0),
-    ),
-    Lesson(
-      subject: 'Mathematics',
-      className: '4 Bijak',
-      start: TimeOfDay(hour: 12, minute: 0),
-      end: TimeOfDay(hour: 13, minute: 0),
-    ),
-  ],
-  DateTime.friday: [
-    Lesson(
-      subject: 'Mathematics',
-      className: '3 Mesra',
-      start: TimeOfDay(hour: 8, minute: 0),
-      end: TimeOfDay(hour: 9, minute: 0),
-    ),
-    Lesson(
-      subject: 'Add. Maths',
-      className: '4 Bijak',
-      start: TimeOfDay(hour: 9, minute: 0),
-      end: TimeOfDay(hour: 10, minute: 0),
-    ),
-  ],
-};
-
-const _weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-const _weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+import '../../services/timetable_service.dart';
+import '../../state/user_profile_controller.dart';
+import '../../widgets/timetable_widgets.dart';
+import 'edit_timetable_screen.dart';
 
 /// The teacher's weekly timetable (the fourth tab of [TeacherShell]): the
 /// selected day's date, the lesson happening soon, the day's lessons on an
-/// hour timeline, and a Monday to Friday day picker.
+/// hour timeline, and a Monday to Friday day picker. Lessons come from the
+/// [TimetableService] (Firestore, or sample data) and are changed on the
+/// [EditTimetableScreen].
 class TimetableScreen extends StatefulWidget {
-  const TimetableScreen({super.key, this.lessonsByWeekday, this.now});
+  const TimetableScreen({super.key, this.service, this.teacherId, this.now});
 
-  /// Lessons for each school day, keyed by [DateTime.weekday]
-  /// (1 = Monday ... 5 = Friday). Defaults to sample data.
-  final Map<int, List<Lesson>>? lessonsByWeekday;
+  /// Defaults to the [TimetableService] provided above.
+  final TimetableService? service;
+
+  /// Whose timetable; defaults to the signed-in user's uid.
+  final String? teacherId;
 
   /// Clock for today's date and the next lesson; overridable in tests.
   final DateTime Function()? now;
@@ -104,14 +34,18 @@ class TimetableScreen extends StatefulWidget {
 class _TimetableScreenState extends State<TimetableScreen> {
   /// The selected school day, as a [DateTime.weekday] (1 to 5).
   late int _weekday;
+  late final TimetableService _service;
+  late final String _teacherId;
+  late final Stream<List<Lesson>> _lessons;
 
   DateTime get _now => (widget.now ?? DateTime.now)();
-
-  Map<int, List<Lesson>> get _week => widget.lessonsByWeekday ?? _sampleWeek;
 
   @override
   void initState() {
     super.initState();
+    _service = widget.service ?? context.read<TimetableService>();
+    _teacherId = widget.teacherId ?? context.read<UserProfileController>().uid;
+    _lessons = _service.watchLessons(_teacherId);
     final today = _now.weekday;
     // On a weekend, open on Monday.
     _weekday = today <= DateTime.friday ? today : DateTime.monday;
@@ -126,25 +60,63 @@ class _TimetableScreenState extends State<TimetableScreen> {
     return DateTime(monday.year, monday.month, monday.day + weekday - 1);
   }
 
-  List<Lesson> _lessonsOf(int weekday) => [...?_week[weekday]]
-    ..sort(
-      (a, b) => (a.start.hour * 60 + a.start.minute).compareTo(
-        b.start.hour * 60 + b.start.minute,
+  Future<void> _openEditor() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => EditTimetableScreen(
+        service: _service,
+        teacherId: _teacherId,
+        initialWeekday: _weekday,
       ),
-    );
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<List<Lesson>>(
+    stream: _lessons,
+    builder: (context, snapshot) => _buildPage(context, snapshot),
+  );
+
+  Widget _buildPage(
+    BuildContext context,
+    AsyncSnapshot<List<Lesson>> snapshot,
+  ) {
     final text = Theme.of(context).textTheme;
     final now = _now;
     final date = _dateOf(_weekday, now);
     final isToday = DateUtils.isSameDay(date, now);
-    final lessons = _lessonsOf(_weekday);
+    final loaded = snapshot.hasData;
+    final lessons = sortByStart(
+      (snapshot.data ?? const <Lesson>[]).where((l) => l.weekday == _weekday),
+    );
     // Today: the lesson in progress or next. Another day: its first lesson.
     final Lesson? upcoming = isToday
         ? nextLesson(lessons, now)
         : (lessons.isEmpty ? null : lessons.first);
     const gap = SizedBox(height: AppSpacing.section);
+
+    final Widget schedule;
+    if (snapshot.hasError) {
+      schedule = const _Message(
+        icon: Icons.cloud_off_rounded,
+        text: 'Could not load your timetable. Check your connection.',
+      );
+    } else if (!loaded) {
+      schedule = const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else if (lessons.isEmpty) {
+      schedule = const _Message(
+        icon: Icons.event_available_rounded,
+        text: 'No classes scheduled',
+      );
+    } else {
+      schedule = _HourTimeline(
+        lessons: lessons,
+        highlighted: isToday ? upcoming : null,
+        now: isToday ? now : null,
+      );
+    }
 
     return Align(
       alignment: Alignment.topCenter,
@@ -179,30 +151,29 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     gap,
                     _DateHeader(date: date, isToday: isToday),
                     gap,
-                    _HappeningSoonCard(
-                      lesson: upcoming,
-                      isToday: isToday,
-                      date: date,
-                      now: now,
-                    ),
-                    const SizedBox(height: 24),
+                    if (loaded) ...[
+                      _HappeningSoonCard(
+                        lesson: upcoming,
+                        isToday: isToday,
+                        date: date,
+                        now: now,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             isToday
                                 ? 'Today’s Schedule'
-                                : '${_weekdayNames[_weekday - 1]}’s Schedule',
+                                : '${weekdayNames[_weekday - 1]}’s Schedule',
                             style: text.titleMedium,
                           ),
                         ),
                         const SizedBox(width: 12),
                         FilledButton.tonalIcon(
                           key: const Key('edit-timetable'),
-                          onPressed: () => HomeTab.showNotImplemented(
-                            context,
-                            'Edit timetable',
-                          ),
+                          onPressed: _openEditor,
                           icon: const Icon(Icons.edit_rounded, size: 20),
                           label: const Text('Edit'),
                         ),
@@ -212,28 +183,14 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     DashboardCard(
                       color: AppColors.surface,
                       padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
-                      child: lessons.isEmpty
-                          ? const _NoLessons()
-                          : _HourTimeline(
-                              lessons: lessons,
-                              highlighted: isToday ? upcoming : null,
-                              now: isToday ? now : null,
-                            ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Sample timetable',
-                      textAlign: TextAlign.center,
-                      style: text.bodySmall?.copyWith(
-                        color: AppColors.navyMuted,
-                      ),
+                      child: schedule,
                     ),
                     gap,
                   ],
                 ),
               ),
             ),
-            _DaySelector(
+            WeekdaySelector(
               selected: _weekday,
               today: now.weekday,
               onSelected: (day) => setState(() => _weekday = day),
@@ -268,7 +225,7 @@ class _DateHeader extends StatelessWidget {
           color: AppColors.divider,
         ),
         Text(
-          _weekdayNames[date.weekday - 1],
+          weekdayNames[date.weekday - 1],
           style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         if (isToday)
@@ -369,7 +326,7 @@ class _HappeningSoonCard extends StatelessWidget {
               '${DateFormats.time(current.startOn(date))} – '
                   '${DateFormats.time(current.endOn(date))}',
             ),
-            detail(Icons.location_on_outlined, 'Location', current.className),
+            detail(Icons.groups_outlined, 'Class', current.className),
           ],
         ],
       ),
@@ -377,28 +334,28 @@ class _HappeningSoonCard extends StatelessWidget {
   }
 }
 
-/// Shown in place of the timeline on a day without lessons.
-class _NoLessons extends StatelessWidget {
-  const _NoLessons();
+/// Shown in place of the timeline: no lessons, or an error.
+class _Message extends StatelessWidget {
+  const _Message({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.event_available_rounded,
-            size: 32,
-            color: AppColors.blue,
-          ),
-          const SizedBox(height: 8),
-          Text('No classes scheduled', style: text.titleSmall),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
+    child: Column(
+      children: [
+        Icon(icon, size: 32, color: AppColors.blue),
+        const SizedBox(height: 8),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ],
+    ),
+  );
 }
 
 /// Hour labels down the left, a vertical line, and each lesson as a block
@@ -641,118 +598,4 @@ class _LessonBlock extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Monday to Friday, pinned above the navigation bar.
-class _DaySelector extends StatelessWidget {
-  const _DaySelector({
-    required this.selected,
-    required this.today,
-    required this.onSelected,
-  });
-
-  /// The selected [DateTime.weekday].
-  final int selected;
-
-  /// Today's [DateTime.weekday], marked with a dot.
-  final int today;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.divider)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            for (var day = DateTime.monday; day <= DateTime.friday; day++)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: _DayButton(
-                    day: day,
-                    selected: day == selected,
-                    isToday: day == today,
-                    style: text.labelLarge,
-                    onTap: () => onSelected(day),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DayButton extends StatelessWidget {
-  const _DayButton({
-    required this.day,
-    required this.selected,
-    required this.isToday,
-    required this.style,
-    required this.onTap,
-  });
-
-  final int day;
-  final bool selected;
-  final bool isToday;
-  final TextStyle? style;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    label: _weekdayNames[day - 1],
-    excludeSemantics: true,
-    child: Material(
-      color: selected ? AppColors.blueTint : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? AppColors.blue : Colors.transparent,
-          width: 1.5,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key('timetable-day-$day'),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  _weekdayShort[day - 1],
-                  style: style?.copyWith(
-                    color: selected ? AppColors.navy : AppColors.navLabel,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (isToday)
-                Container(
-                  margin: const EdgeInsets.only(top: 3),
-                  width: 5,
-                  height: 5,
-                  decoration: const BoxDecoration(
-                    color: AppColors.blue,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 }

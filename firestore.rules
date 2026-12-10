@@ -105,6 +105,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // A lesson in a teacher's weekly timetable: exactly the fields the app
+    // writes, with a school day, "HH:mm" times and the end after the start.
+    function validLesson(data) {
+      return data.keys().hasOnly(
+             ['subject', 'className', 'weekday', 'start', 'end', 'updatedAt'])
+        && data.keys().hasAll(
+             ['subject', 'className', 'weekday', 'start', 'end', 'updatedAt'])
+        && validName(data.subject)
+        && validName(data.className)
+        && data.weekday is int
+        && data.weekday >= 1 && data.weekday <= 5
+        && data.start is string
+        && data.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.end is string
+        && data.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.start < data.end
+        && data.updatedAt == request.time;
+    }
+
+    // Each teacher's own weekly timetable (Timetable tab): only they can
+    // read, add, edit or delete their lessons.
+    match /users/{uid}/timetable/{lessonId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && validLesson(request.resource.data);
+    }
+
     // Classes and students (docs/data-model.md). Admins read them and
     // assign class teachers; otherwise they are edited in the Firebase
     // console. Teacher access is added with the teacher screens.
