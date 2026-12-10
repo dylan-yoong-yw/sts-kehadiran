@@ -805,9 +805,12 @@ class _AttendanceFooter extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              statusText,
-              style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                statusText,
+                style: text.bodyMedium?.copyWith(color: AppColors.navy),
+              ),
             ),
           ),
           const SizedBox(width: 12),
