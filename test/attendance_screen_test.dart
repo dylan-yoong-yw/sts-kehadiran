@@ -1,0 +1,451 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:sts_kehadiran/core/theme.dart';
+import 'package:sts_kehadiran/models/attendance_register.dart';
+import 'package:sts_kehadiran/models/attendance_status.dart';
+import 'package:sts_kehadiran/models/school_class.dart';
+import 'package:sts_kehadiran/models/student.dart';
+import 'package:sts_kehadiran/screens/teacher/attendance_screen.dart';
+import 'package:sts_kehadiran/services/my_classes_service.dart';
+import 'package:sts_kehadiran/services/register_service.dart';
+
+import 'package:sts_kehadiran/services/student_service.dart';
+import 'package:sts_kehadiran/services/teacher_exceptions.dart';
+
+import 'fakes/fake_attendance_service.dart';
+import 'fakes/fake_class_service.dart';
+import 'fakes/fake_my_classes_service.dart';
+import 'fakes/fake_register_service.dart';
+import 'fakes/fake_student_service.dart';
+import 'helpers/admin_test_app.dart';
+import 'helpers/test_app.dart';
+
+const _teacherUid = 'teacher-ali';
+
+const _classes = [
+  SchoolClass(id: '5-bijak', name: '5 Bijak', teacherId: _teacherUid),
+  SchoolClass(id: '5-cerdik', name: '5 Cerdik', teacherId: _teacherUid),
+];
+
+const _students = [
+  Student(id: 's1', name: 'Alvin Jong', classId: '5-bijak'),
+  Student(id: 's2', name: 'Ivy Tiong', classId: '5-bijak'),
+  Student(id: 's3', name: 'Muhammad Hafiz bin Abdullah', classId: '5-bijak'),
+  Student(id: 's4', name: 'Tan Mei Ling', classId: '5-bijak'),
+  Student(
+    id: 's5',
+    name: 'Archived Student',
+    classId: '5-bijak',
+    status: StudentStatus.archived,
+  ),
+  Student(id: 'c1', name: 'Chong Jia Hao', classId: '5-cerdik'),
+];
+
+DateTime _today() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
+typedef _Services = ({
+  FakeClassService classes,
+  FakeAttendanceService attendance,
+  FakeMyClassesService myClasses,
+  FakeStudentService students,
+  FakeRegisterService registers,
+});
+
+_Services _services({
+  List<SchoolClass> classes = _classes,
+  List<Student> students = _students,
+  List<AttendanceRegister> registers = const [],
+}) {
+  final classService = FakeClassService(classes: classes, students: students);
+  final attendanceService = fakeAttendance(registers);
+  return (
+    classes: classService,
+    attendance: attendanceService,
+    myClasses: FakeMyClassesService(
+      classes: classService,
+      currentUid: () => _teacherUid,
+    ),
+    students: FakeStudentService(
+      classes: classService,
+      currentUid: () => _teacherUid,
+    ),
+    registers: FakeRegisterService(
+      attendance: attendanceService,
+      classes: classService,
+      currentUid: () => _teacherUid,
+    ),
+  );
+}
+
+Future<_Services> _pump(WidgetTester tester, [_Services? services]) async {
+  final s = services ?? _services();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<MyClassesService>.value(value: s.myClasses),
+        Provider<StudentService>.value(value: s.students),
+        Provider<RegisterService>.value(value: s.registers),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(body: AttendanceScreen()),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  return s;
+}
+
+Finder _row(String id) => find.byKey(Key('attendance-student-$id'));
+final _markRemaining = find.byKey(
+  const Key('attendance-mark-remaining-present'),
+);
+final _submitButton = find.byKey(const Key('attendance-submit-button'));
+final _scrollView = find.byKey(const Key('daily-attendance-scroll'));
+
+Future<void> _tapRow(WidgetTester tester, String id) async {
+  final finder = _row(id);
+  await tester.scrollUntilVisible(
+    finder,
+    100,
+    scrollable: find.descendant(
+      of: _scrollView,
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.tap(finder);
+  await tester.pump();
+}
+
+void main() {
+  setUpAll(loadTestFont);
+
+  group('marking and filtering', () {
+    testWidgets(
+      'shows active students unmarked and cycles Present -> Absent -> '
+      'Late -> Present',
+      (tester) async {
+        setScreen(tester, const Size(412, 915));
+        await _pump(tester);
+
+        expect(find.text('5 Bijak'), findsWidgets);
+        expect(find.text('All students (4)'), findsOneWidget);
+        expect(find.text('Archived Student'), findsNothing);
+        expect(find.text('0 of 4 marked'), findsOneWidget);
+        expect(find.bySemanticsLabel('Present: 0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Absent: 0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Late: 0'), findsOneWidget);
+
+        await _tapRow(tester, 's1');
+        expect(
+          find.descendant(of: _row('s1'), matching: find.text('Present')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('Present: 1'), findsOneWidget);
+        expect(find.text('1 of 4 marked'), findsOneWidget);
+
+        await _tapRow(tester, 's1');
+        expect(
+          find.descendant(of: _row('s1'), matching: find.text('Absent')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('Present: 0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Absent: 1'), findsOneWidget);
+
+        await _tapRow(tester, 's1');
+        expect(
+          find.descendant(of: _row('s1'), matching: find.text('Late')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('Absent: 0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Late: 1'), findsOneWidget);
+
+        await _tapRow(tester, 's1');
+        expect(
+          find.descendant(of: _row('s1'), matching: find.text('Present')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('Late: 0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Present: 1'), findsOneWidget);
+      },
+    );
+
+    testWidgets('mark remaining Present fills unmarked students and keeps '
+        'existing absences and late marks', (tester) async {
+      setScreen(tester, const Size(412, 915));
+      await _pump(tester);
+
+      // Mark s2 Absent (2 taps) and s3 Late (3 taps).
+      await _tapRow(tester, 's2');
+      await _tapRow(tester, 's2');
+      await _tapRow(tester, 's3');
+      await _tapRow(tester, 's3');
+      await _tapRow(tester, 's3');
+
+      await tester.tap(_markRemaining);
+      await tester.pump();
+
+      expect(
+        find.descendant(of: _row('s1'), matching: find.text('Present')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _row('s2'), matching: find.text('Absent')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _row('s3'), matching: find.text('Late')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _row('s4'), matching: find.text('Present')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Present: 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Absent: 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Late: 1'), findsOneWidget);
+      expect(_markRemaining, findsNothing);
+    });
+  });
+
+  group('submitting', () {
+    testWidgets('refuses incomplete submission and shows validation message', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(412, 915));
+      final s = await _pump(tester);
+
+      await _tapRow(tester, 's1');
+      await tester.tap(_submitButton);
+      await tester.pumpAndSettle();
+
+      expect(s.registers.submissions, isEmpty);
+      expect(find.text('3 students have not been marked yet.'), findsOneWidget);
+    });
+
+    testWidgets('submits marked register, switches to Update, and handles '
+        'offline queue', (tester) async {
+      setScreen(tester, const Size(412, 915));
+      final s = await _pump(tester);
+
+      // Mark s4 Absent, then mark remaining Present.
+      await _tapRow(tester, 's4');
+      await _tapRow(tester, 's4');
+      await tester.tap(_markRemaining);
+      await tester.pump();
+
+      await tester.tap(_submitButton);
+      await tester.pumpAndSettle();
+
+      expect(s.registers.submissions, hasLength(1));
+      expect(s.registers.submissions.single.$1, '5-bijak');
+      expect(s.registers.submissions.single.$3, {
+        's1': AttendanceStatus.present,
+        's2': AttendanceStatus.present,
+        's3': AttendanceStatus.present,
+        's4': AttendanceStatus.absent,
+      });
+      expect(find.text('Sent'), findsOneWidget);
+      expect(find.text('Update'), findsOneWidget);
+
+      // Let the 'Sent' SnackBar dismiss so it doesn't cover the submit button.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      // Offline resubmission queues cleanly.
+      s.registers.offline = true;
+      await _tapRow(tester, 's1'); // Present -> Absent
+      await tester.tap(_submitButton);
+      await tester.pumpAndSettle();
+
+      expect(s.registers.submissions, hasLength(2));
+      expect(
+        find.text("Saved offline - will send when you're back online"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows busy state while saving', (tester) async {
+      setScreen(tester, const Size(412, 915));
+      final s = await _pump(tester);
+      s.registers.writeGate = Completer();
+
+      await tester.tap(_markRemaining);
+      await tester.pump();
+      await tester.tap(_submitButton);
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Saving attendance'), findsOneWidget);
+
+      s.registers.writeGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Sent'), findsOneWidget);
+    });
+
+    testWidgets('shows error banner if submission fails', (tester) async {
+      setScreen(tester, const Size(412, 915));
+      final s = await _pump(tester);
+      s.registers.writeError = const NotAvailableOfflineException();
+
+      await tester.tap(_markRemaining);
+      await tester.pump();
+      await tester.tap(_submitButton);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Connect to the internet'), findsOneWidget);
+      expect(s.registers.submissions, isEmpty);
+    });
+  });
+
+  group('locked register', () {
+    testWidgets('processed register locks rows and disables Update', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(412, 915));
+      final today = _today();
+      final processed = AttendanceRegister(
+        classId: '5-bijak',
+        className: '5 Bijak',
+        date: today,
+        teacherId: _teacherUid,
+        entries: const {
+          's1': AttendanceStatus.present,
+          's2': AttendanceStatus.present,
+          's3': AttendanceStatus.absent,
+          's4': AttendanceStatus.late,
+        },
+        submittedAt: today,
+      ).markedProcessed(by: 'admin-1', at: today);
+
+      await _pump(tester, _services(registers: [processed]));
+
+      expect(
+        find.text(
+          'Processed by the office — this register is locked and cannot be edited.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Processed by the office'), findsOneWidget);
+      expect(_markRemaining, findsNothing);
+
+      // Tapping a student row does not alter their mark.
+      await _tapRow(tester, 's3');
+      expect(
+        find.descendant(of: _row('s3'), matching: find.text('Absent')),
+        findsOneWidget,
+      );
+
+      final button = tester.widget<FilledButton>(_submitButton);
+      expect(button.onPressed, isNull);
+    });
+  });
+
+  group('states', () {
+    testWidgets('loading classes, error + retry, and unassigned teacher', (
+      tester,
+    ) async {
+      final s = _services()..myClasses.loading = true;
+      await _pump(tester, s);
+      expect(find.bySemanticsLabel('Loading attendance'), findsOneWidget);
+
+      final errServices = _services()
+        ..myClasses.watchError = Exception('offline');
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, errServices);
+      expect(find.text('Couldn’t load classes.'), findsOneWidget);
+
+      errServices.myClasses.watchError = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('5 Bijak'), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _services(classes: const []));
+      expect(
+        find.text(
+          'You are not assigned to a class yet. Ask an admin to assign your class first.',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('accessibility', () {
+    testWidgets(
+      'student rows and buttons meet tap target and semantics checks',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        setScreen(tester, const Size(412, 915));
+        await _pump(tester);
+
+        for (final id in ['s1', 's2', 's3', 's4']) {
+          expect(tester.getSize(_row(id)).height, greaterThanOrEqualTo(48));
+        }
+        expect(
+          tester
+              .getSize(find.byKey(const Key('attendance-change-date')))
+              .height,
+          greaterThanOrEqualTo(48),
+        );
+        expect(tester.getSize(_submitButton).height, greaterThanOrEqualTo(48));
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      },
+    );
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('meets contrast and tap target guidelines at x$scale', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        setScreen(tester, const Size(390, 844), textScale: scale);
+        await _pump(tester);
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        semantics.dispose();
+      });
+    }
+
+    for (final size in phoneSizes) {
+      for (final scale in textScales) {
+        testWidgets('no overflow at $size, text x$scale', (tester) async {
+          setScreen(tester, size, textScale: scale);
+          final longStudents = [
+            for (var i = 0; i < 20; i++)
+              Student(
+                id: 'x$i',
+                name: 'Aishah Nur Qistina Balqis binti Wan Azlan Shah $i',
+                classId: '5-bijak',
+              ),
+          ];
+          await _pump(tester, _services(students: longStudents));
+          expect(tester.takeException(), isNull);
+
+          await tester.drag(_scrollView, const Offset(0, -4000));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(_submitButton.hitTestable(), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets('state messages fit at 360x640 with text x2', (tester) async {
+      setScreen(tester, const Size(360, 640), textScale: 2);
+      final s = _services()..myClasses.watchError = Exception('offline');
+      await _pump(tester, s);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

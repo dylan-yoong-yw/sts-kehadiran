@@ -11,6 +11,15 @@ import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
 import '../fakes/fake_profile_service.dart';
 
+import 'package:sts_kehadiran/services/my_classes_service.dart';
+import 'package:sts_kehadiran/services/register_service.dart';
+import 'package:sts_kehadiran/services/student_service.dart';
+
+import '../fakes/fake_attendance_service.dart';
+import '../fakes/fake_my_classes_service.dart';
+import '../fakes/fake_register_service.dart';
+import '../fakes/fake_student_service.dart';
+
 /// The app wired to test fakes instead of Firebase.
 MyApp testApp(AuthService auth, {ProfileService? profiles}) =>
     MyApp(authService: auth, profileService: profiles ?? FakeProfileService());
@@ -27,6 +36,25 @@ Widget withProfile(
 }) => MultiProvider(
   providers: [
     if (classes != null) Provider<ClassService>.value(value: classes),
+    if (classes is InMemoryClassService) ...[
+      Provider<MyClassesService>(
+        create: (_) => FakeMyClassesService(
+          classes: classes,
+          currentUid: () => 'test-user',
+        ),
+      ),
+      Provider<StudentService>(
+        create: (_) =>
+            FakeStudentService(classes: classes, currentUid: () => 'test-user'),
+      ),
+      Provider<RegisterService>(
+        create: (_) => FakeRegisterService(
+          attendance: FakeAttendanceService(),
+          classes: classes,
+          currentUid: () => 'test-user',
+        ),
+      ),
+    ],
     Provider<TimetableService>.value(
       value: timetable ?? InMemoryTimetableService(),
     ),

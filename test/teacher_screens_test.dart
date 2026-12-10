@@ -73,10 +73,14 @@ void main() {
         find.descendant(of: screen, matching: find.text(destination.key)),
         findsOneWidget,
       );
-      expect(
-        find.text('${destination.key} is under development.').hitTestable(),
-        findsOneWidget,
-      );
+      if (destination.key == 'Attendance') {
+        expect(find.text('Attendance is under development.'), findsNothing);
+      } else {
+        expect(
+          find.text('${destination.key} is under development.').hitTestable(),
+          findsOneWidget,
+        );
+      }
       expect(find.text('Hello, Mr. Leong'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       _expectNavigation(tester, destination.key);
@@ -200,6 +204,9 @@ void main() {
       );
       if (tab == 'Profile') {
         expect(find.text('My Profile'), findsOneWidget);
+        expect(find.textContaining('is under development.'), findsNothing);
+      } else if (tab == 'Attendance') {
+        expect(find.byType(AttendanceScreen), findsOneWidget);
         expect(find.textContaining('is under development.'), findsNothing);
       } else if (tab == 'Timetable') {
         expect(find.byType(TimetableScreen), findsOneWidget);
