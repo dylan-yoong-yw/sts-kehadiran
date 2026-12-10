@@ -10,8 +10,9 @@ import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
+import 'package:sts_kehadiran/services/settings_service.dart';
+import 'package:sts_kehadiran/state/app_settings_controller.dart';
 import 'package:sts_kehadiran/state/user_profile_controller.dart';
-import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
@@ -73,6 +74,13 @@ Widget _profileApp({
     ),
     ChangeNotifierProvider(
       create: (_) => UserProfileController(service: profiles, uid: _uid),
+    ),
+    // The Accessibility and Language pages read and save settings.
+    ChangeNotifierProvider(
+      create: (_) => AppSettingsController(
+        auth: auth ?? FakeAuthService.signedIn(),
+        service: InMemorySettingsService(),
+      ),
     ),
   ],
   child: AuthScope(
@@ -266,25 +274,23 @@ void main() {
     (UserRole.admin, _adam, _adminSettings),
   ]) {
     for (final item in settings) {
-      testWidgets('${role.name}: "$item" opens its coming-soon page', (
-        tester,
-      ) async {
+      testWidgets('${role.name}: "$item" opens its page', (tester) async {
         await _pumpProfile(tester, role: role, profile: profile);
         final row = find.byKey(Key('setting-$item'));
         await _scrollTo(tester, row);
         await tester.tap(row);
         await tester.pumpAndSettle();
 
-        expect(find.byType(PlaceholderPage), findsOneWidget);
         expect(
           find.descendant(of: find.byType(AppBar), matching: find.text(item)),
           findsOneWidget,
         );
-        expect(find.text('$item is coming soon'), findsOneWidget);
+        expect(find.text('$item is coming soon'), findsNothing);
+        expect(tester.takeException(), isNull);
 
         await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(find.byType(PlaceholderPage), findsNothing);
+        expect(find.byType(AppBar), findsOneWidget);
         expect(find.byType(ProfileScreen), findsOneWidget);
       });
     }

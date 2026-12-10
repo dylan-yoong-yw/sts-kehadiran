@@ -402,7 +402,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               ),
               const SizedBox(height: AppSpacing.section),
               if (isProcessed) ...[
-                const _StatusNoteCard(
+                _StatusNoteCard(
                   icon: Icons.lock_outline_rounded,
                   text: 'Processed by the office — this register is locked and cannot be edited.',
                   background: AppColors.processedSurface,
@@ -419,7 +419,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               DropdownButtonFormField<AttendanceStatus?>(
                 key: ValueKey('attendance-filter-${schoolClass.id}'),
                 initialValue: _filter,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Show students',
                   fillColor: AppColors.surface,
                 ),
@@ -535,7 +535,7 @@ class _HeaderSection extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             backgroundColor: AppColors.surface,
             foregroundColor: AppColors.navy,
-            side: const BorderSide(color: AppColors.fieldBorder),
+            side: BorderSide(color: AppColors.fieldBorder),
             shape: const StadiumBorder(),
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -794,7 +794,7 @@ class _AttendanceFooter extends StatelessWidget {
         : '$markedCount of $totalStudents marked';
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),

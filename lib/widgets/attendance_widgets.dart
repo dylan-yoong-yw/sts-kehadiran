@@ -69,11 +69,7 @@ class LoadError extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 16),
     child: Column(
       children: [
-        const Icon(
-          Icons.error_outline_rounded,
-          size: 32,
-          color: AppColors.error,
-        ),
+        Icon(Icons.error_outline_rounded, size: 32, color: AppColors.error),
         const SizedBox(height: 8),
         Text(
           message,

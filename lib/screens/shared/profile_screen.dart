@@ -11,9 +11,14 @@ import '../../services/class_service.dart';
 import '../../state/user_profile_controller.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/info_section.dart';
-import '../../widgets/placeholder_page.dart';
 import '../../widgets/section_app_bar.dart';
 import '../../widgets/sign_out_button.dart';
+import 'settings/accessibility_screen.dart';
+import 'settings/faq_screen.dart';
+import 'settings/help_screen.dart';
+import 'settings/homeroom_class_screen.dart';
+import 'settings/language_screen.dart';
+import 'settings/personal_information_screen.dart';
 
 /// "My Profile", the last tab of both `TeacherShell` and `AdminShell`
 /// (designs 7_myprofile and 11_myprofileAdmin).
@@ -29,15 +34,27 @@ class ProfileScreen extends StatelessWidget {
   /// classes and the "Homeroom Class" setting appear.
   final UserRole role;
 
-  /// The "App Settings" rows for [role], in order.
+  /// The "App Settings" rows for [role], in order. Admins have no
+  /// homeroom class, and their Help and FAQs are about admin work.
   static List<String> settingsFor(UserRole role) => [
-    'Personal Information',
-    if (role == UserRole.teacher) 'Homeroom Class',
-    'Accessibility',
-    'Language',
-    'Help',
-    'FAQs',
+    PersonalInformationScreen.title,
+    if (role == UserRole.teacher) HomeroomClassScreen.title,
+    AccessibilityScreen.title,
+    LanguageScreen.title,
+    HelpScreen.title,
+    FaqScreen.title,
   ];
+
+  /// The page a row of [settingsFor] opens.
+  static Widget pageFor(String setting, UserRole role) => switch (setting) {
+    PersonalInformationScreen.title => PersonalInformationScreen(role: role),
+    HomeroomClassScreen.title => const HomeroomClassScreen(),
+    AccessibilityScreen.title => const AccessibilityScreen(),
+    LanguageScreen.title => const LanguageScreen(),
+    HelpScreen.title => HelpScreen(role: role),
+    FaqScreen.title => FaqScreen(role: role),
+    _ => throw ArgumentError.value(setting, 'setting', 'Unknown setting'),
+  };
 
   /// "Teacher" or "Administrator".
   static String roleLabel(UserRole role) => switch (role) {
@@ -137,10 +154,10 @@ class _ProfileBody extends StatelessWidget {
             const SizedBox(height: 24),
             const SectionHeading('App Settings'),
             for (final (i, item) in settings.indexed) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.divider),
-              _SettingsRow(item),
+              if (i > 0) Divider(height: 1, color: AppColors.divider),
+              _SettingsRow(item, role: role),
             ],
-            const Divider(height: 1, color: AppColors.divider),
+            Divider(height: 1, color: AppColors.divider),
             const SizedBox(height: 32),
             const Center(child: SignOutButton()),
           ],
@@ -218,19 +235,19 @@ class _Avatar extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.navy,
             shape: BoxShape.circle,
           ),
           // Scaled to fit the circle at any system font size.
           child: initials.isEmpty
-              ? const FittedBox(
+              ? FittedBox(
                   child: Icon(Icons.person_rounded, color: AppColors.onBlue),
                 )
               : FittedBox(
                   child: Text(
                     initials,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.onBlue,
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
@@ -333,11 +350,26 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
   }
 }
 
-/// A row of "App Settings"; opens a placeholder until the feature exists.
+/// A row of "App Settings"; opens its page on top of the profile.
 class _SettingsRow extends StatelessWidget {
-  const _SettingsRow(this.title);
+  const _SettingsRow(this.title, {required this.role});
 
   final String title;
+  final UserRole role;
+
+  /// Opens the page. Pages open above the shell, so the profile is handed
+  /// on to them.
+  void _open(BuildContext context) {
+    final profile = context.read<UserProfileController>();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChangeNotifierProvider<UserProfileController>.value(
+          value: profile,
+          child: ProfileScreen.pageFor(title, role),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -349,9 +381,8 @@ class _SettingsRow extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyLarge
           ?.copyWith(color: AppColors.navy),
     ),
-    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.navy),
-    onTap: () =>
-        PlaceholderPage.open(context, title, message: '$title is coming soon'),
+    trailing: Icon(Icons.chevron_right_rounded, color: AppColors.navy),
+    onTap: () => _open(context),
   );
 }
 

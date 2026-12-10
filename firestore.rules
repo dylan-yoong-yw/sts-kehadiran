@@ -169,6 +169,29 @@ service cloud.firestore {
         && validLesson(request.resource.data);
     }
 
+    // App settings (Profile → Accessibility and Language), one document
+    // per user at users/{uid}/settings/app. Teachers and admins alike read
+    // and write only their own, with exactly the app's fields.
+    match /users/{uid}/settings/{docId} {
+      allow read: if isOwner(uid);
+
+      allow create, update: if isOwner(uid)
+        && docId == 'app'
+        && request.resource.data.keys().hasOnly(
+             ['themeMode', 'textScale', 'language', 'updatedAt'])
+        && request.resource.data.keys().hasAll(
+             ['themeMode', 'textScale', 'language', 'updatedAt'])
+        && request.resource.data.themeMode in ['light', 'dark', 'read']
+        // AppSettings.minTextScale to maxTextScale.
+        && request.resource.data.textScale is number
+        && request.resource.data.textScale >= 0.8
+        && request.resource.data.textScale <= 1.6
+        && request.resource.data.language in ['en', 'ms']
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
     // Classes and students (docs/data-model.md). Admins read them and
     // assign class teachers; classes are otherwise edited in the Firebase
     // console. Class teachers read their own classes and manage their own

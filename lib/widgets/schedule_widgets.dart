@@ -63,7 +63,7 @@ class ClassAttendanceRow extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.groups_outlined, color: AppColors.navy),
+            Icon(Icons.groups_outlined, color: AppColors.navy),
             const SizedBox(width: 10),
             Flexible(
               child: Text(
@@ -167,7 +167,7 @@ class NextLessonCard extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.scheduleCard,
                 shape: BoxShape.circle,
               ),

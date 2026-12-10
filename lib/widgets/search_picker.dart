@@ -210,7 +210,7 @@ class _SearchPickerPageState<T> extends State<SearchPickerPage<T>> {
                         title: Text(option.title),
                         subtitle: Text(
                           option.subtitle,
-                          style: const TextStyle(color: AppColors.navyMuted),
+                          style: TextStyle(color: AppColors.navyMuted),
                         ),
                         trailing: selected
                             ? const Icon(Icons.check_rounded)

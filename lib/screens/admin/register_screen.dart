@@ -482,7 +482,7 @@ class _Footer extends StatelessWidget {
     if (register.isProcessed) {
       message = Row(
         children: [
-          const Icon(Icons.task_alt_rounded, color: AppColors.present),
+          Icon(Icons.task_alt_rounded, color: AppColors.present),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -518,7 +518,7 @@ class _Footer extends StatelessWidget {
     }
 
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),

@@ -383,7 +383,7 @@ class _HourTimeline extends StatelessWidget {
   static const _labelPad = 10.0;
 
   /// Block fills, cycled per subject so the same subject keeps its colour.
-  static const _fills = [
+  static List<Color> get _fills => [
     AppColors.blueTint,
     AppColors.cardTint,
     AppColors.scheduleCard,
@@ -473,7 +473,7 @@ class _HourTimeline extends StatelessWidget {
                     Container(
                       width: 10,
                       height: 10,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppColors.blue,
                         shape: BoxShape.circle,
                       ),

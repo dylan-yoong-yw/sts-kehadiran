@@ -26,7 +26,7 @@ class AccountNotSetUpScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final email = AuthScope.maybeOf(context)?.currentUser?.email;
     return _AccountMessage(
-      icon: const Icon(
+      icon: Icon(
         Icons.manage_accounts_rounded,
         size: 56,
         color: AppColors.blue,
@@ -50,7 +50,7 @@ class AccountErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _AccountMessage(
-    icon: const Icon(Icons.cloud_off_rounded, size: 56, color: AppColors.blue),
+    icon: Icon(Icons.cloud_off_rounded, size: 56, color: AppColors.blue),
     title: 'Couldn’t load your account',
     message: 'Check your internet connection and try again.',
     actions: [

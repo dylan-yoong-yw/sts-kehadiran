@@ -166,7 +166,7 @@ class _CurrentTeacherCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.person_rounded, color: AppColors.blue),
+              Icon(Icons.person_rounded, color: AppColors.blue),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

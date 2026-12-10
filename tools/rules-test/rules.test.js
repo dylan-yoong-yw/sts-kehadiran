@@ -370,3 +370,71 @@ describe('admin rules are unchanged', () => {
     await assertFails(getDoc(doc(as('ali'), 'users/tan')));
   });
 });
+
+// Profile → App Settings: users/{uid}/settings/app, and a user's own title
+// and name (Personal Information).
+describe('app settings and personal information', () => {
+  const settings = (overrides = {}) => ({
+    themeMode: 'dark',
+    textScale: 1.2,
+    language: 'ms',
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+
+  test('teachers and admins save and read their own settings', async () => {
+    for (const uid of ['ali', 'admin']) {
+      const ref = doc(as(uid), `users/${uid}/settings/app`);
+      await assertSucceeds(setDoc(ref, settings()));
+      await assertSucceeds(setDoc(ref, settings({ themeMode: 'read', textScale: 0.8 })));
+      await assertSucceeds(getDoc(ref));
+    }
+  });
+
+  test("nobody reads or writes someone else's settings", async () => {
+    await assertSucceeds(setDoc(doc(as('tan'), 'users/tan/settings/app'), settings()));
+    await assertFails(getDoc(doc(as('ali'), 'users/tan/settings/app')));
+    await assertFails(getDoc(doc(as('admin'), 'users/tan/settings/app')));
+    await assertFails(setDoc(doc(as('ali'), 'users/tan/settings/app'), settings()));
+    await assertFails(setDoc(doc(as('admin'), 'users/tan/settings/app'), settings()));
+  });
+
+  test('only the app document, with valid values and no extra fields', async () => {
+    const db = as('ali');
+    const ref = doc(db, 'users/ali/settings/app');
+    await assertFails(setDoc(doc(db, 'users/ali/settings/other'), settings()));
+    await assertFails(setDoc(ref, settings({ themeMode: 'neon' })));
+    await assertFails(setDoc(ref, settings({ textScale: 3 })));
+    await assertFails(setDoc(ref, settings({ textScale: 0.5 })));
+    await assertFails(setDoc(ref, settings({ textScale: 'big' })));
+    await assertFails(setDoc(ref, settings({ language: 'fr' })));
+    await assertFails(setDoc(ref, settings({ role: 'admin' })));
+    await assertFails(setDoc(ref, settings({ updatedAt: Timestamp.now() })));
+    const { language, ...missing } = settings();
+    await assertFails(setDoc(ref, missing));
+  });
+
+  test('settings are not deleted from the app', async () => {
+    const ref = doc(as('ali'), 'users/ali/settings/app');
+    await assertSucceeds(setDoc(ref, settings()));
+    await assertFails(deleteDoc(ref));
+  });
+
+  test('signed out, settings are denied', async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(db, 'users/ali/settings/app')));
+    await assertFails(setDoc(doc(db, 'users/ali/settings/app'), settings()));
+  });
+
+  test('users change their own title and name, nothing else', async () => {
+    for (const uid of ['ali', 'admin']) {
+      const ref = doc(as(uid), `users/${uid}`);
+      await assertSucceeds(updateDoc(ref, { title: 'Dr.', name: 'New Name' }));
+      await assertFails(updateDoc(ref, { title: 'Encik' }));
+      await assertFails(updateDoc(ref, { name: ' Padded ' }));
+      await assertFails(updateDoc(ref, { role: uid === 'admin' ? 'teacher' : 'admin' }));
+      await assertFails(updateDoc(ref, { classIds: ['5-mesra'] }));
+    }
+    await assertFails(updateDoc(doc(as('ali'), 'users/tan'), { name: 'Hacked' }));
+  });
+});
