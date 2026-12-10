@@ -6,6 +6,7 @@ import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/profile_service.dart';
+import 'package:sts_kehadiran/services/timetable_service.dart';
 import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
 import '../fakes/fake_profile_service.dart';
@@ -17,13 +18,18 @@ MyApp testApp(AuthService auth, {ProfileService? profiles}) =>
 /// [child] (a shell) with the signed-in user's [profile], which its Profile
 /// tab reads, as RoleGate provides it. A teacher's Profile tab also reads
 /// class names: give [classes] unless a [ClassService] is already above.
+/// The timetable uses [timetable], or an empty in-memory one.
 Widget withProfile(
   Widget child, {
   UserProfile profile = teacherLeong,
   ClassService? classes,
+  TimetableService? timetable,
 }) => MultiProvider(
   providers: [
     if (classes != null) Provider<ClassService>.value(value: classes),
+    Provider<TimetableService>.value(
+      value: timetable ?? InMemoryTimetableService(),
+    ),
     ChangeNotifierProvider(
       create: (_) => UserProfileController(
         service: FakeProfileService(defaultProfile: profile),
@@ -41,6 +47,7 @@ Future<void> pumpApp(
   ProfileService? profiles,
 }) async {
   await tester.pumpWidget(testApp(auth, profiles: profiles));
+  await tester.pump();
   await tester.pump();
 }
 

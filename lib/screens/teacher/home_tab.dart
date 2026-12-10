@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../data/mock_schedule.dart';
@@ -8,6 +9,8 @@ import '../../widgets/fill_scroll_view.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/greeting_header.dart';
 import '../../widgets/schedule_widgets.dart';
+import '../../services/timetable_service.dart';
+import '../../state/user_profile_controller.dart';
 
 /// The teacher's home dashboard (the first tab of [TeacherShell]).
 class HomeTab extends StatelessWidget {
@@ -80,7 +83,6 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final upcoming = nextLesson(MockSchedule.lessons, now);
     const gap = SizedBox(height: AppSpacing.section);
 
     return Align(
@@ -142,33 +144,7 @@ class HomeTab extends StatelessWidget {
                   ),
                 ),
                 gap,
-                NextLessonCard(lesson: upcoming, now: now),
-                gap,
-                DashboardCard(
-                  color: AppColors.scheduleCard,
-                  padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          'Today’s Schedule',
-                          style: text.titleMedium,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      for (final (i, lesson)
-                          in MockSchedule.lessons.indexed) ...[
-                        if (i > 0) const SizedBox(height: 4),
-                        LessonRow(
-                          lesson: lesson,
-                          highlighted: identical(lesson, upcoming),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                _TodayLessons(now: now),
                 gap,
               ],
             ),
@@ -241,4 +217,77 @@ class _NoClassesMessage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The Next lesson card and Today's Schedule, from the teacher's timetable
+/// ([TimetableService]) for today's weekday.
+class _TodayLessons extends StatefulWidget {
+  const _TodayLessons({required this.now});
+
+  final DateTime now;
+
+  @override
+  State<_TodayLessons> createState() => _TodayLessonsState();
+}
+
+class _TodayLessonsState extends State<_TodayLessons> {
+  late final Stream<List<Lesson>> _lessons = context
+      .read<TimetableService>()
+      .watchLessons(context.read<UserProfileController>().uid);
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<Lesson>>(
+    stream: _lessons,
+    builder: (context, snapshot) {
+      final text = Theme.of(context).textTheme;
+      final now = widget.now;
+      final lessons = sortByStart(
+        (snapshot.data ?? const <Lesson>[]).where(
+          (l) => l.weekday == now.weekday,
+        ),
+      );
+      final upcoming = nextLesson(lessons, now);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NextLessonCard(lesson: upcoming, now: now),
+          const SizedBox(height: AppSpacing.section),
+          DashboardCard(
+            color: AppColors.scheduleCard,
+            padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('Today’s Schedule', style: text.titleMedium),
+                ),
+                const SizedBox(height: 8),
+                if (snapshot.hasData && lessons.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      'No lessons today',
+                      style: text.bodyLarge?.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
+                    ),
+                  ),
+                for (final (i, lesson) in lessons.indexed) ...[
+                  if (i > 0) const SizedBox(height: 4),
+                  LessonRow(
+                    lesson: lesson,
+                    highlighted: identical(lesson, upcoming),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

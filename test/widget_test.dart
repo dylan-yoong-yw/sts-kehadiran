@@ -7,19 +7,35 @@ import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
 import 'package:sts_kehadiran/widgets/schedule_widgets.dart';
+import 'package:sts_kehadiran/data/mock_schedule.dart';
+import 'package:sts_kehadiran/services/timetable_service.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
 import 'helpers/test_app.dart';
 
-/// The dashboard on its own, at a fixed time so "next lesson" is stable.
+/// The dashboard on its own, at a fixed time so "next lesson" is stable,
+/// with the sample lessons on that day of the week.
 Widget _dashboardAt(DateTime time) => withProfile(
   classes: FakeClassService(),
+  timetable: InMemoryTimetableService(
+    sampleWeek: [
+      for (final lesson in MockSchedule.lessons)
+        lesson.copyWith(weekday: time.weekday),
+    ],
+  ),
   MaterialApp(
     theme: AppTheme.light(),
     home: TeacherShell(teacherName: 'Mr. Leong', now: () => time),
   ),
 );
+
+/// Pumps [_dashboardAt], then frames until the profile and timetable load.
+Future<void> _pumpDashboard(WidgetTester tester, DateTime time) async {
+  await tester.pumpWidget(_dashboardAt(time));
+  await tester.pump();
+  await tester.pump();
+}
 
 DateTime _at(int hour, [int minute = 0]) =>
     DateTime(2026, 11, 11, hour, minute);
@@ -56,9 +72,12 @@ void main() {
     expect(find.textContaining('${today.year}'), findsOneWidget);
     expect(find.text('Today’s Attendance'), findsOneWidget);
     expect(find.text('Today’s Schedule'), findsOneWidget);
-    for (final subject in ['Mathematics', 'Physics', 'Add. Maths']) {
+    // Today's lessons from the sample timetable.
+    for (final lesson in MockSchedule.week.where(
+      (l) => l.weekday == today.weekday,
+    )) {
       // Also shown in the Next lesson card when it is the next lesson.
-      expect(find.text(subject), findsWidgets);
+      expect(find.text(lesson.subject), findsWidgets);
     }
     expect(find.textContaining('Have a great day'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -67,7 +86,7 @@ void main() {
   testWidgets('Today’s Attendance shows each class with its status (FR-03)', (
     tester,
   ) async {
-    await tester.pumpWidget(_dashboardAt(_at(7)));
+    await _pumpDashboard(tester, _at(9, 10));
     expect(find.text('Submit to the admin by 7:30 AM'), findsOneWidget);
     for (final entry in {
       '3 Bestari': 'Not taken',
@@ -95,7 +114,7 @@ void main() {
     );
 
     testWidgets('shows the upcoming lesson and when it starts', (tester) async {
-      await tester.pumpWidget(_dashboardAt(_at(9, 10)));
+      await _pumpDashboard(tester, _at(9, 10));
       expect(inCard('Next lesson'), findsOneWidget);
       expect(inCard('Physics'), findsOneWidget);
       expect(inCard('5 Bijak · 9:30–10:30'), findsOneWidget);
@@ -110,20 +129,20 @@ void main() {
     });
 
     testWidgets('shows hours when the lesson is later', (tester) async {
-      await tester.pumpWidget(_dashboardAt(_at(6, 45)));
+      await _pumpDashboard(tester, _at(6, 45));
       expect(inCard('Mathematics'), findsOneWidget);
       expect(inCard('Starts in 1h 15 min'), findsOneWidget);
     });
 
     testWidgets('shows a lesson in progress as "Now"', (tester) async {
-      await tester.pumpWidget(_dashboardAt(_at(8, 30)));
+      await _pumpDashboard(tester, _at(8, 30));
       expect(inCard('Now'), findsOneWidget);
       expect(inCard('Mathematics'), findsOneWidget);
       expect(inCard('In progress · ends 9:00'), findsOneWidget);
     });
 
     testWidgets('says when today’s lessons are over', (tester) async {
-      await tester.pumpWidget(_dashboardAt(_at(13)));
+      await _pumpDashboard(tester, _at(13));
       expect(inCard('No more lessons today'), findsOneWidget);
       expect(
         tester
@@ -149,7 +168,7 @@ void main() {
 
     testWidgets('are three large tiles side by side', (tester) async {
       setScreen(tester, const Size(390, 844));
-      await tester.pumpWidget(_dashboardAt(_at(7)));
+      await _pumpDashboard(tester, _at(7));
       await _scrollToBottom(tester);
       final rects = tileRects(tester);
       for (final rect in rects) {
@@ -162,7 +181,7 @@ void main() {
 
     testWidgets('stack as full-width rows with large text', (tester) async {
       setScreen(tester, const Size(360, 640), textScale: 2);
-      await tester.pumpWidget(_dashboardAt(_at(7)));
+      await _pumpDashboard(tester, _at(7));
       await _scrollToBottom(tester);
       final rects = tileRects(tester);
       for (final (i, rect) in rects.indexed) {
