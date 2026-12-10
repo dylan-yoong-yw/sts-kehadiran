@@ -10,19 +10,19 @@ import '../../models/attendance_register.dart';
 import '../../models/attendance_status.dart';
 import '../../models/school_class.dart';
 import '../../models/student.dart';
-import '../../services/attendance_service.dart';
-import '../../services/class_service.dart';
-import '../../services/record_write_service.dart';
-import '../../state/user_profile_controller.dart';
+import '../../services/my_classes_service.dart';
+import '../../services/register_service.dart';
+import '../../services/save_result.dart';
+import '../../services/student_service.dart';
+import '../../services/teacher_exceptions.dart';
 import '../../widgets/attendance_widgets.dart';
 import '../../widgets/form_error_banner.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
 
-/// Teacher's daily attendance register (FR-03), matching the class detail
-/// layout: summary count cards, status filter, tappable student marks, and a
-/// sticky submission bar.
+/// Teacher's daily attendance register (FR-03): class/date selection, summary
+/// counts, status filter, tappable student marks, and register submission.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
 
@@ -35,11 +35,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   StreamSubscription<List<Student>>? _studentsSub;
   StreamSubscription<AttendanceRegister?>? _registerSub;
 
-  List<SchoolClass>? _allClasses;
+  List<SchoolClass>? _classes;
   Object? _classesError;
 
   String? _selectedClassId;
-  bool _pendingSelectionSync = false;
   late DateTime _selectedDate;
 
   List<Student>? _students;
@@ -49,9 +48,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _registerLoaded = false;
   Object? _registerError;
 
-  /// Marks edited by the teacher; seeded from [_register] or defaulted to
-  /// [AttendanceStatus.present] for a fresh register.
+  /// Marks edited by the teacher; seeded from [_register] when loaded.
   Map<String, AttendanceStatus> _draftMarks = {};
+  Set<String> _missingStudentIds = {};
   bool _dirty = false;
   bool _saving = false;
   String? _submitError;
@@ -78,12 +77,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   void _watchClasses() {
     _classesSub?.cancel();
     _classesError = null;
-    _classesSub = context.read<ClassService>().watchClasses().listen(
+    _classesSub = context.read<MyClassesService>().watchMyClasses().listen(
       (classes) {
         if (!mounted) return;
+        final targetId = classes.isEmpty
+            ? null
+            : classes.any((c) => c.id == _selectedClassId)
+            ? _selectedClassId
+            : classes.first.id;
+        final selectionChanged = targetId != _selectedClassId;
         setState(() {
-          _allClasses = classes;
+          _classes = classes;
+          _selectedClassId = targetId;
+          if (selectionChanged) _filter = null;
         });
+        if (selectionChanged) _watchClassData();
       },
       onError: (Object error) {
         debugPrint('Could not load classes: $error');
@@ -92,49 +100,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  void _scheduleSyncSelection(List<SchoolClass> assigned) {
-    final targetId = assigned.isEmpty
-        ? null
-        : assigned.any((c) => c.id == _selectedClassId)
-        ? _selectedClassId
-        : assigned.first.id;
-    if (targetId == _selectedClassId || _pendingSelectionSync) return;
-    _pendingSelectionSync = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pendingSelectionSync = false;
-      if (!mounted) return;
-      setState(() {
-        _selectedClassId = targetId;
-        _filter = null;
-        _watchClassData();
-      });
-    });
-  }
-
   void _watchClassData() {
     _studentsSub?.cancel();
     _registerSub?.cancel();
-    _students = null;
-    _studentsError = null;
-    _register = null;
-    _registerLoaded = false;
-    _registerError = null;
-    _draftMarks = {};
-    _dirty = false;
-    _submitError = null;
+    setState(() {
+      _students = null;
+      _studentsError = null;
+      _register = null;
+      _registerLoaded = false;
+      _registerError = null;
+      _draftMarks = {};
+      _missingStudentIds = {};
+      _dirty = false;
+      _submitError = null;
+    });
 
     final classId = _selectedClassId;
     if (classId == null) return;
 
     _studentsSub = context
-        .read<ClassService>()
+        .read<StudentService>()
         .watchStudents(classId)
         .listen(
           (students) {
             if (!mounted) return;
             setState(() {
               _students = students;
-              _seedDraftMarks();
+              if (!_dirty) _seedDraftMarks();
             });
           },
           onError: (Object error) {
@@ -143,10 +135,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           },
         );
 
-    final registerId = AttendanceRegister.idFor(classId, _selectedDate);
     _registerSub = context
-        .read<AttendanceService>()
-        .watchRegister(registerId)
+        .read<RegisterService>()
+        .watchRegister(classId, _selectedDate)
         .listen(
           (register) {
             if (!mounted) return;
@@ -163,20 +154,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         );
   }
 
+  List<Student> get _activeStudents => [
+    for (final s in _students ?? const <Student>[])
+      if (s.status == StudentStatus.active) s,
+  ];
+
   void _seedDraftMarks() {
-    final students = _students;
-    if (students == null) return;
-    final active = [
-      for (final s in students)
-        if (s.status == StudentStatus.active) s,
-    ];
+    if (_students == null) return;
+    final activeIds = {for (final s in _activeStudents) s.id};
     final existing = _register?.entries ?? const <String, AttendanceStatus>{};
     _draftMarks = {
-      for (final s in active) s.id: existing[s.id] ?? AttendanceStatus.present,
+      for (final entry in existing.entries)
+        if (activeIds.contains(entry.key)) entry.key: entry.value,
     };
+    _missingStudentIds = {};
   }
 
-  Future<void> _pickClass(List<SchoolClass> assigned) async {
+  Future<void> _pickClass(List<SchoolClass> classes) async {
     final chosen = await SearchPickerPage.open<String>(
       Navigator.of(context),
       title: 'Choose a class',
@@ -184,7 +178,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       emptyMessage: 'No classes assigned to you yet.',
       selected: _selectedClassId,
       options: [
-        for (final c in assigned)
+        for (final c in classes)
           PickerOption(
             value: c.id,
             title: c.name,
@@ -196,8 +190,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     setState(() {
       _selectedClassId = chosen;
       _filter = null;
-      _watchClassData();
     });
+    _watchClassData();
   }
 
   Future<void> _pickDate() async {
@@ -214,48 +208,51 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     if (normalized == _selectedDate) return;
     setState(() {
       _selectedDate = normalized;
-      _watchClassData();
     });
+    _watchClassData();
   }
 
   void _cycleMark(String studentId) {
-    final current = _draftMarks[studentId] ?? AttendanceStatus.present;
+    final current = _draftMarks[studentId];
     final next = switch (current) {
+      null => AttendanceStatus.present,
       AttendanceStatus.present => AttendanceStatus.absent,
       AttendanceStatus.absent => AttendanceStatus.late,
       AttendanceStatus.late => AttendanceStatus.present,
     };
     setState(() {
       _draftMarks = {..._draftMarks, studentId: next};
+      _missingStudentIds = {..._missingStudentIds}..remove(studentId);
       _dirty = true;
       _submitError = null;
     });
   }
 
-  void _markAllPresent() {
+  void _markRemainingPresent() {
+    final active = _activeStudents;
     setState(() {
-      _draftMarks = {
-        for (final id in _draftMarks.keys) id: AttendanceStatus.present,
-      };
+      final updated = Map<String, AttendanceStatus>.from(_draftMarks);
+      for (final student in active) {
+        updated.putIfAbsent(student.id, () => AttendanceStatus.present);
+      }
+      _draftMarks = updated;
+      _missingStudentIds = {};
       _dirty = true;
       _submitError = null;
     });
   }
 
-  Future<void> _submit(SchoolClass schoolClass, String teacherUid) async {
+  Future<void> _submit(SchoolClass schoolClass) async {
     setState(() {
       _saving = true;
       _submitError = null;
+      _missingStudentIds = {};
     });
     try {
-      final wasSubmitted = _register != null;
-      await RecordWriteService.submitRegister(
-        attendanceService: context.read<AttendanceService>(),
-        classId: schoolClass.id,
-        className: schoolClass.name,
-        date: _selectedDate,
-        teacherId: teacherUid,
-        entries: _draftMarks,
+      final result = await context.read<RegisterService>().submitRegister(
+        schoolClass.id,
+        _selectedDate,
+        _draftMarks,
       );
       if (!mounted) return;
       setState(() {
@@ -264,14 +261,27 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            wasSubmitted
-                ? 'Attendance updated for ${schoolClass.name}.'
-                : 'Attendance submitted for ${schoolClass.name}.',
-          ),
+          content: Text(switch (result) {
+            SaveResult.sent => 'Sent',
+            SaveResult.queued =>
+              "Saved offline - will send when you're back online",
+          }),
         ),
       );
-    } on StateError catch (error) {
+    } on RegisterLockedException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _submitError = error.message;
+      });
+    } on RegisterValidationException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _missingStudentIds = error.missingStudentIds.toSet();
+        _submitError = error.message;
+      });
+    } on TeacherDataException catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -290,28 +300,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profileController = context.watch<UserProfileController>();
     return Column(
       children: [
         const SectionAppBar(title: 'Attendance'),
-        Expanded(child: _buildBody(profileController)),
+        Expanded(child: _buildBody()),
       ],
     );
   }
 
-  Widget _buildBody(UserProfileController profileController) {
-    if (profileController.status == ProfileStatus.loading ||
-        (_allClasses == null && _classesError == null)) {
+  Widget _buildBody() {
+    if (_classes == null && _classesError == null) {
       return const LoadingIndicator(label: 'Loading attendance');
-    }
-    if (profileController.status == ProfileStatus.error) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
-        child: LoadError(
-          message: 'Couldn’t load your teacher profile.',
-          onRetry: profileController.retry,
-        ),
-      );
     }
     if (_classesError != null) {
       return Padding(
@@ -323,14 +322,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       );
     }
 
-    final classIds = profileController.profile?.classIds ?? const <String>[];
-    var assigned = [
-      for (final c in _allClasses!)
-        if (classIds.contains(c.id)) c,
-    ];
-    _scheduleSyncSelection(assigned);
-
-    if (assigned.isEmpty) {
+    final classes = _classes!;
+    if (classes.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.screen),
         child: EmptyMessage(
@@ -340,18 +333,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       );
     }
 
-    final selectedIndex = assigned.indexWhere((c) => c.id == _selectedClassId);
+    final selectedIndex = classes.indexWhere((c) => c.id == _selectedClassId);
     if (selectedIndex < 0) {
       return const LoadingIndicator(label: 'Loading class register');
     }
-    final schoolClass = assigned[selectedIndex];
+    final schoolClass = classes[selectedIndex];
 
     if (_studentsError != null || _registerError != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
         child: LoadError(
           message: 'Couldn’t load attendance for ${schoolClass.name}.',
-          onRetry: () => setState(_watchClassData),
+          onRetry: _watchClassData,
         ),
       );
     }
@@ -360,10 +353,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return const LoadingIndicator(label: 'Loading class register');
     }
 
-    final activeStudents = [
-      for (final s in _students!)
-        if (s.status == StudentStatus.active) s,
-    ];
+    final activeStudents = _activeStudents;
     final register = _register;
     final isProcessed = register?.isProcessed ?? false;
     final editable = !isProcessed && !_saving && activeStudents.isNotEmpty;
@@ -380,11 +370,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     final filteredStudents = [
       for (final s in activeStudents)
-        if (_filter == null ||
-            (_draftMarks[s.id] ?? AttendanceStatus.present) == _filter)
-          s,
+        if (_filter == null || _draftMarks[s.id] == _filter) s,
     ];
 
+    final hasUnmarked = activeStudents.any(
+      (s) => !_draftMarks.containsKey(s.id),
+    );
     final unchangedExisting =
         register != null && mapEquals(_draftMarks, register.entries);
     final canSubmit =
@@ -404,16 +395,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             children: [
               _HeaderSection(
                 schoolClass: schoolClass,
-                assignedClasses: assigned,
+                assignedClasses: classes,
                 selectedDate: _selectedDate,
-                onPickClass: () => _pickClass(assigned),
+                onPickClass: () => _pickClass(classes),
                 onPickDate: _pickDate,
               ),
               const SizedBox(height: AppSpacing.section),
               if (isProcessed) ...[
                 const _StatusNoteCard(
                   icon: Icons.lock_outline_rounded,
-                  text: 'Processed by admin — this register is locked and cannot be edited.',
+                  text: 'Processed by the office — this register is locked and cannot be edited.',
                   background: AppColors.processedSurface,
                   foreground: AppColors.processedText,
                 ),
@@ -449,12 +440,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               _ListControlsHeader(
                 label: _filter == null ? 'All students' : _filter!.label,
                 count: filteredStudents.length,
-                showMarkAll:
-                    editable &&
-                    _draftMarks.values.any(
-                      (m) => m != AttendanceStatus.present,
-                    ),
-                onMarkAllPresent: _markAllPresent,
+                showMarkRemaining: editable && hasUnmarked,
+                onMarkRemainingPresent: _markRemainingPresent,
               ),
               if (activeStudents.isEmpty)
                 const EmptyMessage(
@@ -471,7 +458,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   _StudentAttendanceRow(
                     key: Key('attendance-student-${student.id}'),
                     student: student,
-                    status: _draftMarks[student.id] ?? AttendanceStatus.present,
+                    status: _draftMarks[student.id],
+                    missing: _missingStudentIds.contains(student.id),
                     editable: editable,
                     onTap: () => _cycleMark(student.id),
                   ),
@@ -487,12 +475,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         ),
         _AttendanceFooter(
           register: register,
+          markedCount: _draftMarks.length,
           totalStudents: activeStudents.length,
           isProcessed: isProcessed,
           saving: _saving,
-          onPressed: canSubmit
-              ? () => _submit(schoolClass, profileController.uid)
-              : null,
+          onPressed: canSubmit ? () => _submit(schoolClass) : null,
         ),
       ],
     );
@@ -550,7 +537,7 @@ class _HeaderSection extends StatelessWidget {
             foregroundColor: AppColors.navy,
             side: const BorderSide(color: AppColors.fieldBorder),
             shape: const StadiumBorder(),
-            minimumSize: const Size(48, 42),
+            minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           ),
         ),
@@ -667,36 +654,39 @@ class _ListControlsHeader extends StatelessWidget {
   const _ListControlsHeader({
     required this.label,
     required this.count,
-    required this.showMarkAll,
-    required this.onMarkAllPresent,
+    required this.showMarkRemaining,
+    required this.onMarkRemainingPresent,
   });
 
   final String label;
   final int count;
-  final bool showMarkAll;
-  final VoidCallback onMarkAllPresent;
+  final bool showMarkRemaining;
+  final VoidCallback onMarkRemainingPresent;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              header: true,
-              child: Text(
-                '$label ($count)',
-                style: text.titleSmall?.copyWith(color: AppColors.navy),
-              ),
+          Semantics(
+            container: true,
+            header: true,
+            child: Text(
+              '$label ($count)',
+              style: text.titleSmall?.copyWith(color: AppColors.navy),
             ),
           ),
-          if (showMarkAll)
+          if (showMarkRemaining)
             TextButton(
-              onPressed: onMarkAllPresent,
-              child: const Text('Mark all present'),
+              key: const Key('attendance-mark-remaining-present'),
+              onPressed: onMarkRemainingPresent,
+              child: const Text('Mark remaining present'),
             )
           else
             Text(
@@ -714,31 +704,40 @@ class _StudentAttendanceRow extends StatelessWidget {
     super.key,
     required this.student,
     required this.status,
+    required this.missing,
     required this.editable,
     required this.onTap,
   });
 
   final Student student;
-  final AttendanceStatus status;
+  final AttendanceStatus? status;
+  final bool missing;
   final bool editable;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: editable,
-    label: editable
-        ? '${student.name}, ${status.label}. Tap to change mark.'
-        : '${student.name}, ${status.label}',
-    onTap: editable ? onTap : null,
-    excludeSemantics: true,
-    child: InkWell(
+  Widget build(BuildContext context) {
+    final statusLabel = status?.label ?? 'Unmarked';
+    return Semantics(
+      container: true,
+      button: editable,
+      label: editable
+          ? '${student.name}, $statusLabel. Tap to change mark.'
+          : '${student.name}, $statusLabel',
       onTap: editable ? onTap : null,
-      borderRadius: BorderRadius.circular(12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: editable ? onTap : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          decoration: missing
+              ? BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                )
+              : null,
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           child: Row(
             children: [
               Expanded(
@@ -748,18 +747,27 @@ class _StudentAttendanceRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              AttendanceStatusLabel(status: status),
+              if (status != null)
+                AttendanceStatusLabel(status: status!)
+              else
+                Text(
+                  'Unmarked',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: missing ? AppColors.error : AppColors.navyMuted,
+                  ),
+                ),
             ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _AttendanceFooter extends StatelessWidget {
   const _AttendanceFooter({
     required this.register,
+    required this.markedCount,
     required this.totalStudents,
     required this.isProcessed,
     required this.saving,
@@ -767,6 +775,7 @@ class _AttendanceFooter extends StatelessWidget {
   });
 
   final AttendanceRegister? register;
+  final int markedCount;
   final int totalStudents;
   final bool isProcessed;
   final bool saving;
@@ -777,10 +786,12 @@ class _AttendanceFooter extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final submittedAt = register?.submittedAt;
     final statusText = isProcessed
-        ? 'Processed and locked by admin'
-        : submittedAt != null
-        ? 'Submitted ${DateFormats.time(submittedAt)}'
-        : '$totalStudents students ready to submit';
+        ? 'Processed by the office'
+        : register != null
+        ? (submittedAt != null
+              ? 'Submitted ${DateFormats.time(submittedAt)}'
+              : 'Waiting to send')
+        : '$markedCount of $totalStudents marked';
 
     return Container(
       decoration: const BoxDecoration(
