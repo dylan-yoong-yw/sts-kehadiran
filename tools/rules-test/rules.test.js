@@ -4,6 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 
 import {
   assertFails,
@@ -436,5 +437,40 @@ describe('app settings and personal information', () => {
       await assertFails(updateDoc(ref, { classIds: ['5-mesra'] }));
     }
     await assertFails(updateDoc(doc(as('ali'), 'users/tan'), { name: 'Hacked' }));
+  });
+});
+
+// Who reads which classes: admins every class and student; teachers only
+// their own classes (the Profile's Homeroom Class and "Homeroom teacher
+// of" ask with teacherId == their uid).
+describe('class access by role', () => {
+  test('admins list every class, assigned or not, and any class\'s students', async () => {
+    const db = as('admin');
+    const classes = await assertSucceeds(getDocs(collection(db, 'classes')));
+    assert.deepEqual(
+      classes.docs.map((d) => d.id).sort(),
+      ['1-amanah', '5-bijak', '5-mesra', 'form_5'],
+    );
+    await assertSucceeds(getDoc(doc(db, 'classes/5-mesra')));
+    await assertSucceeds(getDocs(query(collection(db, 'students'), where('classId', '==', '5-mesra'))));
+    await assertSucceeds(getDocs(collection(db, 'students')));
+  });
+
+  test('a teacher lists their own classes and their students', async () => {
+    const db = as('ali');
+    const mine = await assertSucceeds(
+      getDocs(query(collection(db, 'classes'), where('teacherId', '==', 'ali'))),
+    );
+    assert.deepEqual(mine.docs.map((d) => d.id).sort(), ['5-bijak', 'form_5']);
+    await assertSucceeds(getDoc(doc(db, 'classes/5-bijak')));
+    await assertSucceeds(getDocs(query(collection(db, 'students'), where('classId', '==', '5-bijak'))));
+  });
+
+  test('a teacher cannot list every class or read another class', async () => {
+    const db = as('ali');
+    await assertFails(getDocs(collection(db, 'classes')));
+    await assertFails(getDoc(doc(db, 'classes/5-mesra')));
+    await assertFails(getDocs(query(collection(db, 'students'), where('classId', '==', '5-mesra'))));
+    await assertFails(getDocs(collection(db, 'students')));
   });
 });

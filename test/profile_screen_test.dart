@@ -9,14 +9,17 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
-import 'package:sts_kehadiran/services/class_service.dart';
+import 'package:sts_kehadiran/services/my_classes_service.dart';
 import 'package:sts_kehadiran/services/settings_service.dart';
+import 'package:sts_kehadiran/services/student_service.dart';
 import 'package:sts_kehadiran/state/app_settings_controller.dart';
 import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
+import 'fakes/fake_my_classes_service.dart';
 import 'fakes/fake_profile_service.dart';
+import 'fakes/fake_student_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
 
@@ -62,37 +65,46 @@ const _adminSettings = [
 ];
 
 /// [ProfileScreen] inside a tab-like scaffold, as the shells show it.
+/// A teacher reads only their own classes ([MyClassesService]), as
+/// firestore.rules requires.
 Widget _profileApp({
   required UserRole role,
   required FakeProfileService profiles,
   FakeClassService? classes,
   AuthService? auth,
-}) => MultiProvider(
-  providers: [
-    Provider<ClassService>.value(
-      value: classes ?? FakeClassService(classes: _classes),
-    ),
-    ChangeNotifierProvider(
-      create: (_) => UserProfileController(service: profiles, uid: _uid),
-    ),
-    // The Accessibility and Language pages read and save settings.
-    ChangeNotifierProvider(
-      create: (_) => AppSettingsController(
-        auth: auth ?? FakeAuthService.signedIn(),
-        service: InMemorySettingsService(),
+}) {
+  final all = classes ?? FakeClassService(classes: _classes);
+  return MultiProvider(
+    providers: [
+      Provider<MyClassesService>(
+        create: (_) =>
+            FakeMyClassesService(classes: all, currentUid: () => _uid),
+      ),
+      Provider<StudentService>(
+        create: (_) => FakeStudentService(classes: all, currentUid: () => _uid),
+      ),
+      ChangeNotifierProvider(
+        create: (_) => UserProfileController(service: profiles, uid: _uid),
+      ),
+      // The Accessibility and Language pages read and save settings.
+      ChangeNotifierProvider(
+        create: (_) => AppSettingsController(
+          auth: auth ?? FakeAuthService.signedIn(),
+          service: InMemorySettingsService(),
+        ),
+      ),
+    ],
+    child: AuthScope(
+      service: auth ?? FakeAuthService.signedIn(),
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SafeArea(child: ProfileScreen(role: role)),
+        ),
       ),
     ),
-  ],
-  child: AuthScope(
-    service: auth ?? FakeAuthService.signedIn(),
-    child: MaterialApp(
-      theme: AppTheme.light(),
-      home: Scaffold(
-        body: SafeArea(child: ProfileScreen(role: role)),
-      ),
-    ),
-  ),
-);
+  );
+}
 
 Future<void> _pumpProfile(
   WidgetTester tester, {
@@ -178,52 +190,50 @@ void main() {
           name: 'Siti',
           role: UserRole.teacher,
         ),
+        // No class has this teacher as its class teacher.
+        classes: FakeClassService(
+          classes: const [
+            SchoolClass(id: '5-bijak', name: '5 Bijak', teacherId: 't2'),
+          ],
+        ),
       );
       expect(find.text('Homeroom teacher of:'), findsOneWidget);
       expect(find.text('No classes assigned yet'), findsOneWidget);
-      expect(find.text('3 Bestari'), findsNothing);
+      expect(find.text('5 Bijak'), findsNothing);
     });
 
-    testWidgets('shows the id of a class that cannot be found', (tester) async {
+    testWidgets('lists the classes whose teacherId is the teacher, even '
+        'when the profile has no classIds', (tester) async {
       await _pumpProfile(
         tester,
-        profile: const UserProfile(
-          name: 'Siti',
-          role: UserRole.teacher,
-          classIds: ['3-bestari', 'old-class'],
-        ),
+        profile: const UserProfile(name: 'Siti', role: UserRole.teacher),
       );
+      expect(find.text('No classes assigned yet'), findsNothing);
       expect(find.text('3 Bestari'), findsOneWidget);
-      expect(find.text('old-class'), findsOneWidget);
+      expect(find.text('4 Cemerlang'), findsOneWidget);
+      expect(find.text('5 Bijak'), findsNothing);
     });
 
     testWidgets('shows a teacher’s newly assigned class straight away', (
       tester,
     ) async {
-      final profiles = FakeProfileService(
-        profiles: {
-          _uid: const UserProfile(name: 'Siti', role: UserRole.teacher),
-        },
+      final classes = FakeClassService(
+        classes: const [
+          SchoolClass(id: '5-bijak', name: '5 Bijak', teacherId: 't2'),
+        ],
       );
-      await _pumpProfile(tester, profiles: profiles);
+      await _pumpProfile(tester, classes: classes);
       expect(find.text('No classes assigned yet'), findsOneWidget);
 
-      profiles.update(
-        _uid,
-        const UserProfile(
-          name: 'Siti',
-          role: UserRole.teacher,
-          classIds: ['5-bijak'],
-        ),
+      // An admin assigns the class to this teacher.
+      classes.putClass(
+        const SchoolClass(id: '5-bijak', name: '5 Bijak', teacherId: _uid),
       );
-      // The profile update, then the class names it now needs.
-      await tester.pump();
       await tester.pump();
       await tester.pump();
       expect(find.text('No classes assigned yet'), findsNothing);
       expect(find.text('5 Bijak'), findsOneWidget);
     });
-
     testWidgets('says while the class names load', (tester) async {
       await _pumpProfile(
         tester,

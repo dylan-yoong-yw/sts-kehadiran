@@ -7,16 +7,16 @@ import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
-import '../../services/class_service.dart';
+import '../../services/my_classes_service.dart';
 import '../../state/user_profile_controller.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/info_section.dart';
 import '../../widgets/section_app_bar.dart';
 import '../../widgets/sign_out_button.dart';
+import '../teacher/homeroom_class_screen.dart';
 import 'settings/accessibility_screen.dart';
 import 'settings/faq_screen.dart';
 import 'settings/help_screen.dart';
-import 'settings/homeroom_class_screen.dart';
 import 'settings/language_screen.dart';
 import 'settings/personal_information_screen.dart';
 
@@ -25,7 +25,8 @@ import 'settings/personal_information_screen.dart';
 ///
 /// Shows the signed-in user's `users/{uid}` document from the
 /// [UserProfileController], and for a teacher the names of their classes
-/// from the [ClassService]. Only the fields in our data model are shown: no
+/// from the [MyClassesService] (their own classes, as firestore.rules
+/// allows a teacher). Only the fields in our data model are shown: no
 /// address, phone number or photo (PDPA data minimisation).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.role});
@@ -203,7 +204,7 @@ class _ProfileHeader extends StatelessWidget {
                   style: text.titleSmall?.copyWith(color: AppColors.navy),
                 ),
                 const SizedBox(height: 2),
-                _HomeroomClasses(classIds: profile.classIds),
+                const _HomeroomClasses(),
               ],
             ],
           ),
@@ -260,18 +261,20 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// The names of the teacher's classes, one per line.
+/// The names of the teacher's classes, one per line: the classes whose
+/// `teacherId` is the teacher ([MyClassesService]). That field is the
+/// record of who takes a class, so the list is right even when the
+/// profile's `classIds` copy is missing or out of date, and it is the only
+/// class query firestore.rules allows a teacher.
 class _HomeroomClasses extends StatefulWidget {
-  const _HomeroomClasses({required this.classIds});
-
-  final List<String> classIds;
+  const _HomeroomClasses();
 
   @override
   State<_HomeroomClasses> createState() => _HomeroomClassesState();
 }
 
 class _HomeroomClassesState extends State<_HomeroomClasses> {
-  Stream<List<SchoolClass>>? _classes;
+  late Stream<List<SchoolClass>> _classes;
 
   @override
   void initState() {
@@ -279,37 +282,16 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
     _watch();
   }
 
-  void _watch() {
-    if (widget.classIds.isEmpty) return;
-    _classes = context.read<ClassService>().watchClasses();
-  }
+  void _watch() => _classes = context.read<MyClassesService>().watchMyClasses();
 
   void _retry() => setState(_watch);
-
-  @override
-  void didUpdateWidget(_HomeroomClasses oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.classIds.isEmpty != widget.classIds.isEmpty) _watch();
-  }
-
-  /// The name of each of the teacher's classes, by name. A class missing
-  /// from [classes] shows its id, as elsewhere in the app.
-  List<String> _namesFrom(List<SchoolClass> classes) {
-    final byId = {for (final c in classes) c.id: c.name};
-    return [for (final id in widget.classIds) byId[id] ?? id]
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  }
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyLarge
         ?.copyWith(color: AppColors.navy);
-    final classes = _classes;
-    if (widget.classIds.isEmpty || classes == null) {
-      return Text('No classes assigned yet', style: style);
-    }
     return StreamBuilder<List<SchoolClass>>(
-      stream: classes,
+      stream: _classes,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Column(
@@ -332,17 +314,21 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
             ],
           );
         }
-        final data = snapshot.data;
-        if (data == null) {
+        final classes = snapshot.data;
+        if (classes == null) {
           return Text(
             'Loading classes…',
             style: style?.copyWith(color: AppColors.navyMuted),
           );
         }
+        if (classes.isEmpty) {
+          return Text('No classes assigned yet', style: style);
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final name in _namesFrom(data)) Text(name, style: style),
+            for (final schoolClass in classes)
+              Text(schoolClass.name, style: style),
           ],
         );
       },

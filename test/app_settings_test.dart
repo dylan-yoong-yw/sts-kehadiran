@@ -11,18 +11,22 @@ import 'package:sts_kehadiran/models/student.dart';
 import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/screens/shared/settings/accessibility_screen.dart';
 import 'package:sts_kehadiran/screens/shared/settings/faq_screen.dart';
-import 'package:sts_kehadiran/screens/shared/settings/homeroom_class_screen.dart';
 import 'package:sts_kehadiran/screens/shared/settings/language_screen.dart';
 import 'package:sts_kehadiran/screens/shared/settings/personal_information_screen.dart';
+import 'package:sts_kehadiran/screens/teacher/homeroom_class_screen.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
+import 'package:sts_kehadiran/services/my_classes_service.dart';
 import 'package:sts_kehadiran/services/settings_service.dart';
+import 'package:sts_kehadiran/services/student_service.dart';
 import 'package:sts_kehadiran/state/app_settings_controller.dart';
 import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
+import 'fakes/fake_my_classes_service.dart';
 import 'fakes/fake_profile_service.dart';
+import 'fakes/fake_student_service.dart';
 import 'helpers/test_app.dart';
 
 const _uid = 'teacher-1';
@@ -38,12 +42,22 @@ Widget _settingsApp(
   Widget page, {
   required InMemorySettingsService settings,
   FakeProfileService? profiles,
-  ClassService? classes,
+  InMemoryClassService? classes,
   AuthService? auth,
 }) => MultiProvider(
   providers: [
-    Provider<ClassService>.value(
-      value: classes ?? FakeClassService(classes: const []),
+    // Teacher pages read only the teacher's own classes and students.
+    Provider<MyClassesService>(
+      create: (_) => FakeMyClassesService(
+        classes: classes ?? FakeClassService(),
+        currentUid: () => _uid,
+      ),
+    ),
+    Provider<StudentService>(
+      create: (_) => FakeStudentService(
+        classes: classes ?? FakeClassService(),
+        currentUid: () => _uid,
+      ),
     ),
     ChangeNotifierProvider(
       create: (_) => UserProfileController(
