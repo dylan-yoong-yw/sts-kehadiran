@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../models/attendance_alert.dart';
 import '../models/lesson_reminder.dart';
 import 'reminder_service.dart';
 
@@ -101,41 +102,79 @@ class LocalReminderService implements ReminderService {
   }
 
   @override
-  Future<void> scheduleWeekly(List<LessonReminder> reminders) async {
-    await _ready;
-    await _plugin.cancelAll();
-    // Exact alarms keep reminders within the minute (SRS O3). Without them
-    // Android may deliver a few minutes late, which beats no reminder.
-    final exact = await _android?.canScheduleExactNotifications() ?? true;
-    final mode = exact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
-    final now = tz.TZDateTime.now(tz.local);
-    for (final reminder in reminders) {
-      final next = reminder.nextAfter(now);
-      await _plugin.zonedSchedule(
-        id: reminder.id,
-        title: reminder.title,
-        body: reminder.body,
-        scheduledDate: tz.TZDateTime(
-          tz.local,
-          next.year,
-          next.month,
-          next.day,
-          next.hour,
-          next.minute,
-        ),
-        notificationDetails: _details,
-        androidScheduleMode: mode,
-        // Repeat on the same weekday and time every week.
-        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-      );
+  Future<void> scheduleWeekly(List<LessonReminder> reminders) =>
+      _serial(() async {
+        await _cancelWhere((id) => id < AttendanceAlert.firstId);
+        final mode = await _scheduleMode();
+        final now = tz.TZDateTime.now(tz.local);
+        for (final reminder in reminders) {
+          await _plugin.zonedSchedule(
+            id: reminder.id,
+            title: reminder.title,
+            body: reminder.body,
+            scheduledDate: _inSchoolTime(reminder.nextAfter(now)),
+            notificationDetails: _details,
+            androidScheduleMode: mode,
+            // Repeat on the same weekday and time every week.
+            matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+          );
+        }
+      });
+
+  @override
+  Future<void> scheduleAlerts(List<AttendanceAlert> alerts) =>
+      _serial(() async {
+        await _cancelWhere((id) => id >= AttendanceAlert.firstId);
+        final mode = await _scheduleMode();
+        for (final alert in alerts) {
+          // Goes off once; the plan is made again every time the app runs.
+          await _plugin.zonedSchedule(
+            id: alert.id,
+            title: alert.title,
+            body: alert.body,
+            scheduledDate: _inSchoolTime(alert.at),
+            notificationDetails: _details,
+            androidScheduleMode: mode,
+          );
+        }
+      });
+
+  /// Plugin calls run one after another, so lesson reminders and
+  /// attendance warnings never cancel each other mid-way.
+  Future<void> _queue = Future.value();
+
+  Future<void> _serial(Future<void> Function() action) {
+    final next = _queue.then((_) async {
+      await _ready;
+      await action();
+    });
+    _queue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _cancelWhere(bool Function(int id) test) async {
+    for (final pending in await _plugin.pendingNotificationRequests()) {
+      if (test(pending.id)) await _plugin.cancel(id: pending.id);
     }
   }
 
+  /// Exact alarms keep reminders within the minute (SRS O3). Without them
+  /// Android may deliver a few minutes late, which beats no reminder.
+  Future<AndroidScheduleMode> _scheduleMode() async =>
+      (await _android?.canScheduleExactNotifications() ?? true)
+      ? AndroidScheduleMode.exactAllowWhileIdle
+      : AndroidScheduleMode.inexactAllowWhileIdle;
+
+  /// [time]'s date and time of day, in the school's time zone.
+  static tz.TZDateTime _inSchoolTime(DateTime time) => tz.TZDateTime(
+    tz.local,
+    time.year,
+    time.month,
+    time.day,
+    time.hour,
+    time.minute,
+  );
+
   @override
-  Future<void> cancelAll() async {
-    await _ready;
-    await _plugin.cancelAll();
-  }
+  Future<void> cancelAll() => _serial(_plugin.cancelAll);
 }
