@@ -11,6 +11,7 @@ import 'state/app_settings_controller.dart';
 import 'widgets/app_settings_scope.dart';
 import 'screens/auth/auth_gate.dart';
 import 'services/admin_agenda_service.dart';
+import 'services/ai_client.dart';
 import 'services/attendance_service.dart';
 import 'services/auth_service.dart';
 import 'services/class_service.dart';
@@ -20,6 +21,7 @@ import 'services/register_service.dart';
 import 'services/settings_service.dart';
 import 'services/sign_up_service.dart';
 import 'services/student_service.dart';
+import 'services/summary_repository.dart';
 import 'services/teacher_service.dart';
 
 import 'data/mock_schedule.dart';
@@ -64,6 +66,8 @@ class MyApp extends StatelessWidget {
     this.registerService,
     this.studentService,
     this.settingsService,
+    this.aiClient,
+    this.summaryRepository,
   });
 
   final AuthService authService;
@@ -101,6 +105,14 @@ class MyApp extends StatelessWidget {
   /// Each user's app settings (Profile → Accessibility, Language); kept in
   /// memory while the app runs when null.
   final SettingsService? settingsService;
+
+  /// The AI that writes monthly summaries (FR-AI-01); a [FakeAiClient]
+  /// that writes them on the phone until Firebase AI Logic is set up.
+  final AiClient? aiClient;
+
+  /// Saved AI summaries, the daily AI limit and ratings (FR-AI-01,
+  /// NFR-AI-03); kept in memory while the app runs when null.
+  final SummaryRepository? summaryRepository;
 
   /// The sample [ClassService]; Firestore services must be given together.
   static InMemoryClassService _sampleClasses(ClassService classes, String of) =>
@@ -181,6 +193,10 @@ class MyApp extends StatelessWidget {
       ),
       Provider<TimetableService>(
         create: (_) => timetableService ?? MockTimetableService(),
+      ),
+      Provider<AiClient>(create: (_) => aiClient ?? FakeAiClient()),
+      Provider<SummaryRepository>(
+        create: (_) => summaryRepository ?? InMemorySummaryRepository(),
       ),
       Provider<SignUpService>(
         create: (_) =>

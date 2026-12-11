@@ -15,11 +15,13 @@ import '../../services/register_service.dart';
 import '../../services/save_result.dart';
 import '../../services/student_service.dart';
 import '../../services/teacher_exceptions.dart';
+import '../../state/user_profile_controller.dart';
 import '../../widgets/attendance_widgets.dart';
 import '../../widgets/form_error_banner.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
+import 'monthly_summary_screen.dart';
 
 /// Teacher's daily attendance register (FR-03): class/date selection, summary
 /// counts, status filter, tappable student marks, and register submission.
@@ -298,11 +300,32 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
+  /// Opens the Monthly AI summary for the chosen class (FR-AI-01).
+  void _openMonthlySummary() {
+    // Read here: the new page sits above the signed-in user's providers.
+    final uid = context.read<UserProfileController>().uid;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            MonthlySummaryScreen(uid: uid, initialClassId: _selectedClassId),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SectionAppBar(title: 'Attendance'),
+        SectionAppBar(
+          title: 'Attendance',
+          actions: [
+            IconButton(
+              tooltip: MonthlySummaryScreen.title,
+              icon: const Icon(Icons.auto_awesome_rounded),
+              onPressed: _openMonthlySummary,
+            ),
+          ],
+        ),
         Expanded(child: _buildBody()),
       ],
     );
