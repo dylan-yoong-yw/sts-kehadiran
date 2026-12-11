@@ -192,6 +192,51 @@ the defaults.
 | `language`  | string    | `en` (default) or `ms`. |
 | `updatedAt` | timestamp | Server time of the last change. |
 
+## `aiSummaries/{classId}_{yyyy-MM}_{language}`
+
+A checked AI monthly attendance summary (FR-AI-01), e.g.
+`aiSummaries/5-bijak_2026-10_en`. One per class, month and language:
+generating again replaces it. Written by `FirestoreSummaryRepository` in
+`lib/services/summary_repository.dart`; built with
+`MonthlySummary.idFor(classId, month, language)`.
+
+| Field         | Type                 | Required | Notes |
+| ------------- | -------------------- | -------- | ----- |
+| `classId`     | string               | yes      | Same as the first part of the document ID. |
+| `className`   | string               | no       | Copy of the class name, for display. |
+| `month`       | string (`yyyy-MM`)   | yes      | The month summarised. |
+| `language`    | string               | yes      | `en` or `ms`. |
+| `summaryText` | string               | yes      | The summary as shown, with student names put back. Every number in it was checked against the app's own counts before saving (NFR-AI-05). At most 5000 characters. |
+| `statsKey`    | string               | no       | Fingerprint of the statistics it was written from; a different value means the attendance has changed since, so the app asks the AI again. |
+| `generatedBy` | string               | yes      | uid of the teacher or admin who asked for it. |
+| `generatedAt` | timestamp            | yes      | Server time it was saved. |
+
+Student names never reach the AI: only codes (S01, S02…) and numbers are
+sent (FR-AI-02). The names are put back on the phone before saving.
+
+## `aiUsage/{uid}_{yyyy-MM-dd}`
+
+How many AI summaries a user asked for on one day (NFR-AI-03: at most 5).
+Created at 1 by the first request of the day, then only ever increased by 1.
+
+| Field          | Type                  | Required | Notes |
+| -------------- | --------------------- | -------- | ----- |
+| `uid`          | string                | yes      | Same as the first part of the document ID. |
+| `date`         | string (`yyyy-MM-dd`) | yes      | Same as the last part of the document ID. |
+| `requestCount` | number                | yes      | 1 to 5. |
+
+## `aiFeedback/{summaryId}_{uid}`
+
+A user's rating of an AI summary (FR-AI-01 feedback buttons). Holds no
+student data.
+
+| Field       | Type      | Required | Notes |
+| ----------- | --------- | -------- | ----- |
+| `summaryId` | string    | yes      | ID of the `aiSummaries` document rated. |
+| `uid`       | string    | yes      | Who rated it. |
+| `rating`    | string    | yes      | `up` or `down`. |
+| `createdAt` | timestamp | yes      | Server time of the rating. |
+
 ## Indexes
 
 `firestore.indexes.json` defines one composite index, on `attendance`:
@@ -211,6 +256,9 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
 | `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (both server time) | Read; update `status`, `processedAt`, `processedBy` only |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
+| `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | Same, for any class |
+| `aiUsage` | Own only: read by ID; create at `{uid}_{date}` with `requestCount` 1; update only `requestCount`, by +1, up to 5 | Same as teacher |
+| `aiFeedback` | Create or replace own rating at `{summaryId}_{uid}` (`up`/`down`, `createdAt` = server time) | Read; same as teacher |
 
 Nobody deletes students or registers from the app. Anything not listed is
 denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests
