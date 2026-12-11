@@ -51,6 +51,7 @@ const _classes = [
 const _teacherSettings = [
   'Personal Information',
   'Homeroom Class',
+  'Class Reminders',
   'Accessibility',
   'Language',
   'Help',
