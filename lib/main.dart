@@ -1,4 +1,6 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +17,7 @@ import 'services/ai_client.dart';
 import 'services/attendance_service.dart';
 import 'services/auth_service.dart';
 import 'services/class_service.dart';
+import 'services/gemini_ai_client.dart';
 import 'services/my_classes_service.dart';
 import 'services/profile_service.dart';
 import 'services/register_service.dart';
@@ -33,9 +36,45 @@ import 'services/timetable_service.dart';
 /// With sample data the teacher screens act as the sample teacher Mr. Ali.
 const useFirestore = bool.fromEnvironment('USE_FIRESTORE');
 
+/// Whether AI summaries come from Gemini through Firebase AI Logic
+/// (FR-AI-01). On by default; `--dart-define=USE_GEMINI=false` uses the
+/// on-phone [FakeAiClient] instead, e.g. without an App Check debug token.
+const useGemini = bool.fromEnvironment('USE_GEMINI', defaultValue: true);
+
+/// reCAPTCHA v3 site key for App Check on the web. The web build is for
+/// development only (SRS Table 1.1), where web/index.html turns on the
+/// debug provider, so the key is not checked there.
+const recaptchaSiteKey = String.fromEnvironment(
+  'RECAPTCHA_SITE_KEY',
+  defaultValue: 'development-only',
+);
+
+/// Starts Firebase App Check, which Firebase AI Logic enforces: only the
+/// genuine app may call Gemini (NFR-AI-01). Debug builds use the debug
+/// provider, whose token must be added in the Firebase console (Security →
+/// App Check → Manage debug tokens); release builds use Play Integrity.
+Future<void> _startAppCheck() async {
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleDeviceCheckProvider(),
+      providerWeb: ReCaptchaV3Provider(recaptchaSiteKey),
+    );
+  } catch (error) {
+    // The rest of the app works without it; AI summaries fall back to the
+    // app's own statistics (FR-AI-03).
+    debugPrint('App Check did not start: $error');
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await _startAppCheck();
   runApp(
     MyApp(
       authService: FirebaseAuthService(),
@@ -48,6 +87,8 @@ Future<void> main() async {
       registerService: useFirestore ? FirestoreRegisterService() : null,
       studentService: useFirestore ? FirestoreStudentService() : null,
       settingsService: useFirestore ? FirestoreSettingsService() : null,
+      aiClient: useGemini ? GeminiAiClient() : null,
+      summaryRepository: useFirestore ? FirestoreSummaryRepository() : null,
     ),
   );
 }
@@ -106,8 +147,8 @@ class MyApp extends StatelessWidget {
   /// memory while the app runs when null.
   final SettingsService? settingsService;
 
-  /// The AI that writes monthly summaries (FR-AI-01); a [FakeAiClient]
-  /// that writes them on the phone until Firebase AI Logic is set up.
+  /// The AI that writes monthly summaries (FR-AI-01); when null, a
+  /// [FakeAiClient] that writes them on the phone, as in tests.
   final AiClient? aiClient;
 
   /// Saved AI summaries, the daily AI limit and ratings (FR-AI-01,

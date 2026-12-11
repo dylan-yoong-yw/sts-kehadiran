@@ -34,6 +34,10 @@ enum AiFailure {
     'AI summary is not available right now. Showing attendance statistics '
     'instead.',
   ),
+  busy(
+    'The AI service is busy. Please try again in a few minutes. Showing '
+    'attendance statistics instead.',
+  ),
   unverified(
     'The AI summary could not be checked, so it is not shown. Showing '
     'attendance statistics instead.',
@@ -200,12 +204,11 @@ class AiSummaryService {
       return fallback(AiFailure.timeout, saved);
     } on AiUnavailableException catch (error) {
       debugPrint('AI summary failed: $error');
-      return fallback(
-        error.problem == AiProblem.offline
-            ? AiFailure.offline
-            : AiFailure.unavailable,
-        saved,
-      );
+      return fallback(switch (error.problem) {
+        AiProblem.offline => AiFailure.offline,
+        AiProblem.busy => AiFailure.busy,
+        AiProblem.error || AiProblem.blocked => AiFailure.unavailable,
+      }, saved);
     } catch (error) {
       debugPrint('AI summary failed: $error');
       return fallback(AiFailure.unavailable, saved);

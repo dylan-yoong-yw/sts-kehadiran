@@ -24,6 +24,10 @@ enum AiProblem {
 
   /// The reply was blocked by a safety filter or empty.
   blocked,
+
+  /// The AI service is overloaded or the free-tier rate limit was hit;
+  /// trying again in a few minutes usually works.
+  busy,
 }
 
 /// Thrown by an [AiClient] that could not get a reply.

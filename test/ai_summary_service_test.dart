@@ -156,6 +156,20 @@ void main() {
       expect(fallback.names['s2'], 'Bob Lee');
     });
 
+    test('a busy AI says to try again later, with Retry', () async {
+      final result = await generate(
+        service(
+          RecordingAiClient(
+            (_) => throw const AiUnavailableException(AiProblem.busy),
+          ),
+        ),
+      );
+
+      final fallback = result as AiSummaryFallback;
+      expect(fallback.failure, AiFailure.busy);
+      expect(fallback.failure.canRetry, isTrue);
+    });
+
     test('AC2: no reply within the time limit gives the timeout', () async {
       final never = Completer<String>();
       final result = await generate(
