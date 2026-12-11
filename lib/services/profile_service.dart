@@ -38,6 +38,15 @@ abstract class ProfileService {
     required String name,
     required String email,
   });
+
+  /// Changes the user's own title and name (Profile → Personal
+  /// Information). Nothing else in `users/{uid}` can be changed by its
+  /// user; firestore.rules checks both values.
+  Future<void> updateNameAndTitle({
+    required String uid,
+    required String title,
+    required String name,
+  });
 }
 
 class FirestoreProfileService implements ProfileService {
@@ -80,4 +89,11 @@ class FirestoreProfileService implements ProfileService {
           createdAt: FieldValue.serverTimestamp(),
         ),
       );
+
+  @override
+  Future<void> updateNameAndTitle({
+    required String uid,
+    required String title,
+    required String name,
+  }) => _db.collection('users').doc(uid).update({'title': title, 'name': name});
 }

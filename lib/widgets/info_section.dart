@@ -19,7 +19,7 @@ class SectionHeading extends StatelessWidget {
         // The line runs the full width behind the title, whose background
         // hides it, so a title that wraps at large text sizes never
         // overflows.
-        const Positioned.fill(
+        Positioned.fill(
           child: Center(child: Divider(height: 1, color: AppColors.navy)),
         ),
         Container(

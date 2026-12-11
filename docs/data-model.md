@@ -178,6 +178,20 @@ Created at sign-up (FR-01); see `lib/models/user_profile.dart`.
 | `classIds`  | list<string>  | The classes this teacher is class teacher of; mirrors `classes.teacherId` (see above). Empty at sign-up. |
 | `createdAt` | timestamp     |                                         |
 
+## `users/{uid}/settings/app`
+
+The user's app settings (Profile → Accessibility and Language); see
+`lib/models/app_settings.dart`. One document per user, teacher or admin,
+written by the app whenever a setting changes. A user with no document gets
+the defaults.
+
+| Field       | Type      | Notes |
+| ----------- | --------- | ----- |
+| `themeMode` | string    | `light` (default), `dark` or `read`. |
+| `textScale` | number    | Text size on top of the phone's own, `0.8` to `1.6` in steps of `0.1`; `1.0` is the default. |
+| `language`  | string    | `en` (default) or `ms`. |
+| `updatedAt` | timestamp | Server time of the last change. |
+
 ## Indexes
 
 `firestore.indexes.json` defines one composite index, on `attendance`:
@@ -196,6 +210,7 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | `classes`    | Read own classes only                         | Read; update only `teacherId` (to `null` or a teacher's uid) |
 | `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
 | `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (both server time) | Read; update `status`, `processedAt`, `processedBy` only |
+| `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
 
 Nobody deletes students or registers from the app. Anything not listed is
 denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests

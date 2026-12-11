@@ -10,7 +10,7 @@ class AppHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(Icons.school, size: 28, color: AppColors.navy),
+      Icon(Icons.school, size: 28, color: AppColors.navy),
       const SizedBox(width: 12),
       Expanded(
         child: Text(
@@ -59,10 +59,7 @@ class GreetingHeader extends StatelessWidget {
           ),
           child: Column(
             children: [
-              const Icon(
-                Icons.calendar_month_outlined,
-                color: AppColors.navyMuted,
-              ),
+              Icon(Icons.calendar_month_outlined, color: AppColors.navyMuted),
               Text(
                 DateFormats.dayMonth(now),
                 style: text.labelMedium?.copyWith(color: AppColors.navyMuted),

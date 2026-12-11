@@ -250,12 +250,12 @@ class _LessonTile extends StatelessWidget {
               IconButton(
                 tooltip: 'Edit ${lesson.subject}',
                 onPressed: onEdit,
-                icon: const Icon(Icons.edit_rounded, color: AppColors.blue),
+                icon: Icon(Icons.edit_rounded, color: AppColors.blue),
               ),
               IconButton(
                 tooltip: 'Delete ${lesson.subject}',
                 onPressed: onDelete,
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline_rounded,
                   color: AppColors.error,
                 ),

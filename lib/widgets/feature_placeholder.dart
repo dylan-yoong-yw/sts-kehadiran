@@ -23,7 +23,7 @@ class FeaturePlaceholder extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.navy,
                 fontSize: 23,
                 fontWeight: FontWeight.w800,

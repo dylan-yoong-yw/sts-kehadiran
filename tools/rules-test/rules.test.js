@@ -4,6 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 
 import {
   assertFails,
@@ -368,5 +369,108 @@ describe('admin rules are unchanged', () => {
   test('a teacher still reads only their own profile', async () => {
     await assertSucceeds(getDoc(doc(as('ali'), 'users/ali')));
     await assertFails(getDoc(doc(as('ali'), 'users/tan')));
+  });
+});
+
+// Profile → App Settings: users/{uid}/settings/app, and a user's own title
+// and name (Personal Information).
+describe('app settings and personal information', () => {
+  const settings = (overrides = {}) => ({
+    themeMode: 'dark',
+    textScale: 1.2,
+    language: 'ms',
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+
+  test('teachers and admins save and read their own settings', async () => {
+    for (const uid of ['ali', 'admin']) {
+      const ref = doc(as(uid), `users/${uid}/settings/app`);
+      await assertSucceeds(setDoc(ref, settings()));
+      await assertSucceeds(setDoc(ref, settings({ themeMode: 'read', textScale: 0.8 })));
+      await assertSucceeds(getDoc(ref));
+    }
+  });
+
+  test("nobody reads or writes someone else's settings", async () => {
+    await assertSucceeds(setDoc(doc(as('tan'), 'users/tan/settings/app'), settings()));
+    await assertFails(getDoc(doc(as('ali'), 'users/tan/settings/app')));
+    await assertFails(getDoc(doc(as('admin'), 'users/tan/settings/app')));
+    await assertFails(setDoc(doc(as('ali'), 'users/tan/settings/app'), settings()));
+    await assertFails(setDoc(doc(as('admin'), 'users/tan/settings/app'), settings()));
+  });
+
+  test('only the app document, with valid values and no extra fields', async () => {
+    const db = as('ali');
+    const ref = doc(db, 'users/ali/settings/app');
+    await assertFails(setDoc(doc(db, 'users/ali/settings/other'), settings()));
+    await assertFails(setDoc(ref, settings({ themeMode: 'neon' })));
+    await assertFails(setDoc(ref, settings({ textScale: 3 })));
+    await assertFails(setDoc(ref, settings({ textScale: 0.5 })));
+    await assertFails(setDoc(ref, settings({ textScale: 'big' })));
+    await assertFails(setDoc(ref, settings({ language: 'fr' })));
+    await assertFails(setDoc(ref, settings({ role: 'admin' })));
+    await assertFails(setDoc(ref, settings({ updatedAt: Timestamp.now() })));
+    const { language, ...missing } = settings();
+    await assertFails(setDoc(ref, missing));
+  });
+
+  test('settings are not deleted from the app', async () => {
+    const ref = doc(as('ali'), 'users/ali/settings/app');
+    await assertSucceeds(setDoc(ref, settings()));
+    await assertFails(deleteDoc(ref));
+  });
+
+  test('signed out, settings are denied', async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(db, 'users/ali/settings/app')));
+    await assertFails(setDoc(doc(db, 'users/ali/settings/app'), settings()));
+  });
+
+  test('users change their own title and name, nothing else', async () => {
+    for (const uid of ['ali', 'admin']) {
+      const ref = doc(as(uid), `users/${uid}`);
+      await assertSucceeds(updateDoc(ref, { title: 'Dr.', name: 'New Name' }));
+      await assertFails(updateDoc(ref, { title: 'Encik' }));
+      await assertFails(updateDoc(ref, { name: ' Padded ' }));
+      await assertFails(updateDoc(ref, { role: uid === 'admin' ? 'teacher' : 'admin' }));
+      await assertFails(updateDoc(ref, { classIds: ['5-mesra'] }));
+    }
+    await assertFails(updateDoc(doc(as('ali'), 'users/tan'), { name: 'Hacked' }));
+  });
+});
+
+// Who reads which classes: admins every class and student; teachers only
+// their own classes (the Profile's Homeroom Class and "Homeroom teacher
+// of" ask with teacherId == their uid).
+describe('class access by role', () => {
+  test('admins list every class, assigned or not, and any class\'s students', async () => {
+    const db = as('admin');
+    const classes = await assertSucceeds(getDocs(collection(db, 'classes')));
+    assert.deepEqual(
+      classes.docs.map((d) => d.id).sort(),
+      ['1-amanah', '5-bijak', '5-mesra', 'form_5'],
+    );
+    await assertSucceeds(getDoc(doc(db, 'classes/5-mesra')));
+    await assertSucceeds(getDocs(query(collection(db, 'students'), where('classId', '==', '5-mesra'))));
+    await assertSucceeds(getDocs(collection(db, 'students')));
+  });
+
+  test('a teacher lists their own classes and their students', async () => {
+    const db = as('ali');
+    const mine = await assertSucceeds(
+      getDocs(query(collection(db, 'classes'), where('teacherId', '==', 'ali'))),
+    );
+    assert.deepEqual(mine.docs.map((d) => d.id).sort(), ['5-bijak', 'form_5']);
+    await assertSucceeds(getDoc(doc(db, 'classes/5-bijak')));
+    await assertSucceeds(getDocs(query(collection(db, 'students'), where('classId', '==', '5-bijak'))));
+  });
+
+  test('a teacher cannot list every class or read another class', async () => {
+    const db = as('ali');
+    await assertFails(getDocs(collection(db, 'classes')));
+    await assertFails(getDoc(doc(db, 'classes/5-mesra')));
+    await assertFails(getDocs(query(collection(db, 'students'), where('classId', '==', '5-mesra'))));
+    await assertFails(getDocs(collection(db, 'students')));
   });
 });

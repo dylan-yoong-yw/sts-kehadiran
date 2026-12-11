@@ -295,7 +295,7 @@ class _RegisterTile extends StatelessWidget {
     // With large text, "Processed" goes under the time instead of beside
     // it, where it would break mid-word.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    const processedIcon = Icon(
+    final processedIcon = Icon(
       Icons.task_alt_rounded,
       size: 20,
       color: AppColors.processedText,
@@ -400,7 +400,7 @@ class _MissingTile extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.hourglass_empty_rounded,
                     size: 20,
                     color: AppColors.late,
@@ -447,7 +447,7 @@ class _ReportButtons extends StatelessWidget {
       const SizedBox(height: 8),
       Row(
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.navyMuted),
+          Icon(Icons.info_outline_rounded, color: AppColors.navyMuted),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

@@ -197,7 +197,7 @@ class _NoClassesMessage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.navy),
+          Icon(Icons.info_outline_rounded, color: AppColors.navy),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

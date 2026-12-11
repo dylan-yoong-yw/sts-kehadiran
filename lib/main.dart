@@ -1,10 +1,14 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
 import 'firebase_options.dart';
 import 'data/mock_attendance.dart';
+import 'models/app_settings.dart';
+import 'state/app_settings_controller.dart';
+import 'widgets/app_settings_scope.dart';
 import 'screens/auth/auth_gate.dart';
 import 'services/admin_agenda_service.dart';
 import 'services/attendance_service.dart';
@@ -13,6 +17,7 @@ import 'services/class_service.dart';
 import 'services/my_classes_service.dart';
 import 'services/profile_service.dart';
 import 'services/register_service.dart';
+import 'services/settings_service.dart';
 import 'services/sign_up_service.dart';
 import 'services/student_service.dart';
 import 'services/teacher_service.dart';
@@ -40,6 +45,7 @@ Future<void> main() async {
       myClassesService: useFirestore ? FirestoreMyClassesService() : null,
       registerService: useFirestore ? FirestoreRegisterService() : null,
       studentService: useFirestore ? FirestoreStudentService() : null,
+      settingsService: useFirestore ? FirestoreSettingsService() : null,
     ),
   );
 }
@@ -57,6 +63,7 @@ class MyApp extends StatelessWidget {
     this.myClassesService,
     this.registerService,
     this.studentService,
+    this.settingsService,
   });
 
   final AuthService authService;
@@ -90,6 +97,10 @@ class MyApp extends StatelessWidget {
   /// The teacher's students (FR-02); when null, the sample teacher's
   /// students in [classService].
   final StudentService? studentService;
+
+  /// Each user's app settings (Profile → Accessibility, Language); kept in
+  /// memory while the app runs when null.
+  final SettingsService? settingsService;
 
   /// The sample [ClassService]; Firestore services must be given together.
   static InMemoryClassService _sampleClasses(ClassService classes, String of) =>
@@ -175,12 +186,36 @@ class MyApp extends StatelessWidget {
         create: (_) =>
             SignUpService(auth: authService, profiles: profileService),
       ),
+      // The signed-in user's settings, applied to the whole app below.
+      ChangeNotifierProvider<AppSettingsController>(
+        create: (_) => AppSettingsController(
+          auth: authService,
+          service: settingsService ?? InMemorySettingsService(),
+        ),
+      ),
     ],
-    child: MaterialApp(
-      title: 'STS Kehadiran',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      home: AuthGate(authService: authService, profileService: profileService),
+    child: Consumer<AppSettingsController>(
+      builder: (context, controller, _) {
+        final settings = controller.settings;
+        return MaterialApp(
+          title: 'STS Kehadiran',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.forMode(settings.themeMode),
+          // AppColors switch at once, so the theme does too.
+          themeAnimationDuration: Duration.zero,
+          locale: Locale(settings.language.code),
+          supportedLocales: [
+            for (final language in AppLanguage.values) Locale(language.code),
+          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) =>
+              AppSettingsScope(settings: settings, child: child!),
+          home: AuthGate(
+            authService: authService,
+            profileService: profileService,
+          ),
+        );
+      },
     ),
   );
 }

@@ -7,20 +7,26 @@ import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
-import '../../services/class_service.dart';
+import '../../services/my_classes_service.dart';
 import '../../state/user_profile_controller.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/info_section.dart';
-import '../../widgets/placeholder_page.dart';
 import '../../widgets/section_app_bar.dart';
 import '../../widgets/sign_out_button.dart';
+import '../teacher/homeroom_class_screen.dart';
+import 'settings/accessibility_screen.dart';
+import 'settings/faq_screen.dart';
+import 'settings/help_screen.dart';
+import 'settings/language_screen.dart';
+import 'settings/personal_information_screen.dart';
 
 /// "My Profile", the last tab of both `TeacherShell` and `AdminShell`
 /// (designs 7_myprofile and 11_myprofileAdmin).
 ///
 /// Shows the signed-in user's `users/{uid}` document from the
 /// [UserProfileController], and for a teacher the names of their classes
-/// from the [ClassService]. Only the fields in our data model are shown: no
+/// from the [MyClassesService] (their own classes, as firestore.rules
+/// allows a teacher). Only the fields in our data model are shown: no
 /// address, phone number or photo (PDPA data minimisation).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.role});
@@ -29,15 +35,27 @@ class ProfileScreen extends StatelessWidget {
   /// classes and the "Homeroom Class" setting appear.
   final UserRole role;
 
-  /// The "App Settings" rows for [role], in order.
+  /// The "App Settings" rows for [role], in order. Admins have no
+  /// homeroom class, and their Help and FAQs are about admin work.
   static List<String> settingsFor(UserRole role) => [
-    'Personal Information',
-    if (role == UserRole.teacher) 'Homeroom Class',
-    'Accessibility',
-    'Language',
-    'Help',
-    'FAQs',
+    PersonalInformationScreen.title,
+    if (role == UserRole.teacher) HomeroomClassScreen.title,
+    AccessibilityScreen.title,
+    LanguageScreen.title,
+    HelpScreen.title,
+    FaqScreen.title,
   ];
+
+  /// The page a row of [settingsFor] opens.
+  static Widget pageFor(String setting, UserRole role) => switch (setting) {
+    PersonalInformationScreen.title => PersonalInformationScreen(role: role),
+    HomeroomClassScreen.title => const HomeroomClassScreen(),
+    AccessibilityScreen.title => const AccessibilityScreen(),
+    LanguageScreen.title => const LanguageScreen(),
+    HelpScreen.title => HelpScreen(role: role),
+    FaqScreen.title => FaqScreen(role: role),
+    _ => throw ArgumentError.value(setting, 'setting', 'Unknown setting'),
+  };
 
   /// "Teacher" or "Administrator".
   static String roleLabel(UserRole role) => switch (role) {
@@ -137,10 +155,10 @@ class _ProfileBody extends StatelessWidget {
             const SizedBox(height: 24),
             const SectionHeading('App Settings'),
             for (final (i, item) in settings.indexed) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.divider),
-              _SettingsRow(item),
+              if (i > 0) Divider(height: 1, color: AppColors.divider),
+              _SettingsRow(item, role: role),
             ],
-            const Divider(height: 1, color: AppColors.divider),
+            Divider(height: 1, color: AppColors.divider),
             const SizedBox(height: 32),
             const Center(child: SignOutButton()),
           ],
@@ -186,7 +204,7 @@ class _ProfileHeader extends StatelessWidget {
                   style: text.titleSmall?.copyWith(color: AppColors.navy),
                 ),
                 const SizedBox(height: 2),
-                _HomeroomClasses(classIds: profile.classIds),
+                const _HomeroomClasses(),
               ],
             ],
           ),
@@ -218,19 +236,19 @@ class _Avatar extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.navy,
             shape: BoxShape.circle,
           ),
           // Scaled to fit the circle at any system font size.
           child: initials.isEmpty
-              ? const FittedBox(
+              ? FittedBox(
                   child: Icon(Icons.person_rounded, color: AppColors.onBlue),
                 )
               : FittedBox(
                   child: Text(
                     initials,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.onBlue,
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
@@ -243,18 +261,20 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// The names of the teacher's classes, one per line.
+/// The names of the teacher's classes, one per line: the classes whose
+/// `teacherId` is the teacher ([MyClassesService]). That field is the
+/// record of who takes a class, so the list is right even when the
+/// profile's `classIds` copy is missing or out of date, and it is the only
+/// class query firestore.rules allows a teacher.
 class _HomeroomClasses extends StatefulWidget {
-  const _HomeroomClasses({required this.classIds});
-
-  final List<String> classIds;
+  const _HomeroomClasses();
 
   @override
   State<_HomeroomClasses> createState() => _HomeroomClassesState();
 }
 
 class _HomeroomClassesState extends State<_HomeroomClasses> {
-  Stream<List<SchoolClass>>? _classes;
+  late Stream<List<SchoolClass>> _classes;
 
   @override
   void initState() {
@@ -262,37 +282,16 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
     _watch();
   }
 
-  void _watch() {
-    if (widget.classIds.isEmpty) return;
-    _classes = context.read<ClassService>().watchClasses();
-  }
+  void _watch() => _classes = context.read<MyClassesService>().watchMyClasses();
 
   void _retry() => setState(_watch);
-
-  @override
-  void didUpdateWidget(_HomeroomClasses oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.classIds.isEmpty != widget.classIds.isEmpty) _watch();
-  }
-
-  /// The name of each of the teacher's classes, by name. A class missing
-  /// from [classes] shows its id, as elsewhere in the app.
-  List<String> _namesFrom(List<SchoolClass> classes) {
-    final byId = {for (final c in classes) c.id: c.name};
-    return [for (final id in widget.classIds) byId[id] ?? id]
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  }
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyLarge
         ?.copyWith(color: AppColors.navy);
-    final classes = _classes;
-    if (widget.classIds.isEmpty || classes == null) {
-      return Text('No classes assigned yet', style: style);
-    }
     return StreamBuilder<List<SchoolClass>>(
-      stream: classes,
+      stream: _classes,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Column(
@@ -315,17 +314,21 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
             ],
           );
         }
-        final data = snapshot.data;
-        if (data == null) {
+        final classes = snapshot.data;
+        if (classes == null) {
           return Text(
             'Loading classes…',
             style: style?.copyWith(color: AppColors.navyMuted),
           );
         }
+        if (classes.isEmpty) {
+          return Text('No classes assigned yet', style: style);
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final name in _namesFrom(data)) Text(name, style: style),
+            for (final schoolClass in classes)
+              Text(schoolClass.name, style: style),
           ],
         );
       },
@@ -333,11 +336,26 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
   }
 }
 
-/// A row of "App Settings"; opens a placeholder until the feature exists.
+/// A row of "App Settings"; opens its page on top of the profile.
 class _SettingsRow extends StatelessWidget {
-  const _SettingsRow(this.title);
+  const _SettingsRow(this.title, {required this.role});
 
   final String title;
+  final UserRole role;
+
+  /// Opens the page. Pages open above the shell, so the profile is handed
+  /// on to them.
+  void _open(BuildContext context) {
+    final profile = context.read<UserProfileController>();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChangeNotifierProvider<UserProfileController>.value(
+          value: profile,
+          child: ProfileScreen.pageFor(title, role),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -349,9 +367,8 @@ class _SettingsRow extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyLarge
           ?.copyWith(color: AppColors.navy),
     ),
-    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.navy),
-    onTap: () =>
-        PlaceholderPage.open(context, title, message: '$title is coming soon'),
+    trailing: Icon(Icons.chevron_right_rounded, color: AppColors.navy),
+    onTap: () => _open(context),
   );
 }
 

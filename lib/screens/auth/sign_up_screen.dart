@@ -262,7 +262,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               helper: Row(
                 key: const Key('sign-up-password-helper'),
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.info_outline,
                     size: 16,
                     color: AppColors.navyMuted,

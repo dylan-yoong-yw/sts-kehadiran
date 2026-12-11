@@ -26,7 +26,7 @@ class WeekdaySelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.background,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),
@@ -108,7 +108,7 @@ class _DayButton extends StatelessWidget {
                   margin: const EdgeInsets.only(top: 3),
                   width: 5,
                   height: 5,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: AppColors.blue,
                     shape: BoxShape.circle,
                   ),

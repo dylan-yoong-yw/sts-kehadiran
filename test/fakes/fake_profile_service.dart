@@ -75,6 +75,30 @@ class FakeProfileService implements ProfileService {
     update(uid, UserProfile.fromMap(data));
   }
 
+  /// When set, updating a name fails with this error.
+  Object? updateError;
+
+  @override
+  Future<void> updateNameAndTitle({
+    required String uid,
+    required String title,
+    required String name,
+  }) async {
+    final failure = updateError;
+    if (failure != null) throw failure;
+    final current = profiles.containsKey(uid) ? profiles[uid] : defaultProfile;
+    update(
+      uid,
+      UserProfile(
+        title: title,
+        name: name,
+        email: current?.email,
+        role: current?.role,
+        classIds: current?.classIds ?? const [],
+      ),
+    );
+  }
+
   @override
   Stream<UserProfile?> watchProfile(String uid) async* {
     reads++;

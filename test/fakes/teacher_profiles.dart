@@ -35,4 +35,11 @@ class TeacherProfiles implements ProfileService {
     required String name,
     required String email,
   }) => throw UnimplementedError('Not used by these tests.');
+
+  @override
+  Future<void> updateNameAndTitle({
+    required String uid,
+    required String title,
+    required String name,
+  }) => throw UnimplementedError('Not used by these tests.');
 }

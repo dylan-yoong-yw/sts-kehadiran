@@ -30,7 +30,7 @@ class AuthBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     key: backgroundKey,
-    decoration: const BoxDecoration(gradient: AppGradients.authSky),
+    decoration: BoxDecoration(gradient: AppGradients.authSky),
     child: Stack(
       fit: StackFit.expand,
       children: [
@@ -154,7 +154,7 @@ class AuthWavesPainter extends CustomPainter {
     final w = size.width, h = size.height;
     final rect = Offset.zero & size;
     final blue = Paint()
-      ..shader = const LinearGradient(
+      ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [AppColors.blue, AppColors.navy],

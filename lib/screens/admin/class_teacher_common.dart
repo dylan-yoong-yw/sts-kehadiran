@@ -108,7 +108,7 @@ class ClassTeacherFooter extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final note = this.note;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),
@@ -166,7 +166,7 @@ class SignUpNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(Icons.person_add_alt_rounded, color: AppColors.navyMuted),
+      Icon(Icons.person_add_alt_rounded, color: AppColors.navyMuted),
       const SizedBox(width: 8),
       Expanded(
         child: Text(

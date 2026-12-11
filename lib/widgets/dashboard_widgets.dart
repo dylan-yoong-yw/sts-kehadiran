@@ -98,7 +98,7 @@ class QuickActionTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final icon = Container(
       padding: EdgeInsets.all(compact ? 10 : 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.blueTint,
         shape: BoxShape.circle,
       ),
@@ -110,10 +110,7 @@ class QuickActionTile extends StatelessWidget {
               icon,
               const SizedBox(width: 16),
               Expanded(child: Text(action.label, style: text.titleSmall)),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.navyMuted,
-              ),
+              Icon(Icons.chevron_right_rounded, color: AppColors.navyMuted),
             ],
           )
         : Column(

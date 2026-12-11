@@ -123,7 +123,7 @@ void main() {
     });
 
     test('text reaches 4.5:1 on every surface it sits on', () {
-      const surfaces = [
+      final surfaces = [
         AppColors.background,
         AppColors.surface,
         AppColors.cardTint,
