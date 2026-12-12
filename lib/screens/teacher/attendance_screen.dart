@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/date_format.dart';
 import '../../core/theme.dart';
 import '../../models/attendance_register.dart';
 import '../../models/attendance_status.dart';
+import '../../models/absent_student.dart';
 import '../../models/school_class.dart';
 import '../../models/student.dart';
 import '../../services/my_classes_service.dart';
@@ -466,6 +468,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   if (i < filteredStudents.length - 1) const Divider(),
                 ],
               ],
+              if (register != null && !_dirty) ...[
+                const SizedBox(height: AppSpacing.section),
+                _AbsentStudentsSection(
+                  students: [
+                    for (final student in absentStudents(
+                      register,
+                      activeStudents,
+                    ))
+                      if (student.mark == AttendanceStatus.absent) student,
+                  ],
+                ),
+              ],
               if (_submitError != null) ...[
                 const SizedBox(height: AppSpacing.section),
                 FormErrorBanner(message: _submitError!),
@@ -484,6 +498,119 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ],
     );
   }
+}
+
+/// Follow-up contacts are shown from the submitted register, never from
+/// unsaved attendance marks.
+class _AbsentStudentsSection extends StatelessWidget {
+  const _AbsentStudentsSection({required this.students});
+
+  final List<AbsentStudent> students;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Absent students', style: text.titleMedium),
+        const SizedBox(height: 8),
+        if (students.isEmpty)
+          const _AllPresentMessage()
+        else
+          for (final student in students)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.person_off_outlined),
+                ),
+                title: Text(student.name),
+                subtitle: Text(
+                  student.guardianPhone.isEmpty
+                      ? 'Emergency contact not recorded'
+                      : '${student.guardianName.isEmpty ? 'Parent / guardian' : student.guardianName} · ${student.guardianPhone}',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _showContact(context, student),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Future<void> _showContact(
+    BuildContext context,
+    AbsentStudent student,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(student.name, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            Text(
+              student.guardianName.isEmpty
+                  ? 'Parent / guardian'
+                  : student.guardianName,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              student.guardianPhone.isEmpty
+                  ? 'Emergency phone not recorded'
+                  : student.guardianPhone,
+            ),
+            if (student.guardianPhone.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.copy_rounded),
+                  label: const Text('Copy phone number'),
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: student.guardianPhone),
+                    );
+                    if (!context.mounted) return;
+                    final messenger = ScaffoldMessenger.of(context);
+                    Navigator.pop(context);
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Emergency phone copied.')),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _AllPresentMessage extends StatelessWidget {
+  const _AllPresentMessage();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.present.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: const Row(
+      children: [
+        Icon(Icons.check_circle_outline_rounded),
+        SizedBox(width: 12),
+        Text('All present'),
+      ],
+    ),
+  );
 }
 
 class _HeaderSection extends StatelessWidget {

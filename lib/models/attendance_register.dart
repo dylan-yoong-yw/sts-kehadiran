@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 
 import 'attendance_status.dart';
 import 'map_fields.dart';
@@ -28,6 +29,7 @@ class AttendanceRegister {
     required DateTime date,
     this.teacherId,
     this.entries = const {},
+    this.checkInTimes = const {},
     this.status = RegisterStatus.submitted,
     this.submittedAt,
     this.processedAt,
@@ -48,6 +50,9 @@ class AttendanceRegister {
 
   /// Each student's mark, by student ID.
   final Map<String, AttendanceStatus> entries;
+
+  /// Each student's check-in time, by student ID, when recorded.
+  final Map<String, DateTime> checkInTimes;
 
   final RegisterStatus status;
 
@@ -122,12 +127,26 @@ class AttendanceRegister {
         if (key is String && mark != null) entries[key] = mark;
       }
     }
+    final checkInTimes = <String, DateTime>{};
+    if (data['checkInTimes'] case final Map<dynamic, dynamic> raw) {
+      for (final MapEntry(:key, :value) in raw.entries) {
+        if (key is String) {
+          final time = switch (value) {
+            DateTime time => time,
+            Timestamp timestamp => timestamp.toDate(),
+            _ => null,
+          };
+          if (time != null) checkInTimes[key] = time;
+        }
+      }
+    }
     return AttendanceRegister(
       classId: classId,
       className: data.text('className') ?? classId,
       date: date,
       teacherId: data.text('teacherId'),
       entries: Map.unmodifiable(entries),
+      checkInTimes: Map.unmodifiable(checkInTimes),
       status: RegisterStatus.parse(data['status']),
       submittedAt: data.time('submittedAt'),
       processedAt: data.time('processedAt'),
@@ -144,6 +163,7 @@ class AttendanceRegister {
     'date': dateKey(date),
     'teacherId': teacherId,
     'entries': {for (final e in entries.entries) e.key: e.value.name},
+    'checkInTimes': checkInTimes,
     'status': status.name,
     'submittedAt': submittedAt,
     'processedAt': processedAt,
@@ -165,9 +185,11 @@ class AttendanceRegister {
   /// [at] (FR-03): only the marks, [submittedAt] and [editedAt] change.
   AttendanceRegister resubmitted({
     required Map<String, AttendanceStatus> entries,
+    Map<String, DateTime> checkInTimes = const {},
     required DateTime at,
   }) => _copyWith(
     entries: Map.unmodifiable(entries),
+    checkInTimes: Map.unmodifiable(checkInTimes),
     submittedAt: at,
     editedAt: at,
   );
@@ -177,6 +199,7 @@ class AttendanceRegister {
   AttendanceRegister _copyWith({
     RegisterStatus? status,
     Map<String, AttendanceStatus>? entries,
+    Map<String, DateTime>? checkInTimes,
     DateTime? submittedAt,
     DateTime? editedAt,
     (DateTime?, String?)? processed,
@@ -186,6 +209,7 @@ class AttendanceRegister {
     date: date,
     teacherId: teacherId,
     entries: entries ?? this.entries,
+    checkInTimes: checkInTimes ?? this.checkInTimes,
     status: status ?? this.status,
     submittedAt: submittedAt ?? this.submittedAt,
     processedAt: processed == null ? processedAt : processed.$1,
@@ -201,6 +225,7 @@ class AttendanceRegister {
       other.date == date &&
       other.teacherId == teacherId &&
       mapEquals(other.entries, entries) &&
+      mapEquals(other.checkInTimes, checkInTimes) &&
       other.status == status &&
       other.submittedAt == submittedAt &&
       other.processedAt == processedAt &&
@@ -215,6 +240,9 @@ class AttendanceRegister {
     teacherId,
     Object.hashAllUnordered(
       entries.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    Object.hashAllUnordered(
+      checkInTimes.entries.map((e) => Object.hash(e.key, e.value)),
     ),
     status,
     submittedAt,
