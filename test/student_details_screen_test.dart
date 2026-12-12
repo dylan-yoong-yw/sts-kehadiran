@@ -80,21 +80,17 @@ void main() {
     expect(find.text('Phone: Not recorded'), findsOneWidget);
   });
 
-  testWidgets('is read-only: no edit, archive or transfer', (tester) async {
+  testWidgets('offers editing without archive or transfer actions', (
+    tester,
+  ) async {
     await _pump(tester);
-    for (final action in ['Edit', 'Archive', 'Transfer', 'Delete']) {
+    expect(find.text('Edit'), findsOneWidget);
+    for (final action in ['Archive', 'Transfer', 'Delete']) {
       expect(find.textContaining(action), findsNothing, reason: action);
     }
-    final details = find.byType(StudentDetailsScreen);
-    expect(
-      find.descendant(of: details, matching: find.byType(ButtonStyleButton)),
-      findsNothing,
-    );
-    // Only the app bar's back button can be tapped.
-    expect(
-      find.descendant(of: details, matching: find.byType(IconButton)),
-      findsOneWidget,
-    );
+    // The app bar back button and the Edit action are available.
+    expect(find.byType(IconButton), findsOneWidget);
+    expect(find.byKey(const Key('edit-student-information')), findsOneWidget);
   });
 
   testWidgets('the back button returns to the page it was opened from', (

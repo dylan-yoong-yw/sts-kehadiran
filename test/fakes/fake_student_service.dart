@@ -65,6 +65,7 @@ class FakeStudentService extends InMemoryStudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
+    String homeAddress = '',
   }) async {
     late String id;
     final result = await _write('add', classId, () async {
@@ -73,6 +74,7 @@ class FakeStudentService extends InMemoryStudentService {
         name: name,
         guardianName: guardianName,
         guardianPhone: guardianPhone,
+        homeAddress: homeAddress,
       );
       id = added.id;
       return added.result;
@@ -86,6 +88,7 @@ class FakeStudentService extends InMemoryStudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
+    String homeAddress = '',
   }) => _write(
     'update',
     studentId,
@@ -94,6 +97,7 @@ class FakeStudentService extends InMemoryStudentService {
       name: name,
       guardianName: guardianName,
       guardianPhone: guardianPhone,
+      homeAddress: homeAddress,
     ),
   );
 

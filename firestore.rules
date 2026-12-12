@@ -82,14 +82,14 @@ service cloud.firestore {
 
     // The fields of students/{id} written by the app.
     function studentFields() {
-      return ['name', 'classId', 'guardianName', 'guardianPhone', 'status',
-              'updatedAt', 'updatedBy'];
+      return ['name', 'classId', 'guardianName', 'guardianPhone', 'homeAddress',
+              'status', 'updatedAt', 'updatedBy'];
     }
 
     // The fields of attendance/{id} written by the app.
     function registerFields() {
       return ['classId', 'className', 'date', 'teacherId', 'entries',
-              'status', 'submittedAt', 'processedAt', 'processedBy',
+              'checkInTimes', 'status', 'submittedAt', 'processedAt', 'processedBy',
               'editedAt'];
     }
 
@@ -226,10 +226,14 @@ service cloud.firestore {
       // the app writes and who added them, when.
       allow create: if ownsClass(request.resource.data.get('classId', null))
         && request.resource.data.keys().hasOnly(studentFields())
-        && request.resource.data.keys().hasAll(studentFields())
+        && request.resource.data.keys().hasAll(
+             ['name', 'classId', 'guardianName', 'guardianPhone', 'status',
+              'updatedAt', 'updatedBy'])
         && validName(request.resource.data.name)
         && validName(request.resource.data.guardianName)
         && validPhone(request.resource.data.guardianPhone)
+        && request.resource.data.get('homeAddress', '') is string
+        && request.resource.data.get('homeAddress', '').size() <= 300
         && request.resource.data.status == 'active'
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
@@ -237,7 +241,7 @@ service cloud.firestore {
       // Editing, archiving or restoring an own class's student. Never
       // classId: moving a student is the admin's transfer (FR-09).
       allow update: if ownsClass(resource.data.get('classId', null))
-        && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
+        && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone', 'homeAddress',
                                   'status', 'updatedAt', 'updatedBy'])
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid
@@ -247,6 +251,9 @@ service cloud.firestore {
           || validName(request.resource.data.guardianName))
         && (!('guardianPhone' in changedKeys())
           || validPhone(request.resource.data.guardianPhone))
+        && (!('homeAddress' in changedKeys())
+          || (request.resource.data.homeAddress is string
+            && request.resource.data.homeAddress.size() <= 300))
         && (!('status' in changedKeys())
           || request.resource.data.status in ['active', 'archived']);
 
@@ -281,6 +288,7 @@ service cloud.firestore {
         && request.resource.data.className is string
         && request.resource.data.teacherId == request.auth.uid
         && request.resource.data.entries is map
+        && request.resource.data.checkInTimes is map
         && request.resource.data.status == 'submitted'
         && request.resource.data.submittedAt == request.time
         && request.resource.data.processedAt == null
@@ -291,8 +299,9 @@ service cloud.firestore {
       // only the marks and the two times, so the admin can see it changed.
       allow update: if ownsClass(registerClass(registerId))
         && resource.data.get('status', null) == 'submitted'
-        && changedKeys().hasOnly(['entries', 'submittedAt', 'editedAt'])
+        && changedKeys().hasOnly(['entries', 'checkInTimes', 'submittedAt', 'editedAt'])
         && request.resource.data.entries is map
+        && request.resource.data.checkInTimes is map
         && request.resource.data.submittedAt == request.time
         && request.resource.data.editedAt == request.time;
 

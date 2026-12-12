@@ -167,6 +167,8 @@ abstract final class MockAttendance {
       classId: classId,
       guardianName: guardian,
       guardianPhone: '+6012000${(c * 100 + i + 1).toString().padLeft(4, '0')}',
+      homeAddress:
+          '${10 + i} Jalan Meranti ${c + 1}, Taman Desa, Kuching, Sarawak',
       status: i < _rollSizes[classId]!.active
           ? StudentStatus.active
           : StudentStatus.archived,
@@ -197,6 +199,26 @@ abstract final class MockAttendance {
     };
   }
 
+  /// Realistic sample check-in times for each student in a register.
+  static Map<String, DateTime> _checkInTimes(
+    int c,
+    SchoolClass schoolClass,
+    DateTime day,
+  ) {
+    final roll = students
+        .where(
+          (s) =>
+              s.classId == schoolClass.id && s.status == StudentStatus.active,
+        )
+        .toList();
+    return {
+      for (final (i, student) in roll.indexed)
+        student.id: day.add(
+          Duration(hours: 7, minutes: 5 + (i * 7 + c * 3) % 35),
+        ),
+    };
+  }
+
   /// Registers for the day of [now] and the day before.
   static List<AttendanceRegister> registers(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
@@ -209,6 +231,7 @@ abstract final class MockAttendance {
           date: today,
           teacherId: _teacherOf(id),
           entries: _entries(c, classes[c]),
+          checkInTimes: _checkInTimes(c, classes[c], today),
           submittedAt: today.add(Duration(hours: hour, minutes: minute)),
           status: processed
               ? RegisterStatus.processed
@@ -226,6 +249,7 @@ abstract final class MockAttendance {
             date: yesterday,
             teacherId: schoolClass.teacherId,
             entries: _entries(c + 1, schoolClass),
+            checkInTimes: _checkInTimes(c + 1, schoolClass, yesterday),
             submittedAt: yesterday.add(Duration(hours: 7, minutes: 15 + c)),
             status: RegisterStatus.processed,
             processedAt: yesterday.add(Duration(hours: 9, minutes: c)),

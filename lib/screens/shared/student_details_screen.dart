@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/theme.dart';
+import '../../models/attendance_register.dart';
+import '../../models/attendance_status.dart';
 import '../../models/student.dart';
-import '../../widgets/info_section.dart';
+import '../../services/register_service.dart';
+import '../../services/student_service.dart';
 import '../../widgets/section_app_bar.dart';
 
-/// One student's details, read-only (FR-02, design 5_myStudents2): name,
-/// class and emergency contact. The design's photo and home address are
-/// not kept (PDPA data minimisation); editing, archiving, transfer and the
-/// attendance record come later.
-class StudentDetailsScreen extends StatelessWidget {
+/// Student profile and monthly attendance history (FR-02, FR-04).
+class StudentDetailsScreen extends StatefulWidget {
   const StudentDetailsScreen({
     super.key,
     required this.student,
@@ -17,14 +19,10 @@ class StudentDetailsScreen extends StatelessWidget {
   });
 
   final Student student;
-
-  /// The name of the student's class, e.g. "5 Bijak".
   final String className;
 
-  /// Shown for a guardian's name or phone that was never filled in.
   static const notRecorded = 'Not recorded';
 
-  /// Opens the page on [navigator].
   static Future<void> open(
     NavigatorState navigator, {
     required Student student,
@@ -36,48 +34,628 @@ class StudentDetailsScreen extends StatelessWidget {
     ),
   );
 
-  /// e.g. "+ 6 0 1 2 3", so screen readers say a phone number digit by
-  /// digit instead of as one large number.
   static String spokenDigits(String phone) =>
       phone.replaceAll(' ', '').split('').join(' ');
 
   @override
+  State<StudentDetailsScreen> createState() => _StudentDetailsScreenState();
+}
+
+class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
+  late Student _student;
+  late int _month;
+  late int _year;
+  late Stream<List<AttendanceRegister>> _registers;
+
+  @override
+  void initState() {
+    super.initState();
+    _student = widget.student;
+    final now = DateTime.now();
+    _month = now.month;
+    _year = now.year;
+    _watch();
+  }
+
+  void _watch() {
+    try {
+      _registers = context.read<RegisterService>().watchRegisters(
+        widget.student.classId,
+        DateTime(_year, _month),
+      );
+    } on ProviderNotFoundException {
+      _registers = Stream.value(const []);
+    }
+  }
+
+  void _selectMonth(int? value) {
+    if (value == null) return;
+    setState(() {
+      _month = value;
+      _watch();
+    });
+  }
+
+  void _selectYear(int? value) {
+    if (value == null) return;
+    setState(() {
+      _year = value;
+      _watch();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final guardian = student.guardianName.trim();
+    final student = _student;
     final phone = student.guardianPhone.trim();
+    final address = student.homeAddress.trim();
+    final months = const [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final now = DateTime.now();
+    final years = [for (var y = now.year; y >= now.year - 5; y--) y];
     return Scaffold(
       appBar: const SectionAppBar(title: 'Student details'),
-      body: ListView(
-        key: const Key('student-details-scroll'),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          8,
-          AppSpacing.screen,
-          AppSpacing.section,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            key: const Key('student-details-scroll'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.black54),
+                    ),
+                    child: const Icon(
+                      Icons.person_outline,
+                      size: 54,
+                      color: Colors.black45,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          container: true,
+                          header: true,
+                          child: Text(
+                            student.name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.className,
+                          semanticsLabel: 'Class ${widget.className}',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const _RuleHeading(
+                'Additional Information',
+                semanticHeader: true,
+              ),
+              const SizedBox(height: 4),
+              _InfoText(
+                label: 'Home Address',
+                value: address.isEmpty
+                    ? StudentDetailsScreen.notRecorded
+                    : address,
+              ),
+              const SizedBox(height: 6),
+              const _RuleHeading('Emergency contact', semanticHeader: true),
+              const SizedBox(height: 4),
+              _InfoText(
+                label: 'Guardian',
+                value: student.guardianName.trim().isEmpty
+                    ? StudentDetailsScreen.notRecorded
+                    : student.guardianName.trim(),
+              ),
+              const SizedBox(height: 4),
+              _InfoText(
+                label: 'Phone',
+                value: phone.isEmpty ? StudentDetailsScreen.notRecorded : phone,
+                onValueTap: phone.isEmpty
+                    ? null
+                    : () => _copyPhone(context, phone),
+                semanticsValue: phone.isEmpty
+                    ? null
+                    : StudentDetailsScreen.spokenDigits(phone),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    key: const Key('edit-student-information'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF39E34F),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(3),
+                        side: const BorderSide(color: Colors.black),
+                      ),
+                    ),
+                    onPressed: _editStudent,
+                    child: const Text('Edit'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const _RuleHeading('Attendance Record'),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _picker<int>(
+                      value: _month,
+                      options: [for (var m = 1; m <= 12; m++) m],
+                      label: (m) => months[m - 1],
+                      onChanged: _selectMonth,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 112,
+                    child: _picker<int>(
+                      value: _year,
+                      options: years,
+                      label: (y) => '$y',
+                      onChanged: _selectYear,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              StreamBuilder<List<AttendanceRegister>>(
+                stream: _registers,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text('Attendance history is unavailable.'),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final rows = [
+                    for (final register in snapshot.data!)
+                      if (register.entries.containsKey(student.id)) register,
+                  ]..sort((a, b) => b.date.compareTo(a.date));
+                  final present = rows
+                      .where(
+                        (r) => r.entries[student.id] != AttendanceStatus.absent,
+                      )
+                      .length;
+                  final absent = rows
+                      .where(
+                        (r) => r.entries[student.id] == AttendanceStatus.absent,
+                      )
+                      .length;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _CountCard(
+                              label: 'Days Present',
+                              count: present,
+                              color: const Color(0xFF39B54A),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _CountCard(
+                              label: 'Days Absent',
+                              count: absent,
+                              color: Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Recent Attendance Log',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      if (rows.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Text('No attendance records for this month.'),
+                        ),
+                      for (final register in rows.take(10))
+                        _AttendanceRow(student: student, register: register),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editStudent() async {
+    final form = GlobalKey<FormState>();
+    final name = TextEditingController(text: _student.name);
+    final guardian = TextEditingController(text: _student.guardianName);
+    final phone = TextEditingController(text: _student.guardianPhone);
+    final address = TextEditingController(text: _student.homeAddress);
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Edit student'),
+          content: Form(
+            key: form,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: name,
+                    decoration: const InputDecoration(
+                      labelText: 'Student name',
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter the student name.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: guardian,
+                    decoration: const InputDecoration(
+                      labelText: 'Parent / guardian',
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a parent or guardian.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Emergency phone',
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a phone number.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: address,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Home address',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!form.currentState!.validate()) return;
+                try {
+                  await context.read<StudentService>().updateStudent(
+                    _student.id,
+                    name: name.text,
+                    guardianName: guardian.text,
+                    guardianPhone: phone.text,
+                    homeAddress: address.text,
+                  );
+                  if (!dialogContext.mounted) return;
+                  setState(() {
+                    _student = Student(
+                      id: _student.id,
+                      classId: _student.classId,
+                      name: name.text.trim(),
+                      guardianName: guardian.text.trim(),
+                      guardianPhone: phone.text.trim(),
+                      homeAddress: address.text.trim(),
+                      status: _student.status,
+                    );
+                  });
+                  final messenger = ScaffoldMessenger.of(dialogContext);
+                  Navigator.pop(dialogContext);
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Student information saved.')),
+                  );
+                } catch (error) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text('Could not save student: $error')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      name.dispose();
+      guardian.dispose();
+      phone.dispose();
+      address.dispose();
+    }
+  }
+
+  Future<void> _copyPhone(BuildContext context, String phone) async {
+    await Clipboard.setData(ClipboardData(text: phone));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Emergency phone copied.')));
+  }
+
+  Widget _picker<T>({
+    required T value,
+    required List<T> options,
+    required String Function(T) label,
+    required ValueChanged<T?> onChanged,
+  }) => DropdownButtonFormField<T>(
+    initialValue: value,
+    isExpanded: true,
+    decoration: const InputDecoration(
+      isDense: true,
+      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+      border: OutlineInputBorder(),
+    ),
+    items: [
+      for (final option in options)
+        DropdownMenuItem(
+          value: option,
+          child: Text(label(option), overflow: TextOverflow.ellipsis),
+        ),
+    ],
+    onChanged: onChanged,
+  );
+}
+
+class _RuleHeading extends StatelessWidget {
+  const _RuleHeading(this.title, {this.semanticHeader = false});
+  final String title;
+  final bool semanticHeader;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Semantics(
+        header: semanticHeader,
+        child: Text(
+          title,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+      const SizedBox(width: 8),
+      const Expanded(child: Divider(color: Colors.black54, height: 1)),
+    ],
+  );
+}
+
+class _InfoText extends StatefulWidget {
+  const _InfoText({
+    required this.label,
+    required this.value,
+    this.semanticsValue,
+    this.onValueTap,
+  });
+  final String label;
+  final String value;
+  final String? semanticsValue;
+  final VoidCallback? onValueTap;
+
+  @override
+  State<_InfoText> createState() => _InfoTextState();
+}
+
+class _InfoTextState extends State<_InfoText> {
+  TapGestureRecognizer? _tapRecognizer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncRecognizer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _InfoText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncRecognizer();
+  }
+
+  void _syncRecognizer() {
+    if (widget.onValueTap == null) {
+      _tapRecognizer?.dispose();
+      _tapRecognizer = null;
+    } else {
+      _tapRecognizer ??= TapGestureRecognizer();
+      _tapRecognizer!.onTap = widget.onValueTap;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tapRecognizer?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = Text.rich(
+      TextSpan(
+        style: const TextStyle(
+          color: Colors.black87,
+          fontSize: 11,
+          height: 1.25,
         ),
         children: [
-          Semantics(
-            header: true,
-            child: Text(student.name, style: text.headlineSmall),
+          TextSpan(
+            text: '${widget.label}: ',
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 4),
-          Text(
-            className,
-            semanticsLabel: 'Class $className',
-            style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+          TextSpan(
+            text: widget.value,
+            recognizer: _tapRecognizer,
+            style: widget.onValueTap == null
+                ? null
+                : const TextStyle(
+                    color: Colors.blue,
+                    decoration: TextDecoration.underline,
+                  ),
           ),
-          const SizedBox(height: AppSpacing.section * 1.5),
-          const SectionHeading('Emergency contact'),
-          InfoLine(
-            label: 'Guardian',
-            value: guardian.isEmpty ? notRecorded : guardian,
+        ],
+      ),
+    );
+    return widget.semanticsValue == null
+        ? shown
+        : Semantics(
+            label: '${widget.label}: ${widget.semanticsValue}',
+            onTap: widget.onValueTap,
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Align(alignment: Alignment.centerLeft, child: shown),
+              ),
+            ),
+          );
+  }
+}
+
+class _CountCard extends StatelessWidget {
+  const _CountCard({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+  final String label;
+  final int count;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      border: Border.all(color: Colors.black54),
+      borderRadius: BorderRadius.circular(3),
+    ),
+    child: Column(
+      children: [
+        Text(label, style: TextStyle(color: color, fontSize: 10)),
+        Text(
+          '$count',
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ],
+    ),
+  );
+}
+
+class _AttendanceRow extends StatelessWidget {
+  const _AttendanceRow({required this.student, required this.register});
+  final Student student;
+  final AttendanceRegister register;
+  @override
+  Widget build(BuildContext context) {
+    final status = register.entries[student.id]!;
+    final color = status == AttendanceStatus.absent
+        ? Colors.red
+        : status == AttendanceStatus.late
+        ? Colors.orange
+        : const Color(0xFF32B84A);
+    final time = register.checkInTimes[student.id];
+    final timeLabel = time == null
+        ? '—'
+        : MaterialLocalizations.of(context)
+              .formatTimeOfDay(TimeOfDay.fromDateTime(time));
+    const monthNames = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final dateLabel =
+        '${register.date.day} ${monthNames[register.date.month - 1]} ${register.date.year}';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFCCCCCC))),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(dateLabel, style: const TextStyle(fontSize: 10)),
           ),
-          InfoLine(
-            label: 'Phone',
-            value: phone.isEmpty ? notRecorded : phone,
-            valueSemantics: phone.isEmpty ? null : spokenDigits(phone),
+          Icon(
+            status == AttendanceStatus.absent
+                ? Icons.cancel
+                : Icons.check_circle,
+            color: color,
+            size: 15,
           ),
+          const SizedBox(width: 3),
+          Expanded(
+            flex: 2,
+            child: Text(
+              status.label,
+              style: TextStyle(color: color, fontSize: 10),
+            ),
+          ),
+          const Icon(Icons.access_time, size: 11),
+          const SizedBox(width: 3),
+          Text(timeLabel, style: const TextStyle(fontSize: 10)),
         ],
       ),
     );

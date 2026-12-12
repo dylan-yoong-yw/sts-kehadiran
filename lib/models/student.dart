@@ -23,6 +23,7 @@ class Student {
     required this.classId,
     this.guardianName = '',
     this.guardianPhone = '',
+    this.homeAddress = '',
     this.status = StudentStatus.active,
     this.updatedAt,
     this.updatedBy,
@@ -35,6 +36,9 @@ class Student {
   /// Parent or guardian to contact about absences (FR-02); may be blank.
   final String guardianName;
   final String guardianPhone;
+
+  /// Student's home address, shown to teachers for follow-up.
+  final String homeAddress;
   final StudentStatus status;
 
   /// When a teacher last added or changed the student in the app; null for
@@ -62,6 +66,7 @@ class Student {
       classId: classId,
       guardianName: data.text('guardianName') ?? '',
       guardianPhone: data.text('guardianPhone') ?? '',
+      homeAddress: data.text('homeAddress') ?? '',
       status: StudentStatus.parse(data['status']),
       updatedAt: data.time('updatedAt'),
       updatedBy: data.text('updatedBy'),
@@ -75,6 +80,7 @@ class Student {
     'classId': classId,
     'guardianName': guardianName,
     'guardianPhone': guardianPhone,
+    'homeAddress': homeAddress,
     'status': status.name,
     'updatedAt': updatedAt,
     'updatedBy': updatedBy,
@@ -88,6 +94,7 @@ class Student {
       other.classId == classId &&
       other.guardianName == guardianName &&
       other.guardianPhone == guardianPhone &&
+      other.homeAddress == homeAddress &&
       other.status == status &&
       other.updatedAt == updatedAt &&
       other.updatedBy == updatedBy;
@@ -99,6 +106,7 @@ class Student {
     classId,
     guardianName,
     guardianPhone,
+    homeAddress,
     status,
     updatedAt,
     updatedBy,
