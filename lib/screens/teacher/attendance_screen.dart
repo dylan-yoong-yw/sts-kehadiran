@@ -543,36 +543,37 @@ class _AbsentStudentsSection extends StatelessWidget {
     );
   }
 
-  Future<void> _showContact(
-    BuildContext context,
-    AbsentStudent student,
-  ) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(student.name, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 16),
-            Text(
-              student.guardianName.isEmpty
-                  ? 'Parent / guardian'
-                  : student.guardianName,
+  Future<void> _showContact(BuildContext context, AbsentStudent student) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  student.name,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  student.guardianName.isEmpty
+                      ? 'Parent / guardian'
+                      : student.guardianName,
+                ),
+                const SizedBox(height: 4),
+                if (student.guardianPhone.isEmpty)
+                  const Text('Emergency phone not recorded')
+                else
+                  CopyablePhoneText(phone: student.guardianPhone),
+              ],
             ),
-            const SizedBox(height: 4),
-              if (student.guardianPhone.isEmpty)
-                const Text('Emergency phone not recorded')
-              else
-                CopyablePhoneText(phone: student.guardianPhone),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 class _AllPresentMessage extends StatelessWidget {

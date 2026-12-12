@@ -60,9 +60,7 @@ void main() {
     'Attendance': AttendanceScreen,
     'Students': StudentsScreen,
   }.entries) {
-    testWidgets('${destination.key} opens and returns Home', (
-      tester,
-    ) async {
+    testWidgets('${destination.key} opens and returns Home', (tester) async {
       await pumpApp(tester, FakeAuthService.signedIn());
       _expectNavigation(tester, 'Home');
       await tester.tap(find.byTooltip(destination.key));

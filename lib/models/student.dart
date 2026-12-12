@@ -36,6 +36,7 @@ class Student {
   /// Parent or guardian to contact about absences (FR-02); may be blank.
   final String guardianName;
   final String guardianPhone;
+
   /// Student's home address, shown to teachers for follow-up.
   final String homeAddress;
   final StudentStatus status;
