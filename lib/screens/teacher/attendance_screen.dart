@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/date_format.dart';
@@ -18,6 +17,7 @@ import '../../services/save_result.dart';
 import '../../services/student_service.dart';
 import '../../services/teacher_exceptions.dart';
 import '../../widgets/attendance_widgets.dart';
+import '../../widgets/copyable_phone_text.dart';
 import '../../widgets/form_error_banner.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/search_picker.dart';
@@ -255,6 +255,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         schoolClass.id,
         _selectedDate,
         _draftMarks,
+        checkInTimes: {
+          for (final entry in _draftMarks.entries)
+            entry.key: _register?.checkInTimes[entry.key] ?? DateTime.now(),
+        },
       );
       if (!mounted) return;
       setState(() {
@@ -560,32 +564,10 @@ class _AbsentStudentsSection extends StatelessWidget {
                   : student.guardianName,
             ),
             const SizedBox(height: 4),
-            Text(
-              student.guardianPhone.isEmpty
-                  ? 'Emergency phone not recorded'
-                  : student.guardianPhone,
-            ),
-            if (student.guardianPhone.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.copy_rounded),
-                  label: const Text('Copy phone number'),
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      ClipboardData(text: student.guardianPhone),
-                    );
-                    if (!context.mounted) return;
-                    final messenger = ScaffoldMessenger.of(context);
-                    Navigator.pop(context);
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('Emergency phone copied.')),
-                    );
-                  },
-                ),
-              ),
-            ],
+              if (student.guardianPhone.isEmpty)
+                const Text('Emergency phone not recorded')
+              else
+                CopyablePhoneText(phone: student.guardianPhone),
           ],
         ),
       ),

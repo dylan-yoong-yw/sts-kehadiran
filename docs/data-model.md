@@ -85,6 +85,7 @@ Do not edit either field by hand in the console without editing the other.
 | `classId`       | string | yes      | The student's current class.             |
 | `guardianName`  | string | yes      | Parent or guardian to contact (FR-02).   |
 | `guardianPhone` | string | yes      | Malaysian number in one form: `+60` and the number without its leading 0, e.g. `"+60123456789"` (typed as `012-345 6789`). Mobiles have 9 or 10 digits after `+60`, landlines 8 or 9. |
+| `homeAddress` | string | no | Student's home address for teacher follow-up; may be blank. |
 | `status`        | string | yes      | `active` or `archived`.                  |
 | `updatedAt`     | timestamp | set by the app | Server time a teacher last added or changed the student in the app. Missing on students entered in the console. |
 | `updatedBy`     | string | set by the app | uid of that teacher. Missing on students entered in the console. |
@@ -93,8 +94,8 @@ Archived students (e.g. who have left the school) are kept so old registers
 still show their names. New registers include only `active` students.
 Students are never deleted from the app; archive them instead.
 
-Teachers add students with an automatic document ID and edit only `name`,
-`guardianName`, `guardianPhone` and `status`. They cannot change
+Teachers add students with an automatic document ID and edit `name`,
+`guardianName`, `guardianPhone`, `homeAddress` and `status`. They cannot change
 `classId`: moving a student to another class is the admin's transfer
 (FR-09). Names are 1 to 100 characters with no surrounding spaces.
 
@@ -115,6 +116,7 @@ Build the ID with `AttendanceRegister.idFor(classId, date)`.
 | `date`        | string (`yyyy-MM-dd`) | yes     | Same as the last part of the document ID. |
 | `teacherId`   | string               | yes      | uid of the teacher who submitted it. |
 | `entries`     | map                  | yes      | `studentId` → `present`, `absent` or `late`. One entry per student marked. |
+| `checkInTimes` | map | yes | `studentId` → check-in timestamp when available. |
 | `status`      | string               | yes      | `submitted` or `processed`. |
 | `submittedAt` | timestamp            | yes      | Server time of the latest submission. |
 | `processedAt` | timestamp or `null`  | yes      | Server time the admin pressed "Done"; `null` while `submitted`. |
@@ -131,8 +133,8 @@ teacher submits ──► submitted ──(admin: Done)──► processed
 
 - **Submit** (teacher): creates the document with `status: submitted`,
   `processedAt: null`, `processedBy: null`, `editedAt: null`.
-- **Resubmit** (teacher, only while `submitted`): changes only `entries`,
-  `submittedAt` and `editedAt` (both set to the server time). A
+- **Resubmit** (teacher, only while `submitted`): changes `entries`,
+  `checkInTimes`, `submittedAt` and `editedAt` (submission/edit times are set to the server time). A
   `processed` register cannot be changed by the teacher; the admin must
   Undo first.
 - **Done** (admin), once the register is keyed into the school system:
@@ -156,6 +158,10 @@ to the teacher.
     "student-1": "present",
     "student-2": "absent",
     "student-3": "late"
+  },
+  "checkInTimes": {
+    "student-1": "<timestamp>",
+    "student-3": "<timestamp>"
   },
   "status": "submitted",
   "submittedAt": "<timestamp>",
@@ -208,8 +214,8 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | ------------ | --------------------------------------------- | --------------------------------------- |
 | `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
 | `classes`    | Read own classes only                         | Read; update only `teacherId` (to `null` or a teacher's uid) |
-| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
-| `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (both server time) | Read; update `status`, `processedAt`, `processedBy` only |
+| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `homeAddress`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
+| `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `checkInTimes`, `submittedAt` and `editedAt` (server time) | Read; update `status`, `processedAt`, `processedBy` only |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
 
 Nobody deletes students or registers from the app. Anything not listed is

@@ -174,6 +174,7 @@ void main() {
           'date': '2026-10-21',
           'teacherId': 'ali',
           'entries': {'b1': 'present', 'b2': 'absent', 'b3': 'late'},
+          'checkInTimes': {},
           'status': 'submitted',
           'submittedAt': 'SERVER_TIME',
           'processedAt': null,
@@ -186,6 +187,7 @@ void main() {
     test('a resubmission changes only entries, submittedAt and editedAt', () {
       expect(resubmitFields(entries: const {'b1': _a}, at: 'SERVER_TIME'), {
         'entries': {'b1': 'absent'},
+        'checkInTimes': {},
         'submittedAt': 'SERVER_TIME',
         'editedAt': 'SERVER_TIME',
       });

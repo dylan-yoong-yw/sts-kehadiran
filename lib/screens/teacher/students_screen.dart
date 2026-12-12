@@ -74,6 +74,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
     final name = TextEditingController(text: student?.name ?? '');
     final guardian = TextEditingController(text: student?.guardianName ?? '');
     final phone = TextEditingController(text: student?.guardianPhone ?? '');
+    final address = TextEditingController(text: student?.homeAddress ?? '');
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -111,6 +112,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       ? 'Enter a phone number.'
                       : null,
                 ),
+                TextFormField(
+                  controller: address,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Home address'),
+                ),
               ],
             ),
           ),
@@ -131,6 +137,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     name: name.text,
                     guardianName: guardian.text,
                     guardianPhone: phone.text,
+                    homeAddress: address.text,
                   );
                 } else {
                   await service.updateStudent(
@@ -138,6 +145,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     name: name.text,
                     guardianName: guardian.text,
                     guardianPhone: phone.text,
+                    homeAddress: address.text,
                   );
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext, true);
@@ -157,6 +165,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
     name.dispose();
     guardian.dispose();
     phone.dispose();
+    address.dispose();
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Student saved.')));

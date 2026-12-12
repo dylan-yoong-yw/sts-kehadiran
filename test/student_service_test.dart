@@ -125,6 +125,7 @@ void main() {
           'classId': '5-bijak',
           'guardianName': 'Abu',
           'guardianPhone': '+60123456789',
+          'homeAddress': '',
           'status': 'active',
           'updatedAt': 'SERVER_TIME',
           'updatedBy': 'ali',
@@ -143,6 +144,7 @@ void main() {
         'name': 'Ali',
         'guardianName': 'Abu',
         'guardianPhone': '+60123456789',
+        'homeAddress': '',
         'updatedAt': 'SERVER_TIME',
         'updatedBy': 'ali',
       });
