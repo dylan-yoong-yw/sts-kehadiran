@@ -88,13 +88,11 @@ Future<void> main() async {
       myClassesService: useFirestore ? FirestoreMyClassesService() : null,
       registerService: useFirestore ? FirestoreRegisterService() : null,
       studentService: useFirestore ? FirestoreStudentService() : null,
-      settingsService: useFirestore ? FirestoreSettingsService() : null, feature/fr-ai-01-gemini
+      settingsService: useFirestore ? FirestoreSettingsService() : null,
       aiClient: useGemini ? GeminiAiClient() : null,
       summaryRepository: useFirestore ? FirestoreSummaryRepository() : null,
-
       // Real phone reminders with sample data too, so FR-07 can be tried.
       reminderService: LocalReminderService(),
-main
     ),
   );
 }
@@ -113,11 +111,9 @@ class MyApp extends StatelessWidget {
     this.registerService,
     this.studentService,
     this.settingsService,
-    feature/fr-ai-01-gemini
     this.aiClient,
     this.summaryRepository,
     this.reminderService,
-    main
   });
 
   final AuthService authService;
@@ -156,7 +152,6 @@ class MyApp extends StatelessWidget {
   /// memory while the app runs when null.
   final SettingsService? settingsService;
 
- feature/fr-ai-01-gemini
   /// The AI that writes monthly summaries (FR-AI-01); when null, a
   /// [FakeAiClient] that writes them on the phone, as in tests.
   final AiClient? aiClient;
@@ -168,7 +163,6 @@ class MyApp extends StatelessWidget {
   /// Class reminders (FR-07); when null, kept in memory and never shown,
   /// as in tests.
   final ReminderService? reminderService;
- main
 
   /// The sample [ClassService]; Firestore services must be given together.
   static InMemoryClassService _sampleClasses(ClassService classes, String of) =>
