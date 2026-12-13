@@ -153,7 +153,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.1"
- feature/fr-ai-01-gemini
   firebase_ai:
     dependency: "direct main"
     description:
@@ -195,7 +194,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
-main
   firebase_auth:
     dependency: "direct main"
     description:
@@ -574,7 +572,6 @@ main
     source: hosted
     version: "1.1.2"
 
-feature/fr-ai-01-gemini
   web_socket:
     dependency: transitive
     description:
@@ -608,7 +605,6 @@ feature/fr-ai-01-gemini
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
-main
 sdks:
   dart: ">=3.13.4 <4.0.0"
   flutter: ">=3.44.0"
