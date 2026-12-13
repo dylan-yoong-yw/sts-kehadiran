@@ -4,6 +4,7 @@ import '../../models/user_profile.dart';
 import '../../widgets/app_navigation_bar.dart';
 import '../shared/profile_screen.dart';
 import 'attendance_screen.dart';
+import 'class_reminder_scope.dart';
 import 'home_tab.dart';
 import 'students_screen.dart';
 import 'timetable_screen.dart';
@@ -36,6 +37,11 @@ class _TeacherShellState extends State<TeacherShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Class reminders run while the teacher is signed in (FR-07).
+    return ClassReminderScope(child: _buildShell(context));
+  }
+
+  Widget _buildShell(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         bottom: false,
