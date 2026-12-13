@@ -15,6 +15,7 @@ import '../../widgets/section_app_bar.dart';
 import '../../widgets/sign_out_button.dart';
 import '../teacher/homeroom_class_screen.dart';
 import 'settings/accessibility_screen.dart';
+import 'settings/class_reminders_screen.dart';
 import 'settings/faq_screen.dart';
 import 'settings/help_screen.dart';
 import 'settings/language_screen.dart';
@@ -39,7 +40,10 @@ class ProfileScreen extends StatelessWidget {
   /// homeroom class, and their Help and FAQs are about admin work.
   static List<String> settingsFor(UserRole role) => [
     PersonalInformationScreen.title,
-    if (role == UserRole.teacher) HomeroomClassScreen.title,
+    if (role == UserRole.teacher) ...[
+      HomeroomClassScreen.title,
+      ClassRemindersScreen.title,
+    ],
     AccessibilityScreen.title,
     LanguageScreen.title,
     HelpScreen.title,
@@ -50,6 +54,7 @@ class ProfileScreen extends StatelessWidget {
   static Widget pageFor(String setting, UserRole role) => switch (setting) {
     PersonalInformationScreen.title => PersonalInformationScreen(role: role),
     HomeroomClassScreen.title => const HomeroomClassScreen(),
+    ClassRemindersScreen.title => const ClassRemindersScreen(),
     AccessibilityScreen.title => const AccessibilityScreen(),
     LanguageScreen.title => const LanguageScreen(),
     HelpScreen.title => HelpScreen(role: role),

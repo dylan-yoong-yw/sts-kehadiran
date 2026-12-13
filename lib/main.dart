@@ -16,7 +16,9 @@ import 'services/auth_service.dart';
 import 'services/class_service.dart';
 import 'services/my_classes_service.dart';
 import 'services/profile_service.dart';
+import 'services/local_reminder_service.dart';
 import 'services/register_service.dart';
+import 'services/reminder_service.dart';
 import 'services/settings_service.dart';
 import 'services/sign_up_service.dart';
 import 'services/student_service.dart';
@@ -46,6 +48,8 @@ Future<void> main() async {
       registerService: useFirestore ? FirestoreRegisterService() : null,
       studentService: useFirestore ? FirestoreStudentService() : null,
       settingsService: useFirestore ? FirestoreSettingsService() : null,
+      // Real phone reminders with sample data too, so FR-07 can be tried.
+      reminderService: LocalReminderService(),
     ),
   );
 }
@@ -64,6 +68,7 @@ class MyApp extends StatelessWidget {
     this.registerService,
     this.studentService,
     this.settingsService,
+    this.reminderService,
   });
 
   final AuthService authService;
@@ -101,6 +106,10 @@ class MyApp extends StatelessWidget {
   /// Each user's app settings (Profile → Accessibility, Language); kept in
   /// memory while the app runs when null.
   final SettingsService? settingsService;
+
+  /// Class reminders (FR-07); when null, kept in memory and never shown,
+  /// as in tests.
+  final ReminderService? reminderService;
 
   /// The sample [ClassService]; Firestore services must be given together.
   static InMemoryClassService _sampleClasses(ClassService classes, String of) =>
@@ -181,6 +190,9 @@ class MyApp extends StatelessWidget {
       ),
       Provider<TimetableService>(
         create: (_) => timetableService ?? MockTimetableService(),
+      ),
+      Provider<ReminderService>(
+        create: (_) => reminderService ?? InMemoryReminderService(),
       ),
       Provider<SignUpService>(
         create: (_) =>
