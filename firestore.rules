@@ -306,6 +306,84 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Saved AI summaries, one per class, month and language:
+    // aiSummaries/{classId}_{yyyy-MM}_{en|ms} (FR-AI-01). The text has
+    // student names put back, so only the class teacher and admins see it.
+    match /aiSummaries/{summaryId} {
+      // The class of {classId}_{yyyy-MM}_{lang}: the ID without its last 11
+      // characters ("_yyyy-MM_xx"). Class IDs may contain "_".
+      function summaryClass() {
+        return summaryId[0:summaryId.size() - 11];
+      }
+
+      // Reading goes by ID, so checking for a saved summary before one
+      // exists is allowed.
+      allow get: if isAdmin() || ownsClass(summaryClass());
+
+      // Saving (or replacing) a checked summary: for an own class, at the
+      // ID made of its class, month and language, with exactly the app's
+      // fields, by the user, now.
+      allow create, update: if (isAdmin() || ownsClass(summaryClass()))
+        && request.resource.data.keys().hasOnly(['classId', 'className',
+             'month', 'language', 'summaryText', 'statsKey', 'generatedBy',
+             'generatedAt'])
+        && request.resource.data.keys().hasAll(['classId', 'month',
+             'language', 'summaryText', 'generatedBy', 'generatedAt'])
+        && request.resource.data.month is string
+        && request.resource.data.month.matches('[0-9]{4}-[0-9]{2}')
+        && request.resource.data.language in ['en', 'ms']
+        && summaryId == request.resource.data.classId + '_'
+             + request.resource.data.month + '_'
+             + request.resource.data.language
+        && request.resource.data.summaryText is string
+        && request.resource.data.summaryText.size() <= 5000
+        && request.resource.data.generatedBy == request.auth.uid
+        && request.resource.data.generatedAt == request.time;
+
+      allow list, delete: if false;
+    }
+
+    // Each user's AI requests per day: aiUsage/{uid}_{yyyy-MM-dd}
+    // (NFR-AI-03: at most 5 a day). Created at 1, then only ever +1.
+    match /aiUsage/{usageId} {
+      allow get: if isOwner(usageId[0:usageId.size() - 11]);
+
+      allow create: if isOwner(request.resource.data.get('uid', null))
+        && request.resource.data.keys().hasOnly(['uid', 'date',
+             'requestCount'])
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && usageId == request.resource.data.uid + '_'
+             + request.resource.data.date
+        && request.resource.data.requestCount == 1;
+
+      allow update: if isOwner(resource.data.get('uid', null))
+        && changedKeys().hasOnly(['requestCount'])
+        && request.resource.data.requestCount
+             == resource.data.requestCount + 1
+        && request.resource.data.requestCount <= 5;
+
+      allow list, delete: if false;
+    }
+
+    // Ratings of AI summaries: aiFeedback/{summaryId}_{uid} (FR-AI-01
+    // feedback buttons). No student data; admins read them to improve the
+    // prompt.
+    match /aiFeedback/{feedbackId} {
+      allow read: if isAdmin();
+
+      allow create, update: if isOwner(request.resource.data.get('uid', null))
+        && request.resource.data.keys().hasOnly(['summaryId', 'uid',
+             'rating', 'createdAt'])
+        && request.resource.data.summaryId is string
+        && feedbackId == request.resource.data.summaryId + '_'
+             + request.auth.uid
+        && request.resource.data.rating in ['up', 'down']
+        && request.resource.data.createdAt == request.time;
+
+      allow delete: if false;
+    }
+
     // Everything else stays denied until it is needed.
   }
 }

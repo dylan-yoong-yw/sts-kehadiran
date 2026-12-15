@@ -9,6 +9,11 @@
   <title>STS Kehadiran</title>
 </head>
 <body>
+  <!-- App Check debug provider (FR-AI-01). The web build is for development
+       only: the browser console prints a debug token to add in the Firebase
+       console (Security > App Check > Manage debug tokens). Never ship this
+       in a production web build. -->
+  <script>self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;</script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
