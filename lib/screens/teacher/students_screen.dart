@@ -71,10 +71,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
     final schoolClass = _selected;
     if (schoolClass == null) return;
     final form = GlobalKey<FormState>();
-    final name = TextEditingController(text: student?.name ?? '');
-    final guardian = TextEditingController(text: student?.guardianName ?? '');
-    final phone = TextEditingController(text: student?.guardianPhone ?? '');
-    final address = TextEditingController(text: student?.homeAddress ?? '');
+    var name = student?.name ?? '';
+    var guardian = student?.guardianName ?? '';
+    var phone = student?.guardianPhone ?? '';
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -86,14 +85,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
-                  controller: name,
+                  initialValue: name,
+                  onChanged: (value) => name = value,
                   decoration: const InputDecoration(labelText: 'Student name'),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Enter the student name.'
                       : null,
                 ),
                 TextFormField(
-                  controller: guardian,
+                  initialValue: guardian,
+                  onChanged: (value) => guardian = value,
                   decoration: const InputDecoration(
                     labelText: 'Parent / guardian',
                   ),
@@ -102,7 +103,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       : null,
                 ),
                 TextFormField(
-                  controller: phone,
+                  initialValue: phone,
+                  onChanged: (value) => phone = value,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
                     labelText: 'Emergency phone',
@@ -111,11 +113,6 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Enter a phone number.'
                       : null,
-                ),
-                TextFormField(
-                  controller: address,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Home address'),
                 ),
               ],
             ),
@@ -134,18 +131,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 if (student == null) {
                   await service.addStudent(
                     schoolClass.id,
-                    name: name.text,
-                    guardianName: guardian.text,
-                    guardianPhone: phone.text,
-                    homeAddress: address.text,
+                    name: name,
+                    guardianName: guardian,
+                    guardianPhone: phone,
                   );
                 } else {
                   await service.updateStudent(
                     student.id,
-                    name: name.text,
-                    guardianName: guardian.text,
-                    guardianPhone: phone.text,
-                    homeAddress: address.text,
+                    name: name,
+                    guardianName: guardian,
+                    guardianPhone: phone,
                   );
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext, true);
@@ -162,10 +157,6 @@ class _StudentsScreenState extends State<StudentsScreen> {
         ],
       ),
     );
-    name.dispose();
-    guardian.dispose();
-    phone.dispose();
-    address.dispose();
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Student saved.')));
@@ -337,6 +328,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     builder: (_) => StudentDetailsScreen(
                       student: student,
                       className: schoolClass.name,
+                      canEdit: true,
                     ),
                   ),
                 ),

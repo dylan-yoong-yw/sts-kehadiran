@@ -43,7 +43,6 @@ StudentDetails checkStudentDetails({
 Map<String, Object> newStudentFields({
   required String classId,
   required StudentDetails details,
-  String homeAddress = '',
   required String uid,
   required Object at,
 }) => {
@@ -51,7 +50,6 @@ Map<String, Object> newStudentFields({
   'classId': classId,
   'guardianName': details.guardianName,
   'guardianPhone': details.guardianPhone,
-  'homeAddress': homeAddress.trim(),
   'status': StudentStatus.active.name,
   'updatedAt': at,
   'updatedBy': uid,
@@ -61,14 +59,12 @@ Map<String, Object> newStudentFields({
 /// another class is the admin's transfer (FR-09).
 Map<String, Object> studentDetailsUpdate({
   required StudentDetails details,
-  String homeAddress = '',
   required String uid,
   required Object at,
 }) => {
   'name': details.name,
   'guardianName': details.guardianName,
   'guardianPhone': details.guardianPhone,
-  'homeAddress': homeAddress.trim(),
   'updatedAt': at,
   'updatedBy': uid,
 };
@@ -105,7 +101,6 @@ abstract class StudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
-    String homeAddress = '',
   });
 
   /// Changes a student's name and guardian. Throws a
@@ -116,7 +111,6 @@ abstract class StudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
-    String homeAddress = '',
   });
 
   /// Marks the student as having left: hidden from new registers but kept.
@@ -226,7 +220,6 @@ class FirestoreStudentService implements StudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
-    String homeAddress = '',
   }) async {
     final details = checkStudentDetails(
       name: name,
@@ -242,7 +235,6 @@ class FirestoreStudentService implements StudentService {
         newStudentFields(
           classId: classId,
           details: details,
-          homeAddress: homeAddress,
           uid: uid,
           at: FieldValue.serverTimestamp(),
         ),
@@ -258,7 +250,6 @@ class FirestoreStudentService implements StudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
-    String homeAddress = '',
   }) async {
     final details = checkStudentDetails(
       name: name,
@@ -271,7 +262,6 @@ class FirestoreStudentService implements StudentService {
       ref.update(
         studentDetailsUpdate(
           details: details,
-          homeAddress: homeAddress,
           uid: uid,
           at: FieldValue.serverTimestamp(),
         ),
@@ -352,7 +342,6 @@ class InMemoryStudentService implements StudentService {
   Student _with(
     Student student, {
     StudentDetails? details,
-    String? homeAddress,
     StudentStatus? status,
     required String uid,
   }) => Student(
@@ -361,7 +350,6 @@ class InMemoryStudentService implements StudentService {
     classId: student.classId,
     guardianName: details?.guardianName ?? student.guardianName,
     guardianPhone: details?.guardianPhone ?? student.guardianPhone,
-    homeAddress: homeAddress ?? student.homeAddress,
     status: status ?? student.status,
     updatedAt: _now(),
     updatedBy: uid,
@@ -373,7 +361,6 @@ class InMemoryStudentService implements StudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
-    String homeAddress = '',
   }) async {
     final details = checkStudentDetails(
       name: name,
@@ -387,7 +374,6 @@ class InMemoryStudentService implements StudentService {
       _with(
         Student(id: id, name: details.name, classId: classId),
         details: details,
-        homeAddress: homeAddress,
         status: StudentStatus.active,
         uid: uid,
       ),
@@ -401,7 +387,6 @@ class InMemoryStudentService implements StudentService {
     required String name,
     required String guardianName,
     required String guardianPhone,
-    String homeAddress = '',
   }) async {
     final details = checkStudentDetails(
       name: name,
@@ -410,9 +395,7 @@ class InMemoryStudentService implements StudentService {
     );
     final uid = _uid();
     final student = _ownStudent(studentId, uid);
-    classes.putStudent(
-      _with(student, details: details, homeAddress: homeAddress, uid: uid),
-    );
+    classes.putStudent(_with(student, details: details, uid: uid));
     return SaveResult.sent;
   }
 
