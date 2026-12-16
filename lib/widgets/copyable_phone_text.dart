@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 
 /// Displays a phone number that copies itself when tapped.
 class CopyablePhoneText extends StatelessWidget {
-  const CopyablePhoneText({super.key, required this.phone});
+  const CopyablePhoneText({super.key, required this.phone, this.onCopied});
 
   final String phone;
+  final VoidCallback? onCopied;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -17,9 +18,13 @@ class CopyablePhoneText extends StatelessWidget {
         onTap: () async {
           await Clipboard.setData(ClipboardData(text: phone));
           if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Emergency phone copied.')),
-          );
+          if (onCopied case final onCopied?) {
+            onCopied();
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Emergency phone copied.')),
+            );
+          }
         },
         child: Text(
           phone,

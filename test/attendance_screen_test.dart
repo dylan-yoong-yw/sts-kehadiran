@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/core/theme.dart';
@@ -343,6 +344,112 @@ void main() {
 
       final button = tester.widget<FilledButton>(_submitButton);
       expect(button.onPressed, isNull);
+    });
+  });
+
+  group('submitted absent students and guardian contact', () {
+    testWidgets('shows only absent and late students with contact details', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(412, 915));
+      final students = [
+        ..._students.take(1),
+        const Student(
+          id: 's2',
+          name: 'Ivy Tiong',
+          classId: '5-bijak',
+          guardianName: 'Lee Tiong',
+          guardianPhone: '+60123456789',
+        ),
+        const Student(
+          id: 's3',
+          name: 'Muhammad Hafiz bin Abdullah',
+          classId: '5-bijak',
+          guardianName: 'Hafiz Parent',
+          guardianPhone: '+60112223333',
+        ),
+        ..._students.skip(3),
+      ];
+      await _pump(tester, _services(students: students));
+
+      await _tapRow(tester, 's2');
+      await _tapRow(tester, 's2');
+      await _tapRow(tester, 's3');
+      await _tapRow(tester, 's3');
+      await _tapRow(tester, 's3');
+      await tester.ensureVisible(_markRemaining);
+      await tester.tap(_markRemaining);
+      await tester.ensureVisible(_submitButton);
+      await tester.tap(_submitButton);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Absent students'),
+        100,
+        scrollable: find.descendant(
+          of: _scrollView,
+          matching: find.byType(Scrollable),
+        ),
+      );
+
+      expect(find.text('Ivy Tiong'), findsNWidgets(2));
+      expect(find.text('Lee Tiong · +60123456789'), findsOneWidget);
+      expect(find.text('Muhammad Hafiz bin Abdullah'), findsNWidgets(2));
+      expect(find.text('Hafiz Parent · +60112223333'), findsOneWidget);
+      // Present students remain in the attendance roster, but must not be
+      // duplicated in the submitted absent-students follow-up list.
+      expect(find.text('Alvin Jong'), findsOneWidget);
+      expect(find.text('Tan Mei Ling'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ListTile, 'Ivy Tiong'));
+      await tester.pumpAndSettle();
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      await tester.tap(find.byKey(const Key('copyable-phone-number')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(copied, '+60123456789');
+      expect(find.text('Emergency phone copied.'), findsOneWidget);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    testWidgets('shows All present for a submitted all-present register', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(412, 915));
+      final date = _today();
+      final submitted = AttendanceRegister(
+        classId: '5-bijak',
+        className: '5 Bijak',
+        date: date,
+        teacherId: _teacherUid,
+        entries: const {
+          's1': AttendanceStatus.present,
+          's2': AttendanceStatus.present,
+          's3': AttendanceStatus.present,
+          's4': AttendanceStatus.present,
+        },
+        submittedAt: date,
+      );
+      await _pump(tester, _services(registers: [submitted]));
+      await tester.scrollUntilVisible(
+        find.text('Absent students'),
+        100,
+        scrollable: find.descendant(
+          of: _scrollView,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text('All present'), findsOneWidget);
     });
   });
 

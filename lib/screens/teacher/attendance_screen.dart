@@ -257,10 +257,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         schoolClass.id,
         _selectedDate,
         _draftMarks,
-        checkInTimes: {
-          for (final entry in _draftMarks.entries)
-            entry.key: _register?.checkInTimes[entry.key] ?? DateTime.now(),
-        },
       );
       if (!mounted) return;
       setState(() {
@@ -503,7 +499,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       register,
                       activeStudents,
                     ))
-                      if (student.mark == AttendanceStatus.absent) student,
+                      if (student.mark == AttendanceStatus.absent ||
+                          student.mark == AttendanceStatus.late)
+                        student,
                   ],
                 ),
               ],
@@ -566,11 +564,13 @@ class _AbsentStudentsSection extends StatelessWidget {
     );
   }
 
-  Future<void> _showContact(BuildContext context, AbsentStudent student) =>
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
+  Future<void> _showContact(BuildContext parentContext, AbsentStudent student) {
+    var copied = false;
+    return showModalBottomSheet<void>(
+      context: parentContext,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
             child: Column(
@@ -591,12 +591,25 @@ class _AbsentStudentsSection extends StatelessWidget {
                 if (student.guardianPhone.isEmpty)
                   const Text('Emergency phone not recorded')
                 else
-                  CopyablePhoneText(phone: student.guardianPhone),
+                  CopyablePhoneText(
+                    phone: student.guardianPhone,
+                    onCopied: () => setSheetState(() => copied = true),
+                  ),
+                if (copied) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Emergency phone copied.',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.present),
+                  ),
+                ],
               ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _AllPresentMessage extends StatelessWidget {
