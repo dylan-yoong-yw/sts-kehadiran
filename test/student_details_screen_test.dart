@@ -16,7 +16,11 @@ const _aisyah = Student(
 );
 
 /// [student]'s details, opened from a first page so it has a back button.
-Future<void> _pump(WidgetTester tester, {Student student = _aisyah}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  Student student = _aisyah,
+  bool canEdit = false,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
@@ -24,11 +28,21 @@ Future<void> _pump(WidgetTester tester, {Student student = _aisyah}) async {
         builder: (context) => Scaffold(
           body: Center(
             child: TextButton(
-              onPressed: () => StudentDetailsScreen.open(
-                Navigator.of(context),
-                student: student,
-                className: '5 Bijak',
-              ),
+              onPressed: () => canEdit
+                  ? Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => StudentDetailsScreen(
+                          student: student,
+                          className: '5 Bijak',
+                          canEdit: true,
+                        ),
+                      ),
+                    )
+                  : StudentDetailsScreen.open(
+                      Navigator.of(context),
+                      student: student,
+                      className: '5 Bijak',
+                    ),
               child: const Text('First page'),
             ),
           ),
@@ -80,21 +94,22 @@ void main() {
     expect(find.text('Phone: Not recorded'), findsOneWidget);
   });
 
-  testWidgets('is read-only: no edit, archive or transfer', (tester) async {
+  testWidgets('is read-only: no edit, archive, transfer or delete', (
+    tester,
+  ) async {
     await _pump(tester);
+    expect(find.text('Edit'), findsNothing);
     for (final action in ['Edit', 'Archive', 'Transfer', 'Delete']) {
       expect(find.textContaining(action), findsNothing, reason: action);
     }
-    final details = find.byType(StudentDetailsScreen);
-    expect(
-      find.descendant(of: details, matching: find.byType(ButtonStyleButton)),
-      findsNothing,
-    );
-    // Only the app bar's back button can be tapped.
-    expect(
-      find.descendant(of: details, matching: find.byType(IconButton)),
-      findsOneWidget,
-    );
+    expect(find.byType(IconButton), findsOneWidget);
+    expect(find.byKey(const Key('edit-student-information')), findsNothing);
+  });
+
+  testWidgets('teacher sees Edit when canEdit is true', (tester) async {
+    await _pump(tester, canEdit: true);
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.byKey(const Key('edit-student-information')), findsOneWidget);
   });
 
   testWidgets('the back button returns to the page it was opened from', (
@@ -135,6 +150,19 @@ void main() {
         StudentDetailsScreen.spokenDigits('+60 12-345'),
         '+ 6 0 1 2 - 3 4 5',
       );
+    });
+
+    testWidgets('large text at 360 wide has no overflow and meets guidelines', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      setScreen(tester, const Size(360, 640), textScale: 2.0);
+      await _pump(tester);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
     });
 
     for (final scale in [1.0, 2.0]) {

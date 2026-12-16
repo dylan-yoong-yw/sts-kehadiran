@@ -93,7 +93,7 @@ Archived students (e.g. who have left the school) are kept so old registers
 still show their names. New registers include only `active` students.
 Students are never deleted from the app; archive them instead.
 
-Teachers add students with an automatic document ID and edit only `name`,
+Teachers add students with an automatic document ID and edit `name`,
 `guardianName`, `guardianPhone` and `status`. They cannot change
 `classId`: moving a student to another class is the admin's transfer
 (FR-09). Names are 1 to 100 characters with no surrounding spaces.
@@ -131,8 +131,8 @@ teacher submits ──► submitted ──(admin: Done)──► processed
 
 - **Submit** (teacher): creates the document with `status: submitted`,
   `processedAt: null`, `processedBy: null`, `editedAt: null`.
-- **Resubmit** (teacher, only while `submitted`): changes only `entries`,
-  `submittedAt` and `editedAt` (both set to the server time). A
+- **Resubmit** (teacher, only while `submitted`): changes `entries`,
+  `submittedAt` and `editedAt` (submission/edit times are set to the server time). A
   `processed` register cannot be changed by the teacher; the admin must
   Undo first.
 - **Done** (admin), once the register is keyed into the school system:
@@ -254,7 +254,7 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
 | `classes`    | Read own classes only                         | Read; update only `teacherId` (to `null` or a teacher's uid) |
 | `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
-| `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (both server time) | Read; update `status`, `processedAt`, `processedBy` only |
+| `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (server time) | Read; update `status`, `processedAt`, `processedBy` only |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
 | `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | Same, for any class |
 | `aiUsage` | Own only: read by ID; create at `{uid}_{date}` with `requestCount` 1; update only `requestCount`, by +1, up to 5 | Same as teacher |

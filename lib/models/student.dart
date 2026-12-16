@@ -35,6 +35,7 @@ class Student {
   /// Parent or guardian to contact about absences (FR-02); may be blank.
   final String guardianName;
   final String guardianPhone;
+
   final StudentStatus status;
 
   /// When a teacher last added or changed the student in the app; null for

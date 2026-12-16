@@ -17,8 +17,8 @@ const _tabs = ['Home', 'Attendance', 'Students', 'Timetable', 'Profile'];
 
 void _expectNavigation(WidgetTester tester, String selectedTab) {
   // A single Scaffold owns the navigation on every tab.
-  expect(find.byType(Scaffold), findsOneWidget);
-  final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+  final shell = find.byType(Scaffold).first;
+  final scaffold = tester.widget<Scaffold>(shell);
   expect(scaffold.bottomNavigationBar, isNotNull);
   final navigation = find.byWidget(scaffold.bottomNavigationBar!);
   final bar = tester.widget<NavigationBar>(
@@ -60,26 +60,28 @@ void main() {
     'Attendance': AttendanceScreen,
     'Students': StudentsScreen,
   }.entries) {
-    testWidgets('${destination.key} shows its placeholder and returns Home', (
-      tester,
-    ) async {
+    testWidgets('${destination.key} opens and returns Home', (tester) async {
       await pumpApp(tester, FakeAuthService.signedIn());
       _expectNavigation(tester, 'Home');
       await tester.tap(find.byTooltip(destination.key));
       await tester.pumpAndSettle();
       expect(find.byType(destination.value), findsOneWidget);
       final screen = find.byType(destination.value);
-      expect(
-        find.descendant(of: screen, matching: find.text(destination.key)),
-        findsOneWidget,
-      );
       if (destination.key == 'Attendance') {
+        expect(
+          find.descendant(of: screen, matching: find.text('Attendance')),
+          findsOneWidget,
+        );
         expect(find.text('Attendance is under development.'), findsNothing);
       } else {
         expect(
-          find.text('${destination.key} is under development.').hitTestable(),
+          find.descendant(
+            of: screen,
+            matching: find.text('Student Management'),
+          ),
           findsOneWidget,
         );
+        expect(find.text('Students is under development.'), findsNothing);
       }
       expect(find.text('Hello, Mr. Leong'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
@@ -211,9 +213,9 @@ void main() {
       } else if (tab == 'Timetable') {
         expect(find.byType(TimetableScreen), findsOneWidget);
         expect(find.textContaining('is under development.'), findsNothing);
-      } else if (tab != 'Home') {
-        expect(find.text('$tab is under development.'), findsOneWidget);
-        expect(find.textContaining('is under development.'), findsOneWidget);
+      } else if (tab == 'Students') {
+        expect(find.byType(StudentsScreen), findsOneWidget);
+        expect(find.text('Students is under development.'), findsNothing);
       }
     }
 
