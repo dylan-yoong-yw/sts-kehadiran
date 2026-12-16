@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:sts_kehadiran/core/theme.dart';
+import 'package:sts_kehadiran/models/school_class.dart';
+import 'package:sts_kehadiran/screens/teacher/students_screen.dart';
+import 'package:sts_kehadiran/services/my_classes_service.dart';
+import 'package:sts_kehadiran/services/student_service.dart';
+
+import 'fakes/fake_class_service.dart';
+import 'fakes/fake_my_classes_service.dart';
+import 'fakes/fake_student_service.dart';
+import 'helpers/admin_test_app.dart';
+
+const _teacher = 'teacher-test';
+const _schoolClass = SchoolClass(
+  id: 'class-1',
+  name: '4 Cerdik',
+  teacherId: _teacher,
+);
+
+Future<(FakeClassService, FakeStudentService)> _pump(
+  WidgetTester tester,
+) async {
+  final classes = FakeClassService(classes: const [_schoolClass]);
+  final students = FakeStudentService(
+    classes: classes,
+    currentUid: () => _teacher,
+  );
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<MyClassesService>.value(
+          value: FakeMyClassesService(
+            classes: classes,
+            currentUid: () => _teacher,
+          ),
+        ),
+        Provider<StudentService>.value(value: students),
+      ],
+      child: MaterialApp(theme: AppTheme.light(), home: const StudentsScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (classes, students);
+}
+
+void main() {
+  setUpAll(loadTestFont);
+
+  testWidgets('rejects a blank student name', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.text('Add student'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(1), 'Parent Name');
+    await tester.enterText(find.byType(TextFormField).at(2), '012-345 6789');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter the student name.'), findsOneWidget);
+  });
+
+  testWidgets('normalizes the emergency phone when a student is saved', (
+    tester,
+  ) async {
+    final (classes, _) = await _pump(tester);
+    await tester.tap(find.text('Add student'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'New Student');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Parent Name');
+    await tester.enterText(find.byType(TextFormField).at(2), '012-345 6789');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(classes.student('new-student-1')?.guardianPhone, '+60123456789');
+  });
+}
