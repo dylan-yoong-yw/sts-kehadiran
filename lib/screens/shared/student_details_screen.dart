@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme.dart';
 import '../../models/attendance_register.dart';
 import '../../models/attendance_status.dart';
 import '../../models/student.dart';
@@ -16,10 +17,12 @@ class StudentDetailsScreen extends StatefulWidget {
     super.key,
     required this.student,
     required this.className,
+    this.canEdit = false,
   });
 
   final Student student;
   final String className;
+  final bool canEdit;
 
   static const notRecorded = 'Not recorded';
 
@@ -88,7 +91,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
   Widget build(BuildContext context) {
     final student = _student;
     final phone = student.guardianPhone.trim();
-    final address = student.homeAddress.trim();
     final months = const [
       'January',
       'February',
@@ -121,12 +123,12 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                     width: 92,
                     height: 92,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.black54),
+                      border: Border.all(color: AppColors.divider),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_outline,
                       size: 54,
-                      color: Colors.black45,
+                      color: AppColors.navyMuted,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -139,17 +141,14 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                           header: true,
                           child: Text(
                             student.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           widget.className,
                           semanticsLabel: 'Class ${widget.className}',
-                          style: const TextStyle(fontSize: 13),
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
                     ),
@@ -162,12 +161,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                 semanticHeader: true,
               ),
               const SizedBox(height: 4),
-              _InfoText(
-                label: 'Home Address',
-                value: address.isEmpty
-                    ? StudentDetailsScreen.notRecorded
-                    : address,
-              ),
               const SizedBox(height: 6),
               const _RuleHeading('Emergency contact', semanticHeader: true),
               const SizedBox(height: 4),
@@ -188,51 +181,65 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                     ? null
                     : StudentDetailsScreen.spokenDigits(phone),
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    key: const Key('edit-student-information'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF39E34F),
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(3),
-                        side: const BorderSide(color: Colors.black),
+              if (widget.canEdit) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      key: const Key('edit-student-information'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.present,
+                        foregroundColor: Theme.of(context)
+                            .colorScheme
+                            .onPrimary,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(3),
+                          side: BorderSide(color: AppColors.present),
+                        ),
                       ),
+                      onPressed: _editStudent,
+                      child: const Text('Edit'),
                     ),
-                    onPressed: _editStudent,
-                    child: const Text('Edit'),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               const _RuleHeading('Attendance Record'),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _picker<int>(
-                      value: _month,
-                      options: [for (var m = 1; m <= 12; m++) m],
-                      label: (m) => months[m - 1],
-                      onChanged: _selectMonth,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 112,
-                    child: _picker<int>(
-                      value: _year,
-                      options: years,
-                      label: (y) => '$y',
-                      onChanged: _selectYear,
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final monthPicker = _picker<int>(
+                    value: _month,
+                    options: [for (var m = 1; m <= 12; m++) m],
+                    label: (m) => months[m - 1],
+                    onChanged: _selectMonth,
+                  );
+                  final yearPicker = _picker<int>(
+                    value: _year,
+                    options: years,
+                    label: (y) => '$y',
+                    onChanged: _selectYear,
+                  );
+                  if (constraints.maxWidth < 400) {
+                    return Column(
+                      children: [
+                        monthPicker,
+                        const SizedBox(height: 8),
+                        yearPicker,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: monthPicker),
+                      const SizedBox(width: 8),
+                      SizedBox(width: 112, child: yearPicker),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 10),
               StreamBuilder<List<AttendanceRegister>>(
@@ -267,32 +274,40 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _CountCard(
-                              label: 'Days Present',
-                              count: present,
-                              color: const Color(0xFF39B54A),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _CountCard(
-                              label: 'Days Absent',
-                              count: absent,
-                              color: Colors.red,
-                            ),
-                          ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final presentCard = _CountCard(
+                            label: 'Days Present',
+                            count: present,
+                            color: AppColors.present,
+                          );
+                          final absentCard = _CountCard(
+                            label: 'Days Absent',
+                            count: absent,
+                            color: AppColors.absent,
+                          );
+                          if (constraints.maxWidth < 400) {
+                            return Column(
+                              children: [
+                                presentCard,
+                                const SizedBox(height: 8),
+                                absentCard,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: presentCard),
+                              const SizedBox(width: 12),
+                              Expanded(child: absentCard),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Recent Attendance Log',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                       const SizedBox(height: 4),
                       if (rows.isEmpty)
@@ -318,7 +333,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
     final name = TextEditingController(text: _student.name);
     final guardian = TextEditingController(text: _student.guardianName);
     final phone = TextEditingController(text: _student.guardianPhone);
-    final address = TextEditingController(text: _student.homeAddress);
     try {
       await showDialog<void>(
         context: context,
@@ -360,14 +374,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                         ? 'Enter a phone number.'
                         : null,
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: address,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Home address',
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -386,7 +392,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                     name: name.text,
                     guardianName: guardian.text,
                     guardianPhone: phone.text,
-                    homeAddress: address.text,
                   );
                   if (!dialogContext.mounted) return;
                   setState(() {
@@ -396,7 +401,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                       name: name.text.trim(),
                       guardianName: guardian.text.trim(),
                       guardianPhone: phone.text.trim(),
-                      homeAddress: address.text.trim(),
                       status: _student.status,
                     );
                   });
@@ -422,7 +426,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
       name.dispose();
       guardian.dispose();
       phone.dispose();
-      address.dispose();
     }
   }
 
@@ -464,15 +467,14 @@ class _RuleHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Semantics(
-        header: semanticHeader,
-        child: Text(
-          title,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      Flexible(
+        child: Semantics(
+          header: semanticHeader,
+          child: Text(title, style: Theme.of(context).textTheme.labelLarge),
         ),
       ),
       const SizedBox(width: 8),
-      const Expanded(child: Divider(color: Colors.black54, height: 1)),
+      Expanded(child: Divider(color: AppColors.divider, height: 1)),
     ],
   );
 }
@@ -528,23 +530,20 @@ class _InfoTextState extends State<_InfoText> {
   Widget build(BuildContext context) {
     final shown = Text.rich(
       TextSpan(
-        style: const TextStyle(
-          color: Colors.black87,
-          fontSize: 11,
-          height: 1.25,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium,
         children: [
           TextSpan(
             text: '${widget.label}: ',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
           TextSpan(
             text: widget.value,
             recognizer: _tapRecognizer,
             style: widget.onValueTap == null
                 ? null
-                : const TextStyle(
-                    color: Colors.blue,
+                : TextStyle(
+                    color: AppColors.blue,
                     decoration: TextDecoration.underline,
                   ),
           ),
@@ -579,16 +578,17 @@ class _CountCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 10),
     decoration: BoxDecoration(
-      border: Border.all(color: Colors.black54),
+      border: Border.all(color: AppColors.divider),
       borderRadius: BorderRadius.circular(3),
     ),
     child: Column(
       children: [
-        Text(label, style: TextStyle(color: color, fontSize: 10)),
         Text(
-          '$count',
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          label,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
         ),
+        Text('$count', style: Theme.of(context).textTheme.titleMedium),
       ],
     ),
   );
@@ -602,15 +602,10 @@ class _AttendanceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = register.entries[student.id]!;
     final color = status == AttendanceStatus.absent
-        ? Colors.red
+        ? AppColors.absent
         : status == AttendanceStatus.late
-        ? Colors.orange
-        : const Color(0xFF32B84A);
-    final time = register.checkInTimes[student.id];
-    final timeLabel = time == null
-        ? '—'
-        : MaterialLocalizations.of(context)
-              .formatTimeOfDay(TimeOfDay.fromDateTime(time));
+        ? AppColors.late
+        : AppColors.present;
     const monthNames = [
       'January',
       'February',
@@ -629,33 +624,36 @@ class _AttendanceRow extends StatelessWidget {
         '${register.date.day} ${monthNames[register.date.month - 1]} ${register.date.year}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 7),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFCCCCCC))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
       ),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Expanded(
-            flex: 5,
-            child: Text(dateLabel, style: const TextStyle(fontSize: 10)),
+          Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                status == AttendanceStatus.absent
+                    ? Icons.cancel
+                    : status == AttendanceStatus.late
+                    ? Icons.schedule
+                    : Icons.check_circle,
+                color: color,
+                size: 18,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                status.label,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: color, fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
-          Icon(
-            status == AttendanceStatus.absent
-                ? Icons.cancel
-                : Icons.check_circle,
-            color: color,
-            size: 15,
-          ),
-          const SizedBox(width: 3),
-          Expanded(
-            flex: 2,
-            child: Text(
-              status.label,
-              style: TextStyle(color: color, fontSize: 10),
-            ),
-          ),
-          const Icon(Icons.access_time, size: 11),
-          const SizedBox(width: 3),
-          Text(timeLabel, style: const TextStyle(fontSize: 10)),
         ],
       ),
     );
