@@ -307,12 +307,7 @@ class FirestoreRegisterService implements RegisterService {
               at: at,
             ),
           )
-        : ref.update(
-            resubmitFields(
-              entries: entries,
-              at: at,
-            ),
-          );
+        : ref.update(resubmitFields(entries: entries, at: at));
     return sendOrQueue(write, wait: sendWait);
   }
 }
@@ -378,10 +373,7 @@ class InMemoryRegisterService implements RegisterService {
       existing: existing,
     );
     attendance.put(
-      existing?.resubmitted(
-            entries: entries,
-            at: now,
-          ) ??
+      existing?.resubmitted(entries: entries, at: now) ??
           AttendanceRegister(
             classId: classId,
             className: schoolClass!.name,
