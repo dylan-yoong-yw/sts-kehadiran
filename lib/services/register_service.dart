@@ -20,7 +20,6 @@ Map<String, Object?> newRegisterFields({
   required DateTime date,
   required String teacherId,
   required Map<String, AttendanceStatus> entries,
-  Map<String, DateTime> checkInTimes = const {},
   required Object at,
 }) => {
   'classId': classId,
@@ -28,7 +27,6 @@ Map<String, Object?> newRegisterFields({
   'date': AttendanceRegister.dateKey(date),
   'teacherId': teacherId,
   'entries': {for (final e in entries.entries) e.key: e.value.name},
-  'checkInTimes': checkInTimes,
   'status': RegisterStatus.submitted.name,
   'submittedAt': at,
   'processedAt': null,
@@ -40,11 +38,9 @@ Map<String, Object?> newRegisterFields({
 /// "submitted" (FR-03 edit rule). Firestore rules allow only these.
 Map<String, Object> resubmitFields({
   required Map<String, AttendanceStatus> entries,
-  Map<String, DateTime> checkInTimes = const {},
   required Object at,
 }) => {
   'entries': {for (final e in entries.entries) e.key: e.value.name},
-  'checkInTimes': checkInTimes,
   'submittedAt': at,
   'editedAt': at,
 };
@@ -144,9 +140,8 @@ abstract class RegisterService {
   Future<SaveResult> submitRegister(
     String classId,
     DateTime date,
-    Map<String, AttendanceStatus> entries, {
-    Map<String, DateTime> checkInTimes = const {},
-  });
+    Map<String, AttendanceStatus> entries,
+  );
 }
 
 /// First and last `yyyy-MM-dd` of [month]'s month.
@@ -264,9 +259,8 @@ class FirestoreRegisterService implements RegisterService {
   Future<SaveResult> submitRegister(
     String classId,
     DateTime date,
-    Map<String, AttendanceStatus> entries, {
-    Map<String, DateTime> checkInTimes = const {},
-  }) async {
+    Map<String, AttendanceStatus> entries,
+  ) async {
     final uid = _uid();
     // No transaction: transactions fail offline, and a submission made
     // without internet must still be saved (NFR-SUS-03). The fixed
@@ -310,14 +304,12 @@ class FirestoreRegisterService implements RegisterService {
               date: date,
               teacherId: uid,
               entries: entries,
-              checkInTimes: checkInTimes,
               at: at,
             ),
           )
         : ref.update(
             resubmitFields(
               entries: entries,
-              checkInTimes: checkInTimes,
               at: at,
             ),
           );
@@ -369,9 +361,8 @@ class InMemoryRegisterService implements RegisterService {
   Future<SaveResult> submitRegister(
     String classId,
     DateTime date,
-    Map<String, AttendanceStatus> entries, {
-    Map<String, DateTime> checkInTimes = const {},
-  }) async {
+    Map<String, AttendanceStatus> entries,
+  ) async {
     final uid = _uid();
     final now = _now();
     final schoolClass = classes[classId];
@@ -389,7 +380,6 @@ class InMemoryRegisterService implements RegisterService {
     attendance.put(
       existing?.resubmitted(
             entries: entries,
-            checkInTimes: checkInTimes,
             at: now,
           ) ??
           AttendanceRegister(
@@ -398,7 +388,6 @@ class InMemoryRegisterService implements RegisterService {
             date: date,
             teacherId: uid,
             entries: Map.unmodifiable(entries),
-            checkInTimes: Map.unmodifiable(checkInTimes),
             submittedAt: now,
           ),
     );

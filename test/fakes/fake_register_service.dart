@@ -60,18 +60,12 @@ class FakeRegisterService extends InMemoryRegisterService {
   Future<SaveResult> submitRegister(
     String classId,
     DateTime date,
-    Map<String, AttendanceStatus> entries, {
-    Map<String, DateTime> checkInTimes = const {},
-  }) async {
+    Map<String, AttendanceStatus> entries,
+  ) async {
     await writeGate?.future;
     final error = writeError;
     if (error != null) throw error;
-    final result = await super.submitRegister(
-      classId,
-      date,
-      entries,
-      checkInTimes: checkInTimes,
-    );
+    final result = await super.submitRegister(classId, date, entries);
     submissions.add((classId, AttendanceRegister.dateKey(date), entries));
     return offline ? SaveResult.queued : result;
   }

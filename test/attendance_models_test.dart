@@ -174,7 +174,6 @@ void main() {
           's3': 'late',
           's4': 'present',
         },
-        'checkInTimes': {},
         'status': 'submitted',
         'submittedAt': _submitted,
         'processedAt': null,
