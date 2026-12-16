@@ -18,6 +18,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   query,
   serverTimestamp,
   setDoc,
@@ -472,5 +473,93 @@ describe('class access by role', () => {
     await assertFails(getDoc(doc(db, 'classes/5-mesra')));
     await assertFails(getDocs(query(collection(db, 'students'), where('classId', '==', '5-mesra'))));
     await assertFails(getDocs(collection(db, 'students')));
+  });
+});
+
+describe('AI summaries, usage and feedback (FR-AI-01, NFR-AI-03)', () => {
+  const summary = (classId, uid, changes = {}) => ({
+    classId,
+    className: classId,
+    month: '2026-10',
+    language: 'en',
+    summaryText: 'In October 2026, the attendance rate of 5 Bijak was 92.4%.',
+    statsKey: '1a2b3c4d',
+    generatedBy: uid,
+    generatedAt: serverTimestamp(),
+    ...changes,
+  });
+  const summaryDoc = (db, id) => doc(db, `aiSummaries/${id}`);
+
+  test('own class: save and read a summary', async () => {
+    const db = as('ali');
+    await assertSucceeds(setDoc(summaryDoc(db, '5-bijak_2026-10_en'), summary('5-bijak', 'ali')));
+    await assertSucceeds(getDoc(summaryDoc(db, '5-bijak_2026-10_en')));
+  });
+
+  test('checking for a summary not saved yet is allowed', () =>
+    assertSucceeds(getDoc(summaryDoc(as('ali'), 'form_5_2026-10_ms'))));
+
+  test("another teacher's class is denied", async () => {
+    await assertFails(setDoc(summaryDoc(as('ali'), '5-mesra_2026-10_en'), summary('5-mesra', 'ali')));
+    await assertFails(getDoc(summaryDoc(as('ali'), '5-mesra_2026-10_en')));
+  });
+
+  test('admins may save and read any class', () =>
+    assertSucceeds(setDoc(summaryDoc(as('admin'), '5-mesra_2026-10_en'), summary('5-mesra', 'admin'))));
+
+  test('a summary must match its ID, be by the user and saved now', async () => {
+    const save = (id, changes) => setDoc(summaryDoc(as('ali'), id), summary('5-bijak', 'ali', changes));
+    await assertFails(save('5-bijak_2026-11_en', {}));
+    await assertFails(save('5-bijak_2026-10_zh', { language: 'zh' }));
+    await assertFails(save('5-bijak_2026-10_en', { generatedBy: 'tan' }));
+    await assertFails(save('5-bijak_2026-10_en', { generatedAt: Timestamp.now() }));
+    await assertFails(save('5-bijak_2026-10_en', { studentNames: ['Aisyah'] }));
+  });
+
+  test('summaries cannot be listed or deleted', async () => {
+    await assertFails(getDocs(collection(as('ali'), 'aiSummaries')));
+    await assertFails(deleteDoc(summaryDoc(as('admin'), '5-bijak_2026-10_en')));
+  });
+
+  const usageDoc = (db, id) => doc(db, `aiUsage/${id}`);
+
+  test('daily usage: created at 1, then +1 at a time up to 5', async () => {
+    const db = as('ali');
+    const usage = usageDoc(db, 'ali_2026-10-21');
+    await assertFails(setDoc(usage, { uid: 'ali', date: '2026-10-21', requestCount: 0 }));
+    await assertSucceeds(setDoc(usage, { uid: 'ali', date: '2026-10-21', requestCount: 1 }));
+    for (let count = 2; count <= 5; count++) {
+      await assertSucceeds(updateDoc(usage, { requestCount: increment(1) }));
+    }
+    await assertFails(updateDoc(usage, { requestCount: increment(1) }));
+    await assertSucceeds(getDoc(usage));
+  });
+
+  test('usage cannot be reset, skipped or written for someone else', async () => {
+    const db = as('ali');
+    const usage = usageDoc(db, 'ali_2026-10-21');
+    await assertSucceeds(setDoc(usage, { uid: 'ali', date: '2026-10-21', requestCount: 1 }));
+    await assertFails(updateDoc(usage, { requestCount: 0 }));
+    await assertFails(updateDoc(usage, { requestCount: 3 }));
+    await assertFails(deleteDoc(usage));
+    await assertFails(setDoc(usageDoc(db, 'tan_2026-10-21'), { uid: 'tan', date: '2026-10-21', requestCount: 1 }));
+    await assertFails(getDoc(usageDoc(as('tan'), 'ali_2026-10-21')));
+  });
+
+  const feedbackDoc = (db, id) => doc(db, `aiFeedback/${id}`);
+  const rating = (uid, value) => ({
+    summaryId: '5-bijak_2026-10_en',
+    uid,
+    rating: value,
+    createdAt: serverTimestamp(),
+  });
+
+  test('feedback: own rating only; admins read it', async () => {
+    await assertSucceeds(setDoc(feedbackDoc(as('ali'), '5-bijak_2026-10_en_ali'), rating('ali', 'up')));
+    await assertSucceeds(setDoc(feedbackDoc(as('ali'), '5-bijak_2026-10_en_ali'), rating('ali', 'down')));
+    await assertFails(setDoc(feedbackDoc(as('ali'), '5-bijak_2026-10_en_tan'), rating('tan', 'up')));
+    await assertFails(setDoc(feedbackDoc(as('ali'), '5-bijak_2026-10_en_ali'), rating('ali', 'meh')));
+    await assertFails(getDoc(feedbackDoc(as('ali'), '5-bijak_2026-10_en_ali')));
+    await assertSucceeds(getDoc(feedbackDoc(as('admin'), '5-bijak_2026-10_en_ali')));
   });
 });
