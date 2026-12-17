@@ -1,6 +1,7 @@
-// Firestore security rules tests for the teacher side (FR-02, FR-03) and a
-// regression check of the admin side. Runs in the Firestore emulator; see
-// README.md. Not part of Flutter CI.
+// Firestore security rules tests for the teacher side (FR-02, FR-03), the
+// admin's classes and students (FR-02) and a regression check of the rest
+// of the admin side. Runs in the Firestore emulator; see README.md. Not part
+// of Flutter CI.
 
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -370,6 +371,130 @@ describe('admin rules are unchanged', () => {
   test('a teacher still reads only their own profile', async () => {
     await assertSucceeds(getDoc(doc(as('ali'), 'users/ali')));
     await assertFails(getDoc(doc(as('ali'), 'users/tan')));
+  });
+});
+
+// Manage Classes (FR-02, admin side): admins add classes with no class
+// teacher and rename them; nobody deletes them.
+describe('admin: classes', () => {
+  const newClass = (changes = {}) => ({ name: '6 Gemilang', teacherId: null, ...changes });
+
+  test('an admin adds a class with no class teacher', () =>
+    assertSucceeds(setDoc(doc(as('admin'), 'classes/new1'), newClass())));
+
+  test('teachers and signed-out users cannot add a class', async () => {
+    await assertFails(setDoc(doc(as('ali'), 'classes/new1'), newClass()));
+    await assertFails(setDoc(doc(as('lee'), 'classes/new1'), newClass()));
+    await assertFails(setDoc(doc(anon(), 'classes/new1'), newClass()));
+  });
+
+  test('a new class must be exactly a valid name and no teacher', async () => {
+    const add = (data) => setDoc(doc(as('admin'), 'classes/new1'), data);
+    await assertFails(add(newClass({ extra: true })));
+    await assertFails(add({ name: '6 Gemilang' }));
+    await assertFails(add(newClass({ name: 'A' })));
+    await assertFails(add(newClass({ name: 'x'.repeat(31) })));
+    await assertFails(add(newClass({ name: ' 6 Gemilang ' })));
+    await assertFails(add(newClass({ name: 6 })));
+    await assertFails(add(newClass({ teacherId: 'ali' })));
+    // The limits themselves are allowed.
+    await assertSucceeds(add(newClass({ name: '6A' })));
+    await assertSucceeds(setDoc(doc(as('admin'), 'classes/new2'), newClass({ name: 'x'.repeat(30) })));
+  });
+
+  test('an admin renames a class, assigned or not', async () => {
+    const db = as('admin');
+    await assertSucceeds(updateDoc(doc(db, 'classes/5-bijak'), { name: '5 Bestari' }));
+    await assertSucceeds(updateDoc(doc(db, 'classes/1-amanah'), { name: '1 Amanah Baru' }));
+  });
+
+  test('a rename changes only a valid name', async () => {
+    const ref = doc(as('admin'), 'classes/5-bijak');
+    await assertFails(updateDoc(ref, { name: 'B' }));
+    await assertFails(updateDoc(ref, { name: '5 Bestari ' }));
+    await assertFails(updateDoc(ref, { name: 'x'.repeat(31) }));
+    await assertFails(updateDoc(ref, { name: '5 Bestari', teacherId: 'tan' }));
+    await assertFails(updateDoc(ref, { name: '5 Bestari', extra: 1 }));
+    await assertFails(updateDoc(ref, { extra: 1 }));
+  });
+
+  test('a teacher cannot rename a class, even their own', () =>
+    assertFails(updateDoc(doc(as('ali'), 'classes/5-bijak'), { name: '5 Bestari' })));
+
+  test('assigning a class teacher still works', () =>
+    assertSucceeds(updateDoc(doc(as('admin'), 'classes/1-amanah'), { teacherId: 'lee' })));
+
+  test('nobody deletes classes from the app', async () => {
+    await assertFails(deleteDoc(doc(as('admin'), 'classes/1-amanah')));
+    await assertFails(deleteDoc(doc(as('ali'), 'classes/5-bijak')));
+  });
+});
+
+// Manage Classes → a class's students (FR-02, admin side): admins add,
+// edit, archive and restore students in any class that exists, but never
+// move them (FR-09 comes later) or delete them.
+describe('admin: students', () => {
+  const by = { updatedAt: serverTimestamp(), updatedBy: 'admin' };
+
+  test('an admin adds a student to any existing class', async () => {
+    const db = as('admin');
+    await assertSucceeds(setDoc(doc(db, 'students/new1'), newStudent('5-bijak', 'admin')));
+    // Also one with no class teacher yet.
+    await assertSucceeds(setDoc(doc(db, 'students/new2'), newStudent('1-amanah', 'admin')));
+  });
+
+  test('an admin cannot add a student to a class that does not exist', async () => {
+    const db = as('admin');
+    await assertFails(setDoc(doc(db, 'students/new1'), newStudent('9-missing', 'admin')));
+    await assertFails(setDoc(doc(db, 'students/new1'), newStudent('5-bijak', 'admin', { classId: 5 })));
+  });
+
+  test("an admin's new student must be active and valid, with who and when", async () => {
+    const add = (changes) =>
+      setDoc(doc(as('admin'), 'students/new1'), newStudent('1-amanah', 'admin', changes));
+    await assertFails(add({ guardianPhone: '012-345 6789' }));
+    await assertFails(add({ guardianPhone: '+6512345678' }));
+    await assertFails(add({ status: 'archived' }));
+    await assertFails(add({ name: '' }));
+    await assertFails(add({ guardianName: ' Padded ' }));
+    await assertFails(add({ updatedBy: 'ali' }));
+    await assertFails(add({ updatedAt: Timestamp.fromDate(new Date('2026-01-01')) }));
+    await assertFails(add({ extra: true }));
+  });
+
+  test('an admin edits, archives and restores a student', async () => {
+    const ref = doc(as('admin'), 'students/m1');
+    await assertSucceeds(
+      updateDoc(ref, {
+        name: 'Emily Chua',
+        guardianName: 'Chua Lay Kim',
+        guardianPhone: '+60198765432',
+        ...by,
+      }),
+    );
+    await assertSucceeds(updateDoc(ref, { status: 'archived', ...by }));
+    await assertSucceeds(updateDoc(ref, { status: 'active', ...by }));
+  });
+
+  test("an admin's edits must be valid and record who and when", async () => {
+    const ref = doc(as('admin'), 'students/m1');
+    await assertFails(updateDoc(ref, { guardianPhone: '0123456789', ...by }));
+    await assertFails(updateDoc(ref, { name: '', ...by }));
+    await assertFails(updateDoc(ref, { status: 'deleted', ...by }));
+    await assertFails(updateDoc(ref, { name: 'Emily' }));
+    await assertFails(updateDoc(ref, { name: 'Emily', updatedAt: serverTimestamp(), updatedBy: 'ali' }));
+    await assertFails(updateDoc(ref, { extra: 1, ...by }));
+  });
+
+  test('an admin cannot change a student\'s class', async () => {
+    const ref = doc(as('admin'), 'students/m1');
+    await assertFails(updateDoc(ref, { classId: '5-bijak', ...by }));
+    await assertFails(updateDoc(ref, { classId: '1-amanah', name: 'Emily', ...by }));
+  });
+
+  test('nobody deletes students, admin included', async () => {
+    await assertFails(deleteDoc(doc(as('admin'), 'students/m1')));
+    await assertFails(deleteDoc(doc(as('tan'), 'students/m1')));
   });
 });
 
