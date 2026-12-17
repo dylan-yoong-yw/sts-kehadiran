@@ -11,7 +11,6 @@ import '../../services/save_result.dart';
 import '../../services/school_admin_service.dart';
 import '../../services/teacher_exceptions.dart';
 import '../../widgets/attendance_widgets.dart';
-import '../../widgets/info_section.dart';
 import '../../widgets/section_app_bar.dart';
 import '../../widgets/student_form_dialog.dart';
 import '../../widgets/student_list.dart';
@@ -280,7 +279,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
       else
         for (final group in groupStudentsByInitial(active)) ...[
           LetterHeading(group.letter, key: Key('letter-${group.letter}')),
-          for (final student in group.students) _row(student),
+          ..._rows(group.students),
         ],
       if (_showArchived) ...[
         const SizedBox(height: AppSpacing.section),
@@ -295,17 +294,23 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
             message: 'No archived students.',
           )
         else
-          for (final student in archived) _row(student),
+          ..._rows(archived),
       ],
     ];
   }
 
-  Widget _row(Student student) => _StudentTile(
-    key: Key('student-${student.id}'),
-    student: student,
-    onEdit: () => _editStudent(student),
-    onToggleArchived: () => _toggleArchived(student),
-  );
+  /// A row for each of [students], with a line between them.
+  List<Widget> _rows(List<Student> students) => [
+    for (final (i, student) in students.indexed) ...[
+      if (i > 0) const Divider(height: 1),
+      _StudentTile(
+        key: Key('student-${student.id}'),
+        student: student,
+        onEdit: () => _editStudent(student),
+        onToggleArchived: () => _toggleArchived(student),
+      ),
+    ],
+  ];
 }
 
 /// A list's heading with how many students it has, e.g. "Student list" and
@@ -324,7 +329,16 @@ class _ListHeading extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       children: [
-        SectionHeading(title),
+        // Its own node, so the count is not read as part of the heading.
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: AppColors.navy),
+          ),
+        ),
         Text(
           studentCount(count),
           style: Theme.of(context).textTheme.bodyMedium
