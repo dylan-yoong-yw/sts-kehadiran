@@ -484,6 +484,39 @@ void main() {
     });
   });
 
+  group('class selection', () {
+    final classPicker = find.byKey(const Key('teacher-class-picker'));
+
+    testWidgets('a teacher with several classes picks one from a dropdown '
+        'of class names', (tester) async {
+      await _pump(tester);
+      expect(_row('s1'), findsOneWidget);
+
+      await tester.tap(classPicker);
+      await tester.pumpAndSettle();
+      // The open list shows each class by name only, no class ID.
+      expect(find.text('5 Cerdik'), findsOneWidget);
+      expect(find.textContaining('Class ID'), findsNothing);
+
+      await tester.tap(find.text('5 Cerdik'));
+      await tester.pumpAndSettle();
+      expect(_row('c1'), findsOneWidget);
+      expect(_row('s1'), findsNothing);
+      expect(
+        find.descendant(of: classPicker, matching: find.text('5 Cerdik')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a teacher with one class has no class dropdown', (
+      tester,
+    ) async {
+      await _pump(tester, _services(classes: [_classes.first]));
+      expect(_row('s1'), findsOneWidget);
+      expect(classPicker, findsNothing);
+    });
+  });
+
   group('accessibility', () {
     testWidgets(
       'student rows and buttons meet tap target and semantics checks',

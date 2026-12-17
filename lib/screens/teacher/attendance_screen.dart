@@ -18,10 +18,10 @@ import '../../services/student_service.dart';
 import '../../services/teacher_exceptions.dart';
 import '../../state/user_profile_controller.dart';
 import '../../widgets/attendance_widgets.dart';
+import '../../widgets/class_dropdown.dart';
 import '../../widgets/copyable_phone_text.dart';
 import '../../widgets/form_error_banner.dart';
 import '../../widgets/gradient_button.dart';
-import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
 import 'monthly_summary_screen.dart';
 
@@ -174,23 +174,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     _missingStudentIds = {};
   }
 
-  Future<void> _pickClass(List<SchoolClass> classes) async {
-    final chosen = await SearchPickerPage.open<String>(
-      Navigator.of(context),
-      title: 'Choose a class',
-      searchLabel: 'Search classes',
-      emptyMessage: 'No classes assigned to you yet.',
-      selected: _selectedClassId,
-      options: [
-        for (final c in classes)
-          PickerOption(
-            value: c.id,
-            title: c.name,
-            subtitle: 'Class ID: ${c.id}',
-          ),
-      ],
-    );
-    if (chosen == null || chosen == _selectedClassId || !mounted) return;
+  void _selectClass(String chosen) {
+    if (chosen == _selectedClassId) return;
     setState(() {
       _selectedClassId = chosen;
       _filter = null;
@@ -422,7 +407,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 schoolClass: schoolClass,
                 assignedClasses: classes,
                 selectedDate: _selectedDate,
-                onPickClass: () => _pickClass(classes),
+                onSelectClass: _selectClass,
                 onPickDate: _pickDate,
               ),
               const SizedBox(height: AppSpacing.section),
@@ -637,14 +622,14 @@ class _HeaderSection extends StatelessWidget {
     required this.schoolClass,
     required this.assignedClasses,
     required this.selectedDate,
-    required this.onPickClass,
+    required this.onSelectClass,
     required this.onPickDate,
   });
 
   final SchoolClass schoolClass;
   final List<SchoolClass> assignedClasses;
   final DateTime selectedDate;
-  final VoidCallback onPickClass;
+  final ValueChanged<String> onSelectClass;
   final VoidCallback onPickDate;
 
   @override
@@ -653,13 +638,13 @@ class _HeaderSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Only a teacher with more than one class has a class to choose.
         if (assignedClasses.length > 1) ...[
-          PickerField(
+          ClassDropdown(
             key: const Key('teacher-class-picker'),
-            label: 'Class',
-            hint: 'Choose a class…',
-            value: schoolClass.name,
-            onTap: onPickClass,
+            classes: assignedClasses,
+            selectedId: schoolClass.id,
+            onChanged: onSelectClass,
           ),
           const SizedBox(height: 12),
         ],
