@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'transfer_student_screen.dart';
 import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/student.dart';
@@ -112,6 +113,24 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
             onTap: noClasses ? null : _pickClass,
           ),
         ),
+        if (!noClasses)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              0,
+              AppSpacing.screen,
+              8,
+            ),
+            child: OutlinedButton.icon(
+              key: const Key('open-transfer-student'),
+              onPressed: () => TransferStudentScreen.open(
+                Navigator.of(context),
+                initialClassId: _classId,
+              ),
+              icon: const Icon(Icons.swap_horiz_rounded),
+              label: const Text('Transfer student'),
+            ),
+          ),
         Expanded(
           child: noClasses
               ? _message(Icons.info_outline_rounded, 'No classes yet.')
