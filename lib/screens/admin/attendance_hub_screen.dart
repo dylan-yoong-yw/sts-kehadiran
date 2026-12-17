@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/fill_scroll_view.dart';
-import '../../widgets/gradient_button.dart';
+import '../../widgets/hub_button.dart';
 import '../../widgets/section_app_bar.dart';
 import 'remove_class_teacher_screen.dart';
 import 'teacher_assignment_screen.dart';
@@ -34,14 +34,14 @@ class AttendanceHubScreen extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _HubButton(
+                HubButton(
                   key: const Key('view-submissions'),
                   icon: Icons.fact_check_rounded,
                   label: 'View attendance submission',
                   onPressed: onViewSubmissions,
                 ),
                 const SizedBox(height: AppSpacing.section),
-                _HubButton(
+                HubButton(
                   key: const Key('assign-teacher'),
                   icon: Icons.assignment_ind_rounded,
                   label: assignTeacherTitle,
@@ -49,7 +49,7 @@ class AttendanceHubScreen extends StatelessWidget {
                       TeacherAssignmentScreen.open(Navigator.of(context)),
                 ),
                 const SizedBox(height: AppSpacing.section),
-                _HubButton(
+                HubButton(
                   key: const Key('remove-teacher'),
                   icon: Icons.person_remove_rounded,
                   label: removeTeacherTitle,
@@ -62,36 +62,6 @@ class AttendanceHubScreen extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-/// A large full-width button with an icon.
-class _HubButton extends StatelessWidget {
-  const _HubButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => GradientButton(
-    minimumSize: const Size.fromHeight(72),
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-    borderRadius: 16,
-    onPressed: onPressed,
-    child: Row(
-      children: [
-        Icon(icon, size: 28),
-        const SizedBox(width: 16),
-        Expanded(child: Text(label)),
-        const Icon(Icons.chevron_right_rounded),
-      ],
     ),
   );
 }

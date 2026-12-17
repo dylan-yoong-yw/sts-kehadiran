@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'transfer_student_screen.dart';
 import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/student.dart';
@@ -15,13 +14,14 @@ import '../../widgets/student_list.dart';
 import '../shared/student_details_screen.dart';
 import 'teachers_and_classes_data.dart';
 
-/// The admin's Student Management (FR-02, designs 5_myStudents and
-/// 10_studentMgmtAdmin3): choose any class in the school, see its active
-/// students A-Z under letter headings, and open one to see their details.
+/// The admin's student list (FR-02, designs 5_myStudents and
+/// 10_studentMgmtAdmin3), opened from the Classes tab's menu ("View
+/// Student List"): choose any class in the school, see its active students
+/// A-Z under letter headings, and open one to see their details, read-only.
 ///
-/// The chosen class is kept in this screen's state, which the admin's
-/// Classes tab keeps alive until sign-out. Adding, editing, archiving and
-/// transferring students come later.
+/// The chosen class is kept in this screen's state while it is open, also
+/// while the admin visits other tabs. Students are added, edited and
+/// archived in Manage Classes, and transferred from the menu.
 class StudentManagementScreen extends StatefulWidget {
   const StudentManagementScreen({super.key});
 
@@ -113,24 +113,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
             onTap: noClasses ? null : _pickClass,
           ),
         ),
-        if (!noClasses)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screen,
-              0,
-              AppSpacing.screen,
-              8,
-            ),
-            child: OutlinedButton.icon(
-              key: const Key('open-transfer-student'),
-              onPressed: () => TransferStudentScreen.open(
-                Navigator.of(context),
-                initialClassId: _classId,
-              ),
-              icon: const Icon(Icons.swap_horiz_rounded),
-              label: const Text('Transfer student'),
-            ),
-          ),
         Expanded(
           child: noClasses
               ? _message(Icons.info_outline_rounded, 'No classes yet.')

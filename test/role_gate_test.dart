@@ -257,12 +257,15 @@ void main() {
     tester,
   ) async {
     final classField = find.byKey(const Key('student-class-field'));
+    final studentList = find.byKey(const Key('view-student-list'));
     await pumpApp(
       tester,
       FakeAuthService(user: _signedIn),
       profiles: FakeProfileService(profiles: {_uid: adminAdam}),
     );
     await tester.tap(find.text('Classes'));
+    await tester.pumpAndSettle();
+    await tester.tap(studentList);
     await tester.pumpAndSettle();
     await tester.tap(classField);
     await tester.pumpAndSettle();
@@ -286,7 +289,12 @@ void main() {
     await tester.pumpAndSettle();
     _expectAdmin();
 
+    // The Classes tab starts again at its menu.
     await tester.tap(find.text('Classes'));
+    await tester.pumpAndSettle();
+    expect(studentList, findsOneWidget);
+    expect(classField, findsNothing);
+    await tester.tap(studentList);
     await tester.pumpAndSettle();
     expect(find.text('Choose a class to see its students.'), findsOneWidget);
   });
