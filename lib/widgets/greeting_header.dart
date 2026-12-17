@@ -3,21 +3,43 @@ import 'package:flutter/material.dart';
 import '../core/date_format.dart';
 import '../core/theme.dart';
 
-/// The app title row at the top of each home screen.
+/// The app title row at the top of each home screen, centred over a thin
+/// line like the Timetable heading.
 class AppHeader extends StatelessWidget {
   const AppHeader({super.key});
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Icon(Icons.school, size: 28, color: AppColors.navy),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Text(
-          'STS Kehadiran',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(color: AppColors.navy),
-        ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.school, size: 28, color: AppColors.navy),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              'STS Kehadiran',
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(color: AppColors.navy),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      // The home screens pad their content from the screen edges; the line
+      // reaches past that padding to run edge to edge, as under "Timetable".
+      const Stack(
+        clipBehavior: Clip.none,
+        children: [
+          SizedBox(height: 1),
+          Positioned(
+            left: -AppSpacing.screen,
+            right: -AppSpacing.screen,
+            top: 0,
+            child: Divider(),
+          ),
+        ],
       ),
     ],
   );

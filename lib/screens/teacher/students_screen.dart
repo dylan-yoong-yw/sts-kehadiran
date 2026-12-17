@@ -8,6 +8,7 @@ import '../../models/student.dart';
 import '../../services/my_classes_service.dart';
 import '../../services/student_service.dart';
 import '../../widgets/attendance_widgets.dart';
+import '../../widgets/section_app_bar.dart';
 import '../../widgets/student_list.dart';
 import '../shared/student_details_screen.dart';
 
@@ -201,7 +202,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Student Management')),
+    appBar: const SectionAppBar(title: 'Student Management'),
     floatingActionButton: _selected == null
         ? null
         : FloatingActionButton.extended(
