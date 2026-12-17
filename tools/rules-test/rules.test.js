@@ -388,7 +388,8 @@ describe('app settings and personal information', () => {
     for (const uid of ['ali', 'admin']) {
       const ref = doc(as(uid), `users/${uid}/settings/app`);
       await assertSucceeds(setDoc(ref, settings()));
-      await assertSucceeds(setDoc(ref, settings({ themeMode: 'read', textScale: 0.8 })));
+      await assertSucceeds(setDoc(ref, settings({ themeMode: 'light', textScale: 0.8 })));
+      await assertSucceeds(setDoc(ref, settings({ textScale: 2.0, classReminders: false })));
       await assertSucceeds(getDoc(ref));
     }
   });
@@ -406,7 +407,9 @@ describe('app settings and personal information', () => {
     const ref = doc(db, 'users/ali/settings/app');
     await assertFails(setDoc(doc(db, 'users/ali/settings/other'), settings()));
     await assertFails(setDoc(ref, settings({ themeMode: 'neon' })));
-    await assertFails(setDoc(ref, settings({ textScale: 3 })));
+    await assertFails(setDoc(ref, settings({ textScale: 2.1 })));
+    await assertFails(setDoc(ref, settings({ themeMode: 'read' })));
+    await assertFails(setDoc(ref, settings({ classReminders: 'yes' })));
     await assertFails(setDoc(ref, settings({ textScale: 0.5 })));
     await assertFails(setDoc(ref, settings({ textScale: 'big' })));
     await assertFails(setDoc(ref, settings({ language: 'fr' })));

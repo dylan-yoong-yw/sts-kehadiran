@@ -6,23 +6,19 @@ enum AppThemeMode {
   light,
 
   /// Light text on dark navy surfaces, for low light.
-  dark,
+  dark;
 
-  /// Warm paper tones with softer contrast, for long reading.
-  read;
-
-  /// Reads a stored value; [AppThemeMode.light] when unknown.
+  /// Reads a stored value; [AppThemeMode.light] when unknown (including
+  /// "read", the reading mode the app no longer offers).
   static AppThemeMode parse(Object? value) => switch (value) {
     'dark' => AppThemeMode.dark,
-    'read' => AppThemeMode.read,
     _ => AppThemeMode.light,
   };
 
-  /// The name shown in the app, e.g. "Read".
+  /// The name shown in the app, e.g. "Dark".
   String get label => switch (this) {
     AppThemeMode.light => 'Light',
     AppThemeMode.dark => 'Dark',
-    AppThemeMode.read => 'Read',
   };
 }
 
@@ -112,7 +108,6 @@ class AppPalette {
   static AppPalette of(AppThemeMode mode) => switch (mode) {
     AppThemeMode.light => light,
     AppThemeMode.dark => dark,
-    AppThemeMode.read => read,
   };
 
   /// The school's colours, as designed.
@@ -187,44 +182,6 @@ class AppPalette {
     loginCard: Color(0xFF18213A),
     onBlue: Color(0xFF0D1B5E),
     bodyText: Color(0xFFE6E9F0),
-  );
-
-  /// Warm paper tones with dark brown text, keeping the school blue for
-  /// buttons and links.
-  static const read = AppPalette(
-    brightness: Brightness.light,
-    background: Color(0xFFF5EEDC),
-    surface: Color(0xFFFCF8EE),
-    cardTint: Color(0xFFEBDFC3),
-    scheduleCard: Color(0xFFF0E6CF),
-    classChip: Color(0xFFE5D7B8),
-    blueTint: Color(0xFFE9DEC4),
-    divider: Color(0xFFD8C9A8),
-    dateChip: Color(0xFFECE2C9),
-    navUnselected: Color(0xFF9C8D72),
-    navLabel: Color(0xFF6B5D45),
-    fieldBorder: Color(0xFFD5C6A3),
-    error: Color(0xFFA8321F),
-    errorBackground: Color(0xFFF8E3D8),
-    errorText: Color(0xFF7F2416),
-    present: Color(0xFF2E6B3A),
-    late: Color(0xFF834F00),
-    amber: Color(0xFFC9962F),
-    processedSurface: Color(0xFFEAE1CD),
-    processedText: Color(0xFF574B37),
-    shadow: Color(0x264A3B22),
-    navy: Color(0xFF3B2E1E),
-    blue: Color(0xFF0B4FA3),
-    blueLight: Color(0xFF1679B8),
-    yellow: Color(0xFFF6C23E),
-    navyMuted: Color(0xFF66563E),
-    sky: Color(0xFFF5EEDC),
-    skyDeep: Color(0xFFEBDFC3),
-    loginField: Color(0xFFFCF8EE),
-    loginFieldBorder: Color(0xFF8E7F64),
-    loginCard: Color(0xFFFCF8EE),
-    onBlue: Colors.white,
-    bodyText: Color(0xFF33291C),
   );
 }
 
