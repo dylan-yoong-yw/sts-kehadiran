@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'attendance_widgets.dart';
+import 'section_app_bar.dart';
 
 /// A form field that shows the chosen value and opens a picker when tapped,
 /// e.g. "Teacher: Ms. Tan". Announced as one button with its label
@@ -159,15 +160,7 @@ class _SearchPickerPageState<T> extends State<SearchPickerPage<T>> {
         if (option.title.toLowerCase().contains(query)) option,
     ];
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          widget.title,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: AppColors.navy),
-        ),
-      ),
+      appBar: SectionAppBar(title: widget.title),
       body: Column(
         children: [
           Padding(

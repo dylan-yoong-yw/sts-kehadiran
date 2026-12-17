@@ -634,7 +634,8 @@ abstract final class AppTheme {
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
         foregroundColor: AppColors.navy,
-        titleTextStyle: text.titleMedium,
+        centerTitle: true,
+        titleTextStyle: text.titleLarge,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
