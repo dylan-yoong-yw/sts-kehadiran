@@ -29,4 +29,8 @@ class FakeClassService extends InMemoryClassService {
   @override
   Stream<List<Student>> watchStudents(String classId) =>
       _override() ?? super.watchStudents(classId);
+
+  @override
+  Stream<Map<String, int>> watchActiveStudentCounts() =>
+      _override() ?? super.watchActiveStudentCounts();
 }
