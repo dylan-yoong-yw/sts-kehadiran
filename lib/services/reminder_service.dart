@@ -104,7 +104,10 @@ class ReminderSync {
   /// Stops following the timetable and removes every reminder, so the next
   /// person to sign in on this phone gets none of them.
   Future<void> stop() async {
-    await _subscription?.cancel();
+    // Not awaited: cancelling a timetable stream can wait for its next
+    // event, and the reminders must go now (e.g. when turned off in
+    // Profile → Class Reminders).
+    unawaited(_subscription?.cancel());
     _subscription = null;
     await _run(reminders.cancelAll);
   }

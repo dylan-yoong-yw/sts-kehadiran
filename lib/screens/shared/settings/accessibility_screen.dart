@@ -7,7 +7,7 @@ import '../../../state/app_settings_controller.dart';
 import '../../../widgets/info_section.dart';
 import 'settings_page.dart';
 
-/// Profile → Accessibility: light, dark or read mode, and the text size.
+/// Profile → Accessibility: light or dark mode, and the text size.
 /// Changes apply to the whole app at once and are saved to the user's
 /// account (`users/{uid}/settings/app`).
 class AccessibilityScreen extends StatelessWidget {
@@ -137,7 +137,7 @@ class AccessibilityScreen extends StatelessWidget {
   }
 }
 
-/// One of the three display modes, as a selectable card.
+/// One of the two display modes, as a selectable card.
 class _ModeOption extends StatelessWidget {
   const _ModeOption({
     required this.mode,
@@ -152,13 +152,11 @@ class _ModeOption extends StatelessWidget {
   IconData get _icon => switch (mode) {
     AppThemeMode.light => Icons.light_mode_rounded,
     AppThemeMode.dark => Icons.dark_mode_rounded,
-    AppThemeMode.read => Icons.chrome_reader_mode_rounded,
   };
 
   String get _description => switch (mode) {
     AppThemeMode.light => 'The school colours on light blue.',
     AppThemeMode.dark => 'Light text on dark navy, easier in low light.',
-    AppThemeMode.read => 'Warm paper tones, gentler for long reading.',
   };
 
   @override

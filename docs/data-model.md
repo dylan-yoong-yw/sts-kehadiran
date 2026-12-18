@@ -201,9 +201,10 @@ the defaults.
 
 | Field       | Type      | Notes |
 | ----------- | --------- | ----- |
-| `themeMode` | string    | `light` (default), `dark` or `read`. |
-| `textScale` | number    | Text size on top of the phone's own, `0.8` to `1.6` in steps of `0.1`; `1.0` is the default. |
+| `themeMode` | string    | `light` (default) or `dark`. An old `read` value is read as `light`. |
+| `textScale` | number    | Text size on top of the phone's own, `0.8` to `2.0` in steps of `0.1`; `1.0` is the default. |
 | `language`  | string    | `en` (default) or `ms`. |
+| `classReminders` | boolean | Teachers' class reminders on (default) or off (Profile → Class Reminders). Missing means on. |
 | `updatedAt` | timestamp | Server time of the last change. |
 
 ## `aiSummaries/{classId}_{yyyy-MM}_{language}`

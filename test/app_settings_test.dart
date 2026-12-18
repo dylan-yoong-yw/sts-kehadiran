@@ -119,14 +119,16 @@ void main() {
       expect(AppSettings.fromMap(null), AppSettings.defaults);
       expect(
         AppSettings.fromMap({
-          'themeMode': 'read',
+          'themeMode': 'dark',
           'textScale': 1.3,
           'language': 'ms',
+          'classReminders': false,
         }),
         const AppSettings(
-          themeMode: AppThemeMode.read,
+          themeMode: AppThemeMode.dark,
           textScale: 1.3,
           language: AppLanguage.malay,
+          classReminders: false,
         ),
       );
       expect(
@@ -140,7 +142,13 @@ void main() {
     });
 
     test('keeps the text size within the slider and on its steps', () {
-      expect(AppSettings.fromMap({'textScale': 9}).textScale, 1.6);
+      expect(AppSettings.fromMap({'textScale': 9}).textScale, 2.0);
+      // The old reading mode falls back to light.
+      expect(
+        AppSettings.fromMap({'themeMode': 'read'}).themeMode,
+        AppThemeMode.light,
+      );
+      expect(AppThemeMode.values, [AppThemeMode.light, AppThemeMode.dark]);
       expect(AppSettings.fromMap({'textScale': 0.1}).textScale, 0.8);
       expect(AppSettings.defaults.copyWith(textScale: 1.234).textScale, 1.2);
     });
@@ -148,7 +156,12 @@ void main() {
     test('writes exactly the fields firestore.rules accepts', () {
       expect(
         const AppSettings(themeMode: AppThemeMode.dark).toMap().keys,
-        unorderedEquals(['themeMode', 'textScale', 'language']),
+        unorderedEquals([
+          'themeMode',
+          'textScale',
+          'language',
+          'classReminders',
+        ]),
       );
       expect(
         const AppSettings(themeMode: AppThemeMode.dark).toMap()['themeMode'],
@@ -263,9 +276,10 @@ void main() {
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
       expect(scaffold.backgroundColor, AppPalette.dark.background);
 
-      await tester.tap(find.byKey(const Key('mode-read')));
+      expect(find.byKey(const Key('mode-read')), findsNothing);
+      await tester.tap(find.byKey(const Key('mode-light')));
       await tester.pumpAndSettle();
-      expect(settings.settingsOf(_uid).themeMode, AppThemeMode.read);
+      expect(settings.settingsOf(_uid).themeMode, AppThemeMode.light);
     });
 
     testWidgets('the slider changes and saves the text size', (tester) async {
@@ -281,7 +295,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(settings.settingsOf(_uid).textScale, AppSettings.maxTextScale);
-      expect(find.text('160%'), findsOneWidget);
+      expect(find.text('200%'), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const Key('text-size-reset')));
 

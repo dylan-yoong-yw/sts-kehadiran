@@ -28,9 +28,10 @@ class AppSettings {
     this.themeMode = AppThemeMode.light,
     this.textScale = 1.0,
     this.language = AppLanguage.english,
+    this.classReminders = true,
   });
 
-  /// Light, dark or read mode (Accessibility).
+  /// Light or dark mode (Accessibility).
   final AppThemeMode themeMode;
 
   /// Text size on top of the phone's own setting: 1.0 is the default,
@@ -39,10 +40,15 @@ class AppSettings {
 
   final AppLanguage language;
 
+  /// Whether a teacher gets class reminders (Profile → Class Reminders):
+  /// one minute before each lesson, and for unsubmitted morning attendance.
+  /// On by default; admins have no reminders, so it does not affect them.
+  final bool classReminders;
+
   /// The text size slider's range and step. firestore.rules checks the
   /// same range.
   static const minTextScale = 0.8;
-  static const maxTextScale = 1.6;
+  static const maxTextScale = 2.0;
   static const textScaleStep = 0.1;
 
   /// The settings of a user who has never changed any.
@@ -59,6 +65,7 @@ class AppSettings {
           ? clampScale(scale.toDouble())
           : defaults.textScale,
       language: AppLanguage.parse(data['language']),
+      classReminders: data['classReminders'] != false,
     );
   }
 
@@ -67,6 +74,7 @@ class AppSettings {
     'themeMode': themeMode.name,
     'textScale': textScale,
     'language': language.code,
+    'classReminders': classReminders,
   };
 
   /// [value] kept within the slider's range and rounded to its step.
@@ -80,10 +88,12 @@ class AppSettings {
     AppThemeMode? themeMode,
     double? textScale,
     AppLanguage? language,
+    bool? classReminders,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     textScale: textScale == null ? this.textScale : clampScale(textScale),
     language: language ?? this.language,
+    classReminders: classReminders ?? this.classReminders,
   );
 
   @override
@@ -91,9 +101,14 @@ class AppSettings {
       other is AppSettings &&
       other.themeMode == themeMode &&
       (other.textScale - textScale).abs() < 0.001 &&
-      other.language == language;
+      other.language == language &&
+      other.classReminders == classReminders;
 
   @override
-  int get hashCode =>
-      Object.hash(themeMode, (textScale * 100).round(), language);
+  int get hashCode => Object.hash(
+    themeMode,
+    (textScale * 100).round(),
+    language,
+    classReminders,
+  );
 }
