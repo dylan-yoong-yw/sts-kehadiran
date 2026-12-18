@@ -6,6 +6,10 @@ import '../../services/teacher_service.dart';
 import '../../widgets/gradient_button.dart';
 import 'teachers_and_classes_data.dart';
 
+/// Shown when an admin's change fails for a reason they cannot fix.
+const couldNotSaveMessage =
+    'Couldn’t save. Check your connection and try again.';
+
 /// What the class teacher screens share (FR-01), on top of the teachers
 /// and classes ([TeachersAndClassesData]): the confirm dialog, and saving
 /// with a snackbar.
@@ -60,9 +64,7 @@ mixin ClassTeacherData<T extends StatefulWidget> on TeachersAndClassesData<T> {
     } catch (error) {
       debugPrint('Could not save the class teacher: $error');
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Couldn’t save. Check your connection and try again.'),
-        ),
+        const SnackBar(content: Text(couldNotSaveMessage)),
       );
     } finally {
       if (mounted) setState(() => saving = false);

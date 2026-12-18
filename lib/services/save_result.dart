@@ -12,6 +12,14 @@ enum SaveResult {
   queued,
 }
 
+/// What to tell the user once a change is saved: [sent] (e.g. "Class
+/// added."), or that it waits to be sent while the phone is offline.
+String savedMessage(SaveResult result, {required String sent}) =>
+    switch (result) {
+      SaveResult.sent => sent,
+      SaveResult.queued => "Saved offline - will send when you're back online",
+    };
+
 /// How long to wait for the server before reporting [SaveResult.queued].
 const defaultSendWait = Duration(seconds: 3);
 

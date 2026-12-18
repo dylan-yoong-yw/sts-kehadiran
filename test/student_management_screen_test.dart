@@ -149,6 +149,15 @@ void main() {
     expect(find.byType(BackButton), findsNothing);
   });
 
+  testWidgets('has no Transfer button: transfer is on the Classes menu', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _choose(tester, '4 Cemerlang');
+    expect(find.byKey(const Key('open-transfer-student')), findsNothing);
+    expect(find.textContaining('Transfer'), findsNothing);
+  });
+
   group('class picker', () {
     testWidgets('is the shared search picker, listing every class by name '
         'with its class teacher', (tester) async {

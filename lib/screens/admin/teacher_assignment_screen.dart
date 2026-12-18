@@ -13,11 +13,20 @@ import 'teachers_and_classes_data.dart';
 /// has at most one class teacher; a teacher may have several classes.
 /// Removing a class teacher has its own screen, `RemoveClassTeacherScreen`.
 class TeacherAssignmentScreen extends StatefulWidget {
-  const TeacherAssignmentScreen({super.key});
+  const TeacherAssignmentScreen({super.key, this.initialClassId});
 
-  /// Opens the screen on [navigator].
-  static Future<void> open(NavigatorState navigator) => navigator.push(
-    MaterialPageRoute<void>(builder: (_) => const TeacherAssignmentScreen()),
+  /// The class chosen when the screen opens, e.g. from a class's page in
+  /// Manage Classes; null to choose one.
+  final String? initialClassId;
+
+  /// Opens the screen on [navigator], with [initialClassId] chosen.
+  static Future<void> open(
+    NavigatorState navigator, {
+    String? initialClassId,
+  }) => navigator.push(
+    MaterialPageRoute<void>(
+      builder: (_) => TeacherAssignmentScreen(initialClassId: initialClassId),
+    ),
   );
 
   @override
@@ -28,7 +37,7 @@ class TeacherAssignmentScreen extends StatefulWidget {
 class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
     with TeachersAndClassesData, ClassTeacherData {
   String? _teacherId;
-  String? _classId;
+  late String? _classId = widget.initialClassId;
 
   // The chosen items, looked up in the latest lists so they stay current.
   Teacher? get _teacher => teacherById(_teacherId);

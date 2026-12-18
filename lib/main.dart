@@ -23,6 +23,7 @@ import 'services/profile_service.dart';
 import 'services/local_reminder_service.dart';
 import 'services/register_service.dart';
 import 'services/reminder_service.dart';
+import 'services/school_admin_service.dart';
 import 'services/settings_service.dart';
 import 'services/sign_up_service.dart';
 import 'services/student_service.dart';
@@ -88,6 +89,7 @@ Future<void> main() async {
       myClassesService: useFirestore ? FirestoreMyClassesService() : null,
       registerService: useFirestore ? FirestoreRegisterService() : null,
       studentService: useFirestore ? FirestoreStudentService() : null,
+      schoolAdminService: useFirestore ? FirestoreSchoolAdminService() : null,
       settingsService: useFirestore ? FirestoreSettingsService() : null,
       aiClient: useGemini ? GeminiAiClient() : null,
       summaryRepository: useFirestore ? FirestoreSummaryRepository() : null,
@@ -110,6 +112,7 @@ class MyApp extends StatelessWidget {
     this.myClassesService,
     this.registerService,
     this.studentService,
+    this.schoolAdminService,
     this.settingsService,
     this.aiClient,
     this.summaryRepository,
@@ -147,6 +150,11 @@ class MyApp extends StatelessWidget {
   /// The teacher's students (FR-02); when null, the sample teacher's
   /// students in [classService].
   final StudentService? studentService;
+
+  /// The admin's adding and renaming of classes and managing of any
+  /// class's students (FR-02); when null, the sample admin changing the
+  /// classes and students of [classService].
+  final SchoolAdminService? schoolAdminService;
 
   /// Each user's app settings (Profile → Accessibility, Language); kept in
   /// memory while the app runs when null.
@@ -228,6 +236,16 @@ class MyApp extends StatelessWidget {
               classes: _sampleClasses(
                 context.read<ClassService>(),
                 'studentService',
+              ),
+            ),
+      ),
+      Provider<SchoolAdminService>(
+        create: (context) =>
+            schoolAdminService ??
+            MockSchoolAdminService(
+              classes: _sampleClasses(
+                context.read<ClassService>(),
+                'schoolAdminService',
               ),
             ),
       ),

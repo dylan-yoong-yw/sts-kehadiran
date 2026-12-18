@@ -38,12 +38,13 @@ class Student {
 
   final StudentStatus status;
 
-  /// When a teacher last added or changed the student in the app; null for
-  /// students entered in the console, and for a moment after a change
-  /// until the server has set its time.
+  /// When a teacher or admin last added or changed the student in the app;
+  /// null for students entered in the console, and for a moment after a
+  /// change until the server has set its time.
   final DateTime? updatedAt;
 
-  /// uid of that teacher; null for students entered in the console.
+  /// uid of that teacher or admin; null for students entered in the
+  /// console.
   final String? updatedBy;
 
   /// Reads `students/{id}`.

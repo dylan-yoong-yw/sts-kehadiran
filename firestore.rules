@@ -20,6 +20,16 @@ service cloud.firestore {
         && name.trim() == name;
     }
 
+    // A class name: 2 to 30 characters, with no leading or trailing spaces
+    // (validateClassName in lib/core/validators.dart). The app also keeps
+    // names unique, ignoring case, which rules cannot check.
+    function validClassName(name) {
+      return name is string
+        && name.size() >= 2
+        && name.size() <= 30
+        && name.trim() == name;
+    }
+
     // Fields that this request adds, removes or changes.
     function changedKeys() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -197,9 +207,9 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Classes and students (docs/data-model.md). Admins read them and
-    // assign class teachers; classes are otherwise edited in the Firebase
-    // console. Class teachers read their own classes and manage their own
+    // Classes and students (docs/data-model.md). Admins read them, add and
+    // rename classes, assign class teachers and manage any class's
+    // students. Class teachers read their own classes and manage their own
     // classes' students (FR-02).
     match /classes/{classId} {
       allow read: if isAdmin();
@@ -217,7 +227,22 @@ service cloud.firestore {
         && (request.resource.data.get('teacherId', null) == null
           || isTeacher(request.resource.data.teacherId));
 
-      allow create, delete: if false;
+      // Adding a class (Manage Classes): exactly a valid name and no class
+      // teacher yet; one is assigned afterwards (rule above).
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'teacherId'])
+        && request.resource.data.keys().hasAll(['name', 'teacherId'])
+        && validClassName(request.resource.data.name)
+        && request.resource.data.teacherId == null;
+
+      // Renaming a class changes only its name. Registers already saved
+      // keep the className they were saved with.
+      allow update: if isAdmin()
+        && changedKeys().hasOnly(['name'])
+        && validClassName(request.resource.data.name);
+
+      // Registers refer to classes, so classes are never deleted.
+      allow delete: if false;
     }
 
     match /students/{studentId} {
@@ -242,6 +267,36 @@ service cloud.firestore {
       // Editing, archiving or restoring an own class's student. Never
       // classId: moving a student is the admin's transfer (FR-09).
       allow update: if ownsClass(resource.data.get('classId', null))
+        && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
+                                  'status', 'updatedAt', 'updatedBy'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && (!('name' in changedKeys())
+          || validName(request.resource.data.name))
+        && (!('guardianName' in changedKeys())
+          || validName(request.resource.data.guardianName))
+        && (!('guardianPhone' in changedKeys())
+          || validPhone(request.resource.data.guardianPhone))
+        && (!('status' in changedKeys())
+          || request.resource.data.status in ['active', 'archived']);
+
+      // Admins add a student to any class that exists, with the same
+      // fields and checks as a class teacher, recording who and when.
+      allow create: if isAdmin()
+        && request.resource.data.get('classId', null) is string
+        && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId))
+        && request.resource.data.keys().hasOnly(studentFields())
+        && request.resource.data.keys().hasAll(studentFields())
+        && validName(request.resource.data.name)
+        && validName(request.resource.data.guardianName)
+        && validPhone(request.resource.data.guardianPhone)
+        && request.resource.data.status == 'active'
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      // Admins edit, archive or restore any student. Never classId: moving
+      // a student is the transfer (FR-09), which has its own rules later.
+      allow update: if isAdmin()
         && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
                                   'status', 'updatedAt', 'updatedBy'])
         && request.resource.data.updatedAt == request.time

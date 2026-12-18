@@ -7,6 +7,7 @@ import '../services/attendance_service.dart';
 import '../services/class_service.dart';
 import '../services/my_classes_service.dart';
 import '../services/register_service.dart';
+import '../services/school_admin_service.dart';
 import '../services/student_service.dart';
 import '../services/teacher_service.dart';
 
@@ -23,7 +24,9 @@ import '../services/teacher_service.dart';
 /// (so editing, and the lock after the admin's "Done", can be tried), and
 /// 5 Cerdik has no register today (so a first submission can be tried).
 abstract final class MockAttendance {
-  static const _admin = 'sample-admin';
+  /// The sample admin the admin's class and student changes are recorded
+  /// as (`updatedBy`), and who processed the sample registers.
+  static const sampleAdminId = 'sample-admin';
 
   /// The sample teacher the teacher screens act as: Mr. Ali.
   static const sampleTeacherId = 'sample-ali';
@@ -216,7 +219,7 @@ abstract final class MockAttendance {
           processedAt: processed
               ? today.add(Duration(hours: 8, minutes: 5 + c))
               : null,
-          processedBy: processed ? _admin : null,
+          processedBy: processed ? sampleAdminId : null,
         ),
       for (final (c, schoolClass) in classes.indexed)
         if (schoolClass.isAssigned)
@@ -229,7 +232,7 @@ abstract final class MockAttendance {
             submittedAt: yesterday.add(Duration(hours: 7, minutes: 15 + c)),
             status: RegisterStatus.processed,
             processedAt: yesterday.add(Duration(hours: 9, minutes: c)),
-            processedBy: _admin,
+            processedBy: sampleAdminId,
           ),
     ];
   }
@@ -281,4 +284,13 @@ class MockRegisterService extends InMemoryRegisterService {
 class MockStudentService extends InMemoryStudentService {
   MockStudentService({required super.classes, super.now})
     : super(currentUid: () => MockAttendance.sampleTeacherId);
+}
+
+/// [SchoolAdminService] for the sample admin, over the same sample classes
+/// and students every other screen shows: a class or student added here
+/// appears at once on the teacher's and admin's screens. Changes last only
+/// until the app restarts.
+class MockSchoolAdminService extends InMemorySchoolAdminService {
+  MockSchoolAdminService({required super.classes, super.now})
+    : super(currentUid: () => MockAttendance.sampleAdminId);
 }
