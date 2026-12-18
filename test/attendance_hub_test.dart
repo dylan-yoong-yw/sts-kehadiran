@@ -9,14 +9,12 @@ import 'package:sts_kehadiran/screens/admin/attendance_hub_screen.dart';
 import 'package:sts_kehadiran/screens/admin/register_screen.dart';
 import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
-import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/teacher_service.dart';
 import 'package:sts_kehadiran/widgets/gradient_button.dart';
-import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 
 import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_auth_service.dart';
@@ -89,10 +87,10 @@ void main() {
     expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
     expect(find.text('Attendance'), findsOneWidget);
     expect(find.text('View attendance submission'), findsOneWidget);
-    expect(find.text('Assign teacher to class'), findsOneWidget);
+    expect(find.text('Assign teacher to class'), findsNothing);
     // The first page of the tab has nothing to go back to.
     expect(find.byType(BackButton), findsNothing);
-    for (final key in ['view-submissions', 'assign-teacher']) {
+    for (final key in ['view-submissions', 'remove-teacher']) {
       final size = tester.getSize(find.byKey(Key(key)));
       expect(size.height, greaterThanOrEqualTo(48), reason: key);
       expect(size.width, greaterThan(300), reason: key);
@@ -113,22 +111,11 @@ void main() {
     expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
   });
 
-  testWidgets('"Assign teacher to class" opens teacher assignment', (
-    tester,
-  ) async {
+  testWidgets('does not show the assign teacher button', (tester) async {
     await _pumpShell(tester);
     await _openTab(tester);
-    await tester.tap(find.byKey(const Key('assign-teacher')));
-    await tester.pumpAndSettle();
-    expect(find.byType(TeacherAssignmentScreen), findsOneWidget);
-    expect(find.text('Teacher assignment'), findsOneWidget);
-    expect(find.byType(PlaceholderPage), findsNothing);
-    expect(_navBar, findsOneWidget);
-
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.byType(TeacherAssignmentScreen), findsNothing);
-    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('assign-teacher')), findsNothing);
+    expect(find.text('Assign teacher to class'), findsNothing);
   });
 
   testWidgets('"Remove teacher from class" opens its screen and returns', (
@@ -142,12 +129,12 @@ void main() {
     expect(
       tester.getTopLeft(button).dy,
       greaterThan(
-        tester.getTopLeft(find.byKey(const Key('assign-teacher'))).dy,
+        tester.getTopLeft(find.byKey(const Key('view-submissions'))).dy,
       ),
     );
     expect(
       tester.getSize(button),
-      tester.getSize(find.byKey(const Key('assign-teacher'))),
+      tester.getSize(find.byKey(const Key('view-submissions'))),
     );
     await tester.tap(button);
     await tester.pumpAndSettle();
@@ -283,11 +270,7 @@ void main() {
     await _pumpShell(tester);
     expect(isGradient(find.byKey(const Key('go-to-submissions'))), isTrue);
     await _openTab(tester);
-    for (final key in [
-      'view-submissions',
-      'assign-teacher',
-      'remove-teacher',
-    ]) {
+    for (final key in ['view-submissions', 'remove-teacher']) {
       expect(
         find.descendant(
           of: find.byKey(Key(key)),
@@ -297,11 +280,6 @@ void main() {
         reason: key,
       );
     }
-    await tester.tap(find.byKey(const Key('assign-teacher')));
-    await tester.pumpAndSettle();
-    expect(isGradient(find.byKey(const Key('assignment-submit'))), isTrue);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('remove-teacher')));
     await tester.pumpAndSettle();
     // Removing keeps the error colour.
@@ -333,7 +311,7 @@ void main() {
         setScreen(tester, size, textScale: scale);
         await _pumpShell(tester);
         await _openTab(tester);
-        for (final key in ['assign-teacher', 'remove-teacher']) {
+        for (final key in ['remove-teacher']) {
           await tester.ensureVisible(find.byKey(Key(key)));
           await tester.pumpAndSettle();
           expect(find.byKey(Key(key)).hitTestable(), findsOneWidget);
