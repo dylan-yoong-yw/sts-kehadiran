@@ -10,6 +10,7 @@ import '../../services/student_service.dart';
 import '../../widgets/attendance_widgets.dart';
 import '../../widgets/class_dropdown.dart';
 import '../../widgets/section_app_bar.dart';
+import '../../widgets/student_form_dialog.dart';
 import '../../widgets/student_list.dart';
 import '../shared/student_details_screen.dart';
 
@@ -72,94 +73,29 @@ class _StudentsScreenState extends State<StudentsScreen> {
   Future<void> _editStudent({Student? student}) async {
     final schoolClass = _selected;
     if (schoolClass == null) return;
-    final form = GlobalKey<FormState>();
-    var name = student?.name ?? '';
-    var guardian = student?.guardianName ?? '';
-    var phone = student?.guardianPhone ?? '';
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(student == null ? 'Add student' : 'Edit student'),
-        content: Form(
-          key: form,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  onChanged: (value) => name = value,
-                  decoration: const InputDecoration(labelText: 'Student name'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Enter the student name.'
-                      : null,
-                ),
-                TextFormField(
-                  initialValue: guardian,
-                  onChanged: (value) => guardian = value,
-                  decoration: const InputDecoration(
-                    labelText: 'Parent / guardian',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Enter a parent or guardian.'
-                      : null,
-                ),
-                TextFormField(
-                  initialValue: phone,
-                  onChanged: (value) => phone = value,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Emergency phone',
-                    hintText: '012-345 6789',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Enter a phone number.'
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!form.currentState!.validate()) return;
-              try {
-                final service = context.read<StudentService>();
-                if (student == null) {
-                  await service.addStudent(
-                    schoolClass.id,
-                    name: name,
-                    guardianName: guardian,
-                    guardianPhone: phone,
-                  );
-                } else {
-                  await service.updateStudent(
-                    student.id,
-                    name: name,
-                    guardianName: guardian,
-                    guardianPhone: phone,
-                  );
-                }
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } catch (error) {
-                if (dialogContext.mounted) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(content: Text('Could not save student: $error')),
-                  );
-                }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final service = context.read<StudentService>();
+    final saved = await StudentFormDialog.show(
+      context,
+      student: student,
+      onSave: (values) async {
+        if (student == null) {
+          await service.addStudent(
+            schoolClass.id,
+            name: values.name,
+            guardianName: values.guardianName,
+            guardianPhone: values.guardianPhone,
+          );
+        } else {
+          await service.updateStudent(
+            student.id,
+            name: values.name,
+            guardianName: values.guardianName,
+            guardianPhone: values.guardianPhone,
+          );
+        }
+      },
     );
-    if (saved == true && mounted) {
+    if (saved && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Student saved.')));
     }

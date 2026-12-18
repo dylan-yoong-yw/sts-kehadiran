@@ -11,6 +11,10 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/day_submissions.dart';
 import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
+import 'package:sts_kehadiran/screens/admin/attendance_hub_screen.dart';
+import 'package:sts_kehadiran/screens/admin/class_detail_screen.dart';
+import 'package:sts_kehadiran/screens/admin/classes_menu_screen.dart';
+import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
 import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
@@ -19,6 +23,7 @@ import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
+import 'package:sts_kehadiran/services/school_admin_service.dart';
 import 'package:sts_kehadiran/services/teacher_service.dart';
 import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
 import 'package:sts_kehadiran/widgets/placeholder_page.dart';
@@ -57,6 +62,7 @@ Widget _adminApp({
       Provider<AdminAgendaService>.value(value: agenda),
       Provider<AttendanceService>.value(value: fakeAttendance()),
       Provider<ClassService>.value(value: classes),
+      Provider<SchoolAdminService>.value(value: fakeSchoolAdmin(classes)),
       Provider<TeacherService>.value(
         value: FakeTeacherService(
           classes: classes,
@@ -350,10 +356,17 @@ void main() {
 
   group('Classes tab', () {
     final field = find.byKey(const Key('student-class-field'));
+    final menu = find.byType(ClassesMenuScreen);
 
     Future<void> openTab(WidgetTester tester, String tab) async {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
+    }
+
+    Future<void> openStudentList(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('view-student-list')));
+      await tester.pumpAndSettle();
+      expect(find.byType(StudentManagementScreen).hitTestable(), findsOne);
     }
 
     Future<void> choose(WidgetTester tester, String className) async {
@@ -384,15 +397,22 @@ void main() {
       findsOneWidget,
     );
 
-    testWidgets('shows Student Management and returns Home', (tester) async {
+    testWidgets('opens on the Student Management menu and returns Home', (
+      tester,
+    ) async {
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
       expect(_navigationBar(tester).selectedIndex, 2);
+      expect(menu.hitTestable(), findsOneWidget);
       expect(find.text('Student Management').hitTestable(), findsOneWidget);
-      expect(
-        find.text('Choose a class to see its students.').hitTestable(),
-        findsOneWidget,
-      );
+      for (final option in [
+        'View Student List',
+        'Manage Classes',
+        'Transfer Student Record',
+      ]) {
+        expect(find.text(option).hitTestable(), findsOneWidget);
+      }
+      expect(find.byType(BackButton), findsNothing);
       expect(find.text('Classes is under development.'), findsNothing);
       expect(find.text('Hello, Mr. Adam').hitTestable(), findsNothing);
 
@@ -402,17 +422,32 @@ void main() {
 
     testWidgets('is built only once opened', (tester) async {
       await _pumpAdmin(tester);
-      expect(
-        find.byType(StudentManagementScreen, skipOffstage: false),
-        findsNothing,
-      );
+      expect(find.byType(ClassesMenuScreen, skipOffstage: false), findsNothing);
       await openTab(tester, 'Classes');
-      expect(find.byType(StudentManagementScreen), findsOneWidget);
+      expect(menu, findsOneWidget);
+    });
+
+    testWidgets('the student list opens with a back button to the menu', (
+      tester,
+    ) async {
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      await openStudentList(tester);
+      expect(
+        find.text('Choose a class to see its students.').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(StudentManagementScreen), findsNothing);
+      expect(menu.hitTestable(), findsOneWidget);
     });
 
     testWidgets('keeps the chosen class while switching tabs', (tester) async {
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
+      await openStudentList(tester);
       await choose(tester, '5 Bijak');
       await openTab(tester, 'Home');
       await openTab(tester, 'Profile');
@@ -422,9 +457,10 @@ void main() {
     });
 
     testWidgets('details keep the navigation bar; tapping Classes again '
-        'returns to the list', (tester) async {
+        'returns to the menu', (tester) async {
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
+      await openStudentList(tester);
       await choose(tester, '5 Bijak');
       await openDetails(tester, 'Alvin Jong');
       expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
@@ -436,12 +472,16 @@ void main() {
 
       await openTab(tester, 'Classes');
       expect(find.byType(StudentDetailsScreen), findsNothing);
-      expectChosen(tester, '5 Bijak');
+      expect(find.byType(StudentManagementScreen), findsNothing);
+      expect(menu.hitTestable(), findsOneWidget);
     });
 
-    testWidgets('the back gesture closes details first', (tester) async {
+    testWidgets('the back gesture closes details first, then the list', (
+      tester,
+    ) async {
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
+      await openStudentList(tester);
       await choose(tester, '5 Bijak');
       await openDetails(tester, 'Alvin Jong');
       await tester.binding.handlePopRoute();
@@ -449,26 +489,46 @@ void main() {
       expect(find.byType(StudentDetailsScreen), findsNothing);
       expect(_navigationBar(tester).selectedIndex, 2);
       expectChosen(tester, '5 Bijak');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(StudentManagementScreen), findsNothing);
+      expect(menu.hitTestable(), findsOneWidget);
+
+      // Only the Classes tab closed pages: Submissions still has its hub.
+      await openTab(tester, 'Submissions');
+      expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
     });
 
-    testWidgets('Manage Classes on Home opens the tab at its student list', (
+    testWidgets('Manage Classes on Home opens Manage Classes over the menu', (
       tester,
     ) async {
       await _pumpAdmin(tester);
       await tapManageClasses(tester);
       expect(_navigationBar(tester).selectedIndex, 2);
       expect(find.byType(PlaceholderPage), findsNothing);
-      expect(
-        find.byType(StudentManagementScreen).hitTestable(),
-        findsOneWidget,
-      );
+      expect(find.byType(ManageClassesScreen).hitTestable(), findsOneWidget);
 
-      await choose(tester, '5 Bijak');
-      await openDetails(tester, 'Alvin Jong');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(ManageClassesScreen), findsNothing);
+      expect(menu.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Manage Classes on Home starts afresh each time', (
+      tester,
+    ) async {
+      await _pumpAdmin(tester);
+      await tapManageClasses(tester);
+      await tester.tap(find.byKey(const Key('class-5-bijak')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ClassDetailScreen).hitTestable(), findsOneWidget);
+
       await openTab(tester, 'Home');
       await tapManageClasses(tester);
-      expect(find.byType(StudentDetailsScreen), findsNothing);
-      expectChosen(tester, '5 Bijak');
+      expect(find.byType(ClassDetailScreen), findsNothing);
+      expect(find.byType(ManageClassesScreen), findsOneWidget);
+      expect(find.byType(ManageClassesScreen).hitTestable(), findsOneWidget);
     });
 
     testWidgets('fits at 360x640 with text x2, the list scrolling under '
@@ -476,6 +536,8 @@ void main() {
       setScreen(tester, const Size(360, 640), textScale: 2);
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
+      expect(tester.takeException(), isNull);
+      await openStudentList(tester);
       await choose(tester, '5 Bijak');
       expect(tester.takeException(), isNull);
       await tester.drag(

@@ -1,5 +1,5 @@
-/// Form validators shared by the login and sign-up screens (FR-01) and the
-/// teacher's student forms (FR-02).
+/// Form validators shared by the login and sign-up screens (FR-01), the
+/// student forms (FR-02) and the admin's class form (FR-02).
 ///
 /// Each returns a message to show under the field, or null when the value
 /// is valid.
@@ -50,6 +50,25 @@ String? validateConfirmPassword(String? value, String password) {
   final confirm = value ?? '';
   if (confirm.isEmpty) return 'Please confirm your password.';
   if (confirm != password) return 'Passwords do not match.';
+  return null;
+}
+
+/// Shortest and longest class name accepted (also enforced by Firestore
+/// rules), e.g. "6A" to "5 Bestari".
+const minClassNameLength = 2;
+const maxClassNameLength = 30;
+
+/// A class name's length, after trimming (Manage Classes, FR-02). That the
+/// name is not already taken is checked against the class list.
+String? validateClassName(String? value) {
+  final name = value?.trim() ?? '';
+  if (name.isEmpty) return 'Please enter the class name.';
+  if (name.length < minClassNameLength) {
+    return 'Class name must be at least $minClassNameLength characters.';
+  }
+  if (name.length > maxClassNameLength) {
+    return 'Class name must be $maxClassNameLength characters or fewer.';
+  }
   return null;
 }
 

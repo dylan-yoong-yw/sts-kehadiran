@@ -10,9 +10,12 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/student.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
+import 'package:sts_kehadiran/services/school_admin_service.dart';
+import 'package:sts_kehadiran/services/teacher_service.dart';
 
 import '../fakes/fake_attendance_service.dart';
 import '../fakes/fake_class_service.dart';
+import '../fakes/fake_school_admin_service.dart';
 
 /// Loads Roboto so text has real widths, as on a phone; without it, test
 /// glyphs are squares and overflow checks mean little.
@@ -26,15 +29,21 @@ Future<void> loadTestFont() async {
   await font.load();
 }
 
-/// [home] with the attendance and class services it reads.
+/// [home] with the attendance and class services it reads, and the
+/// teacher and school admin services when given.
 Widget adminScreenApp(
   Widget home, {
   required AttendanceService attendance,
   required ClassService classes,
+  TeacherService? teachers,
+  SchoolAdminService? schoolAdmin,
 }) => MultiProvider(
   providers: [
     Provider<AttendanceService>.value(value: attendance),
     Provider<ClassService>.value(value: classes),
+    if (teachers != null) Provider<TeacherService>.value(value: teachers),
+    if (schoolAdmin != null)
+      Provider<SchoolAdminService>.value(value: schoolAdmin),
   ],
   child: MaterialApp(theme: AppTheme.light(), home: home),
 );
@@ -117,3 +126,12 @@ FakeAttendanceService fakeAttendance([
 
 FakeClassService fakeClasses() =>
     FakeClassService(classes: testClasses, students: testStudents);
+
+/// The admin's class and student changes, as [testAdminUid], over the
+/// classes and students of [classes].
+FakeSchoolAdminService fakeSchoolAdmin(InMemoryClassService classes) =>
+    FakeSchoolAdminService(
+      classes: classes,
+      currentUid: () => testAdminUid,
+      now: () => testNow,
+    );

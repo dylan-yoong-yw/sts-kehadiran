@@ -1,6 +1,9 @@
+import '../core/validators.dart';
+
 /// Why a teacher's change was refused, in words that can be shown to the
 /// teacher as they are. Teacher screens can catch this one type and show
-/// [message]; the subtypes say more for screens that need it.
+/// [message]; the subtypes say more for screens that need it. The admin's
+/// class and student changes (`SchoolAdminService`) use the same types.
 abstract class TeacherDataException implements Exception {
   const TeacherDataException(this.message);
 
@@ -76,4 +79,34 @@ class StudentNotFoundException extends TeacherDataException {
     : super('This student could not be found. Reload the list.');
 
   final String studentId;
+}
+
+/// What is wrong with a class name (Manage Classes, FR-02). The length
+/// messages are those of [validateClassName].
+enum ClassNameProblem {
+  empty('Please enter the class name.'),
+  tooShort('Class name must be at least $minClassNameLength characters.'),
+  tooLong('Class name must be $maxClassNameLength characters or fewer.'),
+  duplicate('A class with this name already exists.');
+
+  const ClassNameProblem(this.message);
+
+  /// Shown under the name field.
+  final String message;
+}
+
+/// A class name is not valid or is already taken (admin's Manage Classes,
+/// FR-02). [problem] says which; [message] is shown under the name field.
+class ClassValidationException extends TeacherDataException {
+  ClassValidationException(this.problem) : super(problem.message);
+
+  final ClassNameProblem problem;
+}
+
+/// The class no longer exists (e.g. removed in the console).
+class ClassNotFoundException extends TeacherDataException {
+  const ClassNotFoundException(this.classId)
+    : super('This class could not be found. Reload the list.');
+
+  final String classId;
 }

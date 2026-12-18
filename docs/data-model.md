@@ -58,8 +58,20 @@ A class, e.g. "5 Bijak".
 
 | Field       | Type   | Required | Notes                                            |
 | ----------- | ------ | -------- | ------------------------------------------------ |
-| `name`      | string | yes      | Shown to users, e.g. `"5 Bijak"`.                |
+| `name`      | string | yes      | Shown to users, e.g. `"5 Bijak"`. 2 to 30 characters with no surrounding spaces. |
 | `teacherId` | string or `null` | no | The class teacher's uid. Missing or `null` means the class has no class teacher. |
+
+Admins add classes in the app (Classes → Manage Classes;
+`SchoolAdminService` in `lib/services/school_admin_service.dart`) with an
+automatic document ID and exactly `{name, teacherId: null}`; a class teacher
+is assigned afterwards (below). Class names are unique, ignoring case and
+surrounding spaces. The app checks this before saving; the rules cannot.
+
+Renaming a class changes only `name`. **Attendance registers already saved
+keep the `className` they were saved with**, so old registers still show
+the class's name at the time; new registers use the new name.
+
+Classes are never deleted from the app, since registers refer to them.
 
 `classes.teacherId` is **the** record of which teacher takes a class. Each
 class has at most one class teacher; a teacher may have several classes.
@@ -86,17 +98,19 @@ Do not edit either field by hand in the console without editing the other.
 | `guardianName`  | string | yes      | Parent or guardian to contact (FR-02).   |
 | `guardianPhone` | string | yes      | Malaysian number in one form: `+60` and the number without its leading 0, e.g. `"+60123456789"` (typed as `012-345 6789`). Mobiles have 9 or 10 digits after `+60`, landlines 8 or 9. |
 | `status`        | string | yes      | `active` or `archived`.                  |
-| `updatedAt`     | timestamp | set by the app | Server time a teacher last added or changed the student in the app. Missing on students entered in the console. |
-| `updatedBy`     | string | set by the app | uid of that teacher. Missing on students entered in the console. |
+| `updatedAt`     | timestamp | set by the app | Server time a teacher or admin last added or changed the student in the app. Missing on students entered in the console. |
+| `updatedBy`     | string | set by the app | uid of that teacher or admin. Missing on students entered in the console. |
 
 Archived students (e.g. who have left the school) are kept so old registers
 still show their names. New registers include only `active` students.
 Students are never deleted from the app; archive them instead.
 
-Teachers add students with an automatic document ID and edit `name`,
-`guardianName`, `guardianPhone` and `status`. They cannot change
-`classId`: moving a student to another class is the admin's transfer
-(FR-09). Names are 1 to 100 characters with no surrounding spaces.
+Teachers add students to their own classes; admins add them to any class
+that exists (Classes → Manage Classes → a class). Both use an automatic
+document ID and edit `name`, `guardianName`, `guardianPhone` and `status`.
+Neither changes `classId` this way: moving a student to another class is
+the admin's transfer (FR-09). Names are 1 to 100 characters with no
+surrounding spaces.
 
 ## `attendance/{classId}_{yyyy-MM-dd}`
 
@@ -252,14 +266,14 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | Collection   | Teacher                                       | Admin                                   |
 | ------------ | --------------------------------------------- | --------------------------------------- |
 | `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
-| `classes`    | Read own classes only                         | Read; update only `teacherId` (to `null` or a teacher's uid) |
-| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read |
+| `classes`    | Read own classes only                         | Read; create with exactly a valid `name` and `teacherId: null`; update either only `teacherId` (to `null` or a teacher's uid) or only `name` (valid); never delete |
+| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read; in any class that exists: create and update with the same fields and checks as a teacher (`updatedBy` = own uid), never `classId` |
 | `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (server time) | Read; update `status`, `processedAt`, `processedBy` only |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
 | `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | Same, for any class |
 | `aiUsage` | Own only: read by ID; create at `{uid}_{date}` with `requestCount` 1; update only `requestCount`, by +1, up to 5 | Same as teacher |
 | `aiFeedback` | Create or replace own rating at `{summaryId}_{uid}` (`up`/`down`, `createdAt` = server time) | Read; same as teacher |
 
-Nobody deletes students or registers from the app. Anything not listed is
+Nobody deletes classes, students or registers from the app. Anything not listed is
 denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests
 that check it.
