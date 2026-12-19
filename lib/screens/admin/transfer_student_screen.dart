@@ -253,7 +253,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
           title: const Text('Transfer student to this class?'),
           content: Text(
             'Transfer ${student.name} from ${fromClass.name} to ${toClass.name}?'
-            '${_moveTodayAttendance ? '\n\nIf today’s attendance for ${fromClass.name} is not processed yet, their mark will move with them.' : ''}',
+            '${_moveTodayAttendance ? '\n\nIf both classes’ registers for today are submitted and not processed yet, their mark will move with them.' : ''}',
           ),
           actions: [
             FilledButton(
@@ -442,7 +442,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
                     style: text.titleSmall?.copyWith(color: AppColors.navy),
                   ),
                   subtitle: Text(
-                    'Applies if today’s register is not processed yet. Past processed registers stay archived in the original class.',
+                    'Applies if both classes have submitted today’s register and neither is processed yet; otherwise the mark stays in the original class. Past processed registers stay archived in the original class.',
                     style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
                   ),
                 ),

@@ -294,8 +294,20 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
 
+      // Transferring a student (FR-09): only an admin, changing only
+      // classId, to another class that exists, recording who and when.
+      // RecordWriteService.transferStudent may move today's mark in the
+      // same transaction (attendance rules below).
+      allow update: if isAdmin()
+        && changedKeys().hasOnly(['classId', 'updatedAt', 'updatedBy'])
+        && request.resource.data.get('classId', null) is string
+        && request.resource.data.classId != resource.data.get('classId', null)
+        && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId))
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+
       // Admins edit, archive or restore any student. Never classId: moving
-      // a student is the transfer (FR-09), which has its own rules later.
+      // a student is the transfer (FR-09, above).
       allow update: if isAdmin()
         && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
                                   'status', 'updatedAt', 'updatedBy'])
@@ -361,6 +373,78 @@ service cloud.firestore {
       allow update: if isAdmin()
         && changedKeys().hasOnly(['status', 'processedAt', 'processedBy'])
         && (isMarkingProcessed() || isMarkingUnprocessed());
+
+      // Except when transferring a student (FR-09): in the same transaction
+      // as the transfer, an admin takes that one student's mark out of
+      // today's register of the class they leave and puts it, unchanged,
+      // into today's register of the class they join. Both registers must
+      // still be unprocessed; nothing else in them changes.
+      allow update: if isAdmin()
+        && resource.data.get('status', null) == 'submitted'
+        && changedKeys().hasOnly(['entries'])
+        && request.resource.data.entries is map
+        && (isMarkMovedOut() || isMarkMovedIn());
+
+      // The date of attendance/{classId}_{yyyy-MM-dd}: its last 10
+      // characters.
+      function registerDate() {
+        return registerId[registerId.size() - 10:registerId.size()];
+      }
+
+      function studentPath(studentId) {
+        return /databases/$(database)/documents/students/$(studentId);
+      }
+
+      // Today's register of the class [classId].
+      function registerPath(classId) {
+        return /databases/$(database)/documents/attendance/$(classId + '_' + registerDate());
+      }
+
+      // Whether this same request transfers [studentId] out of this
+      // register's class: getAfter sees the write, made now.
+      function isTransferredAway(studentId) {
+        return get(studentPath(studentId)).data.classId == registerClass(registerId)
+          && getAfter(studentPath(studentId)).data.classId != registerClass(registerId)
+          && getAfter(studentPath(studentId)).data.get('updatedAt', null) == request.time;
+      }
+
+      // Whether this same request transfers [studentId] into this
+      // register's class.
+      function isTransferredHere(studentId) {
+        return get(studentPath(studentId)).data.classId != registerClass(registerId)
+          && getAfter(studentPath(studentId)).data.classId == registerClass(registerId)
+          && getAfter(studentPath(studentId)).data.get('updatedAt', null) == request.time;
+      }
+
+      // Exactly one mark is removed: the transferred student's, which
+      // arrives unchanged in their new class's register.
+      function isMarkMovedOut() {
+        let removed = resource.data.entries.keys()
+          .removeAll(request.resource.data.entries.keys());
+        return removed.size() == 1
+          && request.resource.data.entries.diff(resource.data.entries)
+               .affectedKeys().size() == 1
+          && isTransferredAway(removed[0])
+          && getAfter(registerPath(getAfter(studentPath(removed[0])).data.classId))
+               .data.entries.get(removed[0], null)
+             == resource.data.entries[removed[0]];
+      }
+
+      // Exactly one mark is added: the transferred student's, as it was in
+      // their old class's register, which no longer has it.
+      function isMarkMovedIn() {
+        let added = request.resource.data.entries.keys()
+          .removeAll(resource.data.entries.keys());
+        return added.size() == 1
+          && request.resource.data.entries.diff(resource.data.entries)
+               .affectedKeys().size() == 1
+          && isTransferredHere(added[0])
+          && get(registerPath(get(studentPath(added[0])).data.classId))
+               .data.entries.get(added[0], null)
+             == request.resource.data.entries[added[0]]
+          && !(added[0] in getAfter(registerPath(get(studentPath(added[0])).data.classId))
+               .data.entries);
+      }
 
       // Registers are never deleted from the app.
       allow delete: if false;
