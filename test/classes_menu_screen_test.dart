@@ -6,6 +6,8 @@ import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/transfer_student_screen.dart';
 import 'package:sts_kehadiran/widgets/gradient_button.dart';
+import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
+import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 
 import 'fakes/fake_teacher_service.dart';
 import 'helpers/admin_test_app.dart';
@@ -33,6 +35,8 @@ const _options = [
   ('view-student-list', 'View Student List', StudentManagementScreen),
   ('manage-classes', 'Manage Classes', ManageClassesScreen),
   ('transfer-student-record', 'Transfer Student Record', TransferStudentScreen),
+  ('assign-teacher', 'Assign teacher to class', TeacherAssignmentScreen),
+  ('remove-teacher', 'Remove teacher from class', RemoveClassTeacherScreen),
 ];
 
 Finder _button(String key) => find.byKey(Key(key));
@@ -40,7 +44,7 @@ Finder _button(String key) => find.byKey(Key(key));
 void main() {
   setUpAll(loadTestFont);
 
-  testWidgets('shows "Student Management" and the three options in order', (
+  testWidgets('shows "Student Management" and the 5 options in order', (
     tester,
   ) async {
     await _pump(tester);
@@ -94,6 +98,8 @@ void main() {
       tester,
     ) async {
       await _pump(tester);
+      await tester.ensureVisible(_button(key));
+      await tester.pumpAndSettle();
       await tester.tap(_button(key));
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
