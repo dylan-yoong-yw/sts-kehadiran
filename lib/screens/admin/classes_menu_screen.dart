@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../widgets/feature_tile.dart';
 import '../../widgets/fill_scroll_view.dart';
+import '../../widgets/placeholder_page.dart';
 import '../../widgets/section_app_bar.dart';
 import 'manage_classes_screen.dart';
 import 'remove_class_teacher_screen.dart';
@@ -15,11 +16,12 @@ import 'transfer_student_screen.dart';
 /// The Classes tab's first page, Student Management (FR-02, design
 /// 10_studentMgmtAdmin): the way to the student list, to setting up
 /// classes and their students, to transferring a student (FR-09), and to
-/// assigning and removing class teachers (FR-01). Each opens on the tab's
-/// own page stack, with a back button.
+/// assigning and removing class teachers (FR-01), and to the monthly
+/// attendance report with its AI summary (FR-05, FR-AI-01), a placeholder
+/// for now. Each opens on the tab's own page stack, with a back button.
 ///
-/// The options are [FeatureTile]s in a 2-column grid, the last one centred
-/// on its own row. With large system text (x2.0) or on a narrow screen
+/// The options are [FeatureTile]s in a 2-column grid; with an odd number of
+/// them the last is centred on its own row. With large system text (x2.0) or on a narrow screen
 /// (under [narrowWidth] dp) they stack in one column, so titles never cut
 /// off; the page scrolls when they are taller than the screen.
 class ClassesMenuScreen extends StatelessWidget {
@@ -30,6 +32,15 @@ class ClassesMenuScreen extends StatelessWidget {
   static const transferStudentTitle = 'Transfer Student Record';
   static const assignTeacherTitle = 'Assign teacher to class';
   static const removeTeacherTitle = 'Remove teacher from class';
+  static const monthlyReportTitle = 'Generate Monthly Report';
+
+  /// Title of the monthly report's placeholder page.
+  static const monthlyReportPageTitle = 'Monthly Report';
+
+  /// What the monthly report's placeholder page says.
+  static const monthlyReportMessage =
+      'Coming soon: monthly attendance reports for each class, with an AI '
+      'summary.';
 
   /// Screens narrower than this show the tiles in one column.
   static const narrowWidth = 360.0;
@@ -74,6 +85,16 @@ class ClassesMenuScreen extends StatelessWidget {
         Icons.person_remove_rounded,
         removeTeacherTitle,
         () => RemoveClassTeacherScreen.open(navigator),
+      ),
+      (
+        const Key('monthly-report'),
+        Icons.assessment_rounded,
+        monthlyReportTitle,
+        () => PlaceholderPage.open(
+          context,
+          monthlyReportPageTitle,
+          message: monthlyReportMessage,
+        ),
       ),
     ];
     final oneColumn =

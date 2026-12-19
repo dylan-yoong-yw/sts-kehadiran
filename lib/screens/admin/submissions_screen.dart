@@ -152,8 +152,6 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
         ),
         const SizedBox(height: AppSpacing.section),
         ..._lists(),
-        const SizedBox(height: AppSpacing.section),
-        const _ReportButtons(),
       ],
     ),
   );
@@ -420,44 +418,4 @@ class _MissingTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The report buttons from the design, disabled until reports and AI
-/// summaries are built (FR-AI-01, by another team member).
-class _ReportButtons extends StatelessWidget {
-  const _ReportButtons();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      FilledButton.icon(
-        key: const Key('monthly-report'),
-        onPressed: null,
-        icon: const Icon(Icons.calendar_view_month_rounded),
-        label: const Text('Generate Monthly Report'),
-      ),
-      const SizedBox(height: 8),
-      FilledButton.icon(
-        key: const Key('summary'),
-        onPressed: null,
-        icon: const Icon(Icons.summarize_outlined),
-        label: const Text('Generate Summary'),
-      ),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          Icon(Icons.info_outline_rounded, color: AppColors.navyMuted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Coming soon: reports and summaries are not available yet.',
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.navyMuted),
-            ),
-          ),
-        ],
-      ),
-    ],
-  );
 }

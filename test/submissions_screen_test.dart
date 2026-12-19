@@ -249,18 +249,25 @@ void main() {
     expect(find.text('21 October 2026'), findsOneWidget);
   });
 
-  testWidgets('report buttons are disabled and marked coming soon', (
-    tester,
-  ) async {
+  testWidgets('ends with "Not yet submitted": no report buttons or '
+      'coming-soon note', (tester) async {
     await _pump(tester);
-    for (final key in ['monthly-report', 'summary']) {
-      await _scrollTo(tester, find.byKey(Key(key)));
-      final button = tester.widget<ButtonStyleButton>(find.byKey(Key(key)));
-      expect(button.onPressed, isNull, reason: key);
+    await _scrollTo(tester, find.byKey(const Key('missing-5-setia')));
+    for (final gone in [
+      find.byKey(const Key('monthly-report'), skipOffstage: false),
+      find.byKey(const Key('summary'), skipOffstage: false),
+      find.text('Generate Monthly Report', skipOffstage: false),
+      find.text('Generate Summary', skipOffstage: false),
+      find.textContaining('Coming soon', skipOffstage: false),
+    ]) {
+      expect(gone, findsNothing);
     }
-    expect(find.text('Generate Monthly Report'), findsOneWidget);
-    expect(find.text('Generate Summary'), findsOneWidget);
-    await _scrollTo(tester, find.textContaining('Coming soon'));
+    // The page's last item is the last class not yet submitted.
+    final list = tester.widget<ListView>(
+      find.byKey(const Key('submissions-scroll')),
+    );
+    final items = (list.childrenDelegate as SliverChildListDelegate).children;
+    expect(items.last.key, const Key('missing-5-setia'));
   });
 
   testWidgets('a register opens its details, and back returns', (tester) async {
@@ -328,7 +335,8 @@ void main() {
           tester.getSize(processed).height,
           lessThan(style.fontSize! * style.height! * scale * 1.5),
         );
-        await _scrollTo(tester, find.textContaining('Coming soon'));
+        // The end of the page.
+        await _scrollTo(tester, find.byKey(const Key('missing-5-setia')));
         expect(tester.takeException(), isNull);
       });
     }

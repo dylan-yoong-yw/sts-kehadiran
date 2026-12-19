@@ -8,6 +8,7 @@ import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/transfer_student_screen.dart';
 import 'package:sts_kehadiran/widgets/feature_tile.dart';
 import 'package:sts_kehadiran/widgets/gradient_button.dart';
+import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 
@@ -39,6 +40,14 @@ const _options = [
   ('transfer-student-record', 'Transfer Student Record', TransferStudentScreen),
   ('assign-teacher', 'Assign teacher to class', TeacherAssignmentScreen),
   ('remove-teacher', 'Remove teacher from class', RemoveClassTeacherScreen),
+  ('monthly-report', 'Generate Monthly Report', PlaceholderPage),
+];
+
+/// The options in rows of 2, as the grid shows them at normal size.
+const _rows = [
+  ('view-student-list', 'manage-classes'),
+  ('transfer-student-record', 'assign-teacher'),
+  ('remove-teacher', 'monthly-report'),
 ];
 
 Finder _button(String key) => find.byKey(Key(key));
@@ -46,7 +55,7 @@ Finder _button(String key) => find.byKey(Key(key));
 void main() {
   setUpAll(loadTestFont);
 
-  testWidgets('shows "Student Management" and the 5 options in order', (
+  testWidgets('shows "Student Management" and the 6 options in order', (
     tester,
   ) async {
     await _pump(tester);
@@ -97,41 +106,40 @@ void main() {
             tester.getBottomLeft(_button(_options.last.$1)).dy) /
         2;
     expect(groupMiddle, moreOrLessEquals((bodyTop + 844) / 2, epsilon: 1));
-    // The grid, and the last tile on its own row, are centred across.
+    // Every row is centred across the page, its tiles lined up with the
+    // rows above.
     const screenMiddle = 390 / 2;
-    final gridMiddle =
-        (tester.getTopLeft(_button('view-student-list')).dx +
-            tester.getTopRight(_button('manage-classes')).dx) /
-        2;
-    expect(gridMiddle, moreOrLessEquals(screenMiddle, epsilon: 1));
-    expect(
-      tester.getCenter(_button('remove-teacher')).dx,
-      moreOrLessEquals(screenMiddle, epsilon: 1),
-    );
+    for (final (left, right) in _rows) {
+      final rowMiddle =
+          (tester.getTopLeft(_button(left)).dx +
+              tester.getTopRight(_button(right)).dx) /
+          2;
+      expect(rowMiddle, moreOrLessEquals(screenMiddle, epsilon: 1));
+      for (final (key, firstRowKey) in [
+        (left, _rows.first.$1),
+        (right, _rows.first.$2),
+      ]) {
+        expect(
+          tester.getTopLeft(_button(key)).dx,
+          tester.getTopLeft(_button(firstRowKey)).dx,
+          reason: '$key lines up with $firstRowKey',
+        );
+      }
+    }
   });
 
   group('columns', () {
-    testWidgets('2 columns at normal size, the 5th tile alone', (tester) async {
+    testWidgets('2 columns at normal size: 3 full rows of 2', (tester) async {
       setScreen(tester, const Size(390, 844));
       await _pump(tester);
       Offset at(String key) => tester.getTopLeft(_button(key));
-      for (final (left, right) in [
-        ('view-student-list', 'manage-classes'),
-        ('transfer-student-record', 'assign-teacher'),
-      ]) {
+      double? previousTop;
+      for (final (left, right) in _rows) {
         expect(at(left).dy, at(right).dy, reason: '$left and $right');
         expect(at(right).dx, greaterThan(at(left).dx));
+        if (previousTop != null) expect(at(left).dy, greaterThan(previousTop));
+        previousTop = at(left).dy;
       }
-      expect(
-        at('transfer-student-record').dy,
-        greaterThan(at('view-student-list').dy),
-      );
-      expect(at('remove-teacher').dy, greaterThan(at('assign-teacher').dy));
-      expect(
-        at('remove-teacher').dx,
-        greaterThan(at('transfer-student-record').dx),
-      );
-      expect(at('remove-teacher').dx, lessThan(at('assign-teacher').dx));
     });
 
     for (final (size, scale) in [
@@ -174,6 +182,32 @@ void main() {
       expect(find.byType(ClassesMenuScreen).hitTestable(), findsOneWidget);
     });
   }
+
+  testWidgets('"Generate Monthly Report" opens the Monthly Report '
+      'placeholder', (tester) async {
+    await _pump(tester);
+    await tester.ensureVisible(_button('monthly-report'));
+    await tester.pumpAndSettle();
+    await tester.tap(_button('monthly-report'));
+    await tester.pumpAndSettle();
+    final page = find.byType(PlaceholderPage);
+    expect(page, findsOneWidget);
+    expect(
+      find.descendant(of: page, matching: find.text('Monthly Report')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: page,
+        matching: find.text(
+          'Coming soon: monthly attendance reports for each class, with an '
+          'AI summary.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(BackButton), findsOneWidget);
+  });
 
   group('accessibility', () {
     testWidgets('each option is a labelled button at least 48 dp tall', (

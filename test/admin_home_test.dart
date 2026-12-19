@@ -412,6 +412,7 @@ void main() {
         'Transfer Student Record',
         'Assign teacher to class',
         'Remove teacher from class',
+        'Generate Monthly Report',
       ]) {
         expect(find.text(option).hitTestable(), findsOneWidget);
       }
@@ -421,6 +422,25 @@ void main() {
 
       await openTab(tester, 'Home');
       expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Generate Monthly Report opens a placeholder above the '
+        'navigation bar', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      await _pumpAdmin(tester);
+      await openTab(tester, 'Classes');
+      await tester.tap(find.byKey(const Key('monthly-report')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceholderPage).hitTestable(), findsOneWidget);
+      expect(find.text('Monthly Report').hitTestable(), findsOneWidget);
+      // Opened on the Classes tab's own pages: the bar stays.
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+      expect(_navigationBar(tester).selectedIndex, 2);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceholderPage), findsNothing);
+      expect(menu.hitTestable(), findsOneWidget);
     });
 
     testWidgets('is built only once opened', (tester) async {
