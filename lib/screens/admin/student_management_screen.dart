@@ -86,7 +86,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Student Management'),
+    appBar: const SectionAppBar(title: 'Classes'),
     body: loadingOrError() ?? _body(),
   );
 
@@ -153,12 +153,8 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
         ),
       ]);
     }
-    // The heading, then each letter followed by its students.
-    final items = <Object>[
-      for (final group in groupStudentsByInitial(active)) ...[
-        group.letter,
-        ...group.students,
-      ],
+    final orderedStudents = [
+      for (final group in groupStudentsByInitial(active)) ...group.students,
     ];
     return ListView.builder(
       key: const Key('student-list'),
@@ -168,25 +164,21 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
         AppSpacing.screen,
         AppSpacing.section,
       ),
-      itemCount: items.length + 1,
+      itemCount: orderedStudents.length + 1,
       itemBuilder: (context, i) {
         if (i == 0) return _ListHeading(count: active.length);
-        final item = items[i - 1];
-        if (item is String) {
-          return LetterHeading(item, key: Key('letter-$item'));
-        }
-        final student = item as Student;
-        final nextIsStudent = i < items.length && items[i] is Student;
-        return Column(
+        final studentIndex = i - 1;
+        final student = orderedStudents[studentIndex];
+        final rowColor = studentIndex.isEven
+            ? AppColors.cardTint
+            : AppColors.background;
+        return Container(
           key: Key('student-${student.id}'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            StudentRow(
-              student: student,
-              onTap: () => _open(student, schoolClass),
-            ),
-            if (nextIsStudent) const Divider(),
-          ],
+          color: rowColor,
+          child: StudentRow(
+            student: student,
+            onTap: () => _open(student, schoolClass),
+          ),
         );
       },
     );
