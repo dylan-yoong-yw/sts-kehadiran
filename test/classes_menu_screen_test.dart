@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/classes_menu_screen.dart';
 import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/transfer_student_screen.dart';
+import 'package:sts_kehadiran/widgets/feature_tile.dart';
 import 'package:sts_kehadiran/widgets/gradient_button.dart';
 import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
@@ -50,34 +52,43 @@ void main() {
     await _pump(tester);
     expect(find.text('Student Management'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
-    double? previousTop;
+    Offset? previous;
     for (final (key, label, _) in _options) {
       expect(
         find.descendant(of: _button(key), matching: find.text(label)),
         findsOneWidget,
       );
-      final top = tester.getTopLeft(_button(key)).dy;
-      if (previousTop != null) expect(top, greaterThan(previousTop));
-      previousTop = top;
+      // Reading order: below the previous tile, or beside it to the right.
+      final topLeft = tester.getTopLeft(_button(key));
+      if (previous != null) {
+        expect(
+          topLeft.dy > previous.dy ||
+              (topLeft.dy == previous.dy && topLeft.dx > previous.dx),
+          isTrue,
+          reason: '$label comes after the previous option',
+        );
+      }
+      previous = topLeft;
     }
   });
 
-  testWidgets('the buttons are equal width, in the primary style, and '
+  testWidgets('the tiles are equal size, in the primary style, and '
       'centred on the page', (tester) async {
     setScreen(tester, const Size(390, 844));
     await _pump(tester);
-    final widths = {
-      for (final (key, _, _) in _options) tester.getSize(_button(key)).width,
+    final sizes = {
+      for (final (key, _, _) in _options) tester.getSize(_button(key)),
     };
-    expect(widths, hasLength(1));
+    expect(sizes, hasLength(1));
     for (final (key, _, _) in _options) {
-      expect(
-        find.descendant(
-          of: _button(key),
-          matching: find.byType(GradientButton),
-        ),
-        findsOneWidget,
-      );
+      expect(tester.widget(_button(key)), isA<FeatureTile>(), reason: key);
+      for (final type in [GradientButton, Icon]) {
+        expect(
+          find.descendant(of: _button(key), matching: find.byType(type)),
+          findsWidgets,
+          reason: '$key has a $type',
+        );
+      }
     }
     // The group sits halfway down the page below the title bar.
     final bodyTop = tester.getBottomLeft(find.byType(AppBar)).dy;
@@ -86,11 +97,63 @@ void main() {
             tester.getBottomLeft(_button(_options.last.$1)).dy) /
         2;
     expect(groupMiddle, moreOrLessEquals((bodyTop + 844) / 2, epsilon: 1));
-    final screenMiddle = 390 / 2;
+    // The grid, and the last tile on its own row, are centred across.
+    const screenMiddle = 390 / 2;
+    final gridMiddle =
+        (tester.getTopLeft(_button('view-student-list')).dx +
+            tester.getTopRight(_button('manage-classes')).dx) /
+        2;
+    expect(gridMiddle, moreOrLessEquals(screenMiddle, epsilon: 1));
     expect(
-      tester.getCenter(_button('manage-classes')).dx,
+      tester.getCenter(_button('remove-teacher')).dx,
       moreOrLessEquals(screenMiddle, epsilon: 1),
     );
+  });
+
+  group('columns', () {
+    testWidgets('2 columns at normal size, the 5th tile alone', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      await _pump(tester);
+      Offset at(String key) => tester.getTopLeft(_button(key));
+      for (final (left, right) in [
+        ('view-student-list', 'manage-classes'),
+        ('transfer-student-record', 'assign-teacher'),
+      ]) {
+        expect(at(left).dy, at(right).dy, reason: '$left and $right');
+        expect(at(right).dx, greaterThan(at(left).dx));
+      }
+      expect(
+        at('transfer-student-record').dy,
+        greaterThan(at('view-student-list').dy),
+      );
+      expect(at('remove-teacher').dy, greaterThan(at('assign-teacher').dy));
+      expect(
+        at('remove-teacher').dx,
+        greaterThan(at('transfer-student-record').dx),
+      );
+      expect(at('remove-teacher').dx, lessThan(at('assign-teacher').dx));
+    });
+
+    for (final (size, scale) in [
+      (const Size(390, 844), 2.0),
+      (const Size(340, 640), 1.0),
+    ]) {
+      testWidgets('1 column at $size, text x$scale', (tester) async {
+        setScreen(tester, size, textScale: scale);
+        await _pump(tester);
+        expect(tester.takeException(), isNull);
+        // As wide as the page's content, inside its side margins.
+        final width = size.width - 2 * AppSpacing.screen;
+        double? previousTop;
+        for (final (key, _, _) in _options) {
+          final rect = tester.getRect(_button(key));
+          expect(rect.left, moreOrLessEquals(AppSpacing.screen), reason: key);
+          expect(rect.width, moreOrLessEquals(width), reason: key);
+          if (previousTop != null) expect(rect.top, greaterThan(previousTop));
+          previousTop = rect.top;
+        }
+      });
+    }
   });
 
   for (final (key, label, page) in _options) {
