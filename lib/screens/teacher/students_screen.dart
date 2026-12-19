@@ -238,7 +238,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
               await _archive(student);
               return false;
             },
-            child: Container(
+            child: Material(
               color: _studentRowColor(context, index),
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
