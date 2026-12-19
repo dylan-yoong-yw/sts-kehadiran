@@ -399,6 +399,8 @@ void main() {
     testWidgets('opens on the Student Management menu and returns Home', (
       tester,
     ) async {
+      // A phone screen: the menu's tiles all fit on it without scrolling.
+      setScreen(tester, const Size(390, 844));
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
       expect(_navigationBar(tester).selectedIndex, 2);
