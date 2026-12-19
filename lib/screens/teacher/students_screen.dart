@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/student.dart';
 import '../../services/my_classes_service.dart';
@@ -212,7 +213,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
     if (students.isEmpty) {
       return const Center(child: Text('No students in this class yet.'));
     }
-    final groups = groupStudentsByInitial(students);
+    final orderedStudents = [
+      for (final group in groupStudentsByInitial(students)) ...group.students,
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 90),
       children: [
@@ -221,22 +224,22 @@ class _StudentsScreenState extends State<StudentsScreen> {
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
-        for (final group in groups) ...[
-          LetterHeading(group.letter),
-          for (final student in group.students)
-            Dismissible(
-              key: ValueKey(student.id),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                color: Colors.red,
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 20),
-                child: const Icon(Icons.archive_outlined, color: Colors.white),
-              ),
-              confirmDismiss: (_) async {
-                await _archive(student);
-                return false;
-              },
+        for (final (index, student) in orderedStudents.indexed)
+          Dismissible(
+            key: ValueKey(student.id),
+            direction: DismissDirection.endToStart,
+            background: Container(
+              color: Colors.red,
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 20),
+              child: const Icon(Icons.archive_outlined, color: Colors.white),
+            ),
+            confirmDismiss: (_) async {
+              await _archive(student);
+              return false;
+            },
+            child: Material(
+              color: _studentRowColor(context, index),
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(student.name),
@@ -277,8 +280,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 ),
               ),
             ),
-        ],
+          ),
       ],
     );
+  }
+
+  Color _studentRowColor(BuildContext context, int index) {
+    return index.isEven ? AppColors.cardTint : AppColors.background;
   }
 }

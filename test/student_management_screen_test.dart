@@ -141,7 +141,7 @@ void main() {
 
   testWidgets('asks for a class before showing students', (tester) async {
     await _pump(tester);
-    expect(find.text('Student Management'), findsOneWidget);
+    expect(find.text('Classes'), findsOneWidget);
     expect(find.text('Select Class'), findsOneWidget);
     expect(find.text('Choose a class to see its students.'), findsOneWidget);
     expect(_list, findsNothing);
@@ -238,7 +238,7 @@ void main() {
       expect(find.text('Bella Tiong'), findsNothing);
     });
 
-    testWidgets('groups students under letter headings, in order', (
+    testWidgets('lists students continuously without letter headings', (
       tester,
     ) async {
       setScreen(tester, const Size(412, 915));
@@ -246,17 +246,17 @@ void main() {
       await _choose(tester, '4 Cemerlang');
       double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
       for (final letter in ['A', 'C', 'D', 'F']) {
-        expect(find.byKey(Key('letter-$letter')), findsOneWidget);
+        expect(find.byKey(Key('letter-$letter')), findsNothing);
       }
       // No "B": Bella Tiong is archived.
       expect(find.byKey(const Key('letter-B')), findsNothing);
-      expect(top('letter-A'), lessThan(top('student-c4')));
-      expect(top('student-c3'), lessThan(top('letter-C')));
-      expect(top('letter-C'), lessThan(top('student-c2')));
-      expect(top('student-c2'), lessThan(top('letter-D')));
-      expect(top('letter-D'), lessThan(top('student-c5')));
-      expect(top('student-c1'), lessThan(top('letter-F')));
-      expect(top('letter-F'), lessThan(top('student-c6')));
+      const orderedIds = ['c4', 'c3', 'c2', 'c5', 'c1', 'c6'];
+      for (var i = 0; i < orderedIds.length - 1; i++) {
+        expect(
+          top('student-${orderedIds[i]}'),
+          lessThan(top('student-${orderedIds[i + 1]}')),
+        );
+      }
     });
 
     testWidgets('each row has a chevron', (tester) async {
@@ -429,13 +429,19 @@ void main() {
       setScreen(tester, const Size(412, 915));
       await _pump(tester);
       await _choose(tester, '4 Cemerlang');
-      for (final heading in ['Student list', 'A', 'C', 'D', 'F']) {
+      for (final heading in ['Student list']) {
         expect(
           tester.getSemantics(
             find.descendant(of: _list, matching: find.text(heading)),
           ),
           isSemantics(label: heading, isHeader: true),
           reason: heading,
+        );
+      }
+      for (final letter in ['A', 'C', 'D', 'F']) {
+        expect(
+          find.descendant(of: _list, matching: find.text(letter)),
+          findsNothing,
         );
       }
       semantics.dispose();
