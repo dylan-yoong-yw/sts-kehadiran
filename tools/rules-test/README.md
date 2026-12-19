@@ -2,7 +2,8 @@
 
 Checks `firestore.rules` in the Firestore emulator: the teacher side
 (classes, students, attendance; FR-02, FR-03), the admin's classes and
-students (FR-02) and that the other admin rules still work. **Not part of
+students (FR-02), the admin's student transfer (FR-09) and that the other
+admin rules still work. **Not part of
 Flutter CI**: run it by hand after changing the rules, before publishing
 them.
 
@@ -62,5 +63,11 @@ must refuse; each `assertSucceeds` case one they must allow.
   works; nobody deletes a class.
 - **admin: students**: admins add a student to any class that exists
   (with the teacher's field checks, `updatedBy` = their uid, sent now),
-  and edit, archive and restore any student; never change `classId`; no
-  deletes.
+  and edit, archive and restore any student; an edit never changes
+  `classId`; no deletes.
+- **admin: transfer (FR-09)**: only an admin moves a student, changing
+  only `classId` (to a class that exists), `updatedAt` and `updatedBy`;
+  teachers cannot, even between their own classes. Today's mark moves
+  with the student in the same transaction, unchanged, only between
+  unprocessed registers, and only the transferred student's; an admin
+  still cannot change marks otherwise.

@@ -1,5 +1,6 @@
 // Firestore security rules tests for the teacher side (FR-02, FR-03), the
-// admin's classes and students (FR-02) and a regression check of the rest
+// admin's classes and students (FR-02), the admin's student transfer
+// (FR-09) and a regression check of the rest
 // of the admin side. Runs in the Firestore emulator; see README.md. Not part
 // of Flutter CI.
 
@@ -16,11 +17,13 @@ import {
   Timestamp,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
   increment,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -432,7 +435,7 @@ describe('admin: classes', () => {
 
 // Manage Classes → a class's students (FR-02, admin side): admins add,
 // edit, archive and restore students in any class that exists, but never
-// move them (FR-09 comes later) or delete them.
+// delete them. Moving them is the transfer (FR-09), below.
 describe('admin: students', () => {
   const by = { updatedAt: serverTimestamp(), updatedBy: 'admin' };
 
@@ -486,15 +489,135 @@ describe('admin: students', () => {
     await assertFails(updateDoc(ref, { extra: 1, ...by }));
   });
 
-  test('an admin cannot change a student\'s class', async () => {
+  test('an edit cannot change a student\'s class at the same time', async () => {
     const ref = doc(as('admin'), 'students/m1');
-    await assertFails(updateDoc(ref, { classId: '5-bijak', ...by }));
-    await assertFails(updateDoc(ref, { classId: '1-amanah', name: 'Emily', ...by }));
+    await assertFails(updateDoc(ref, { classId: '1-amanah', name: 'Emily Chua', ...by }));
+    await assertFails(updateDoc(ref, { classId: '1-amanah', status: 'archived', ...by }));
   });
 
   test('nobody deletes students, admin included', async () => {
     await assertFails(deleteDoc(doc(as('admin'), 'students/m1')));
     await assertFails(deleteDoc(doc(as('tan'), 'students/m1')));
+  });
+});
+
+// Transfer Student Record (FR-09): only an admin moves a student to another
+// class, optionally taking today's unprocessed mark along, in one
+// transaction as RecordWriteService.transferStudent writes it.
+describe('admin: transfer (FR-09)', () => {
+  const by = { updatedAt: serverTimestamp(), updatedBy: 'admin' };
+  const seed = (path, data) =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+  const register = (classId, entries, status = 'submitted') => ({
+    classId,
+    className: classId,
+    date: '2026-10-20',
+    teacherId: null,
+    entries,
+    status,
+    submittedAt: Timestamp.fromDate(new Date('2026-10-20T07:30:00+08:00')),
+    processedAt: status === 'processed' ? Timestamp.now() : null,
+    processedBy: status === 'processed' ? 'admin' : null,
+    editedAt: null,
+  });
+
+  // What RecordWriteService.transferStudent writes: the student's new class
+  // and, when [mark] is given, the mark moved between today's registers.
+  const transfer = (db, { student, from, to, mark, extraFrom = {}, extraTo = {} }) =>
+    runTransaction(db, async (tx) => {
+      const fromRef = doc(db, `attendance/${from}_2026-10-20`);
+      const toRef = doc(db, `attendance/${to}_2026-10-20`);
+      await tx.get(doc(db, `students/${student}`));
+      await tx.get(doc(db, `classes/${to}`));
+      await tx.get(fromRef);
+      await tx.get(toRef);
+      tx.update(doc(db, `students/${student}`), { classId: to, ...by });
+      if (mark !== undefined) {
+        tx.update(fromRef, { [`entries.${student}`]: deleteField(), ...extraFrom });
+        tx.update(toRef, { [`entries.${student}`]: mark, ...extraTo });
+      }
+    });
+
+  test('an admin moves a student to another existing class, recording who and when', async () => {
+    await assertSucceeds(updateDoc(doc(as('admin'), 'students/m1'), { classId: '5-bijak', ...by }));
+    // Also to a class with no class teacher yet.
+    await assertSucceeds(updateDoc(doc(as('admin'), 'students/b1'), { classId: '1-amanah', ...by }));
+  });
+
+  test('a transfer changes only classId, to a class that exists, with who and when', async () => {
+    const ref = doc(as('admin'), 'students/m1');
+    await assertFails(updateDoc(ref, { classId: '9-missing', ...by }));
+    await assertFails(updateDoc(ref, { classId: 5, ...by }));
+    await assertFails(updateDoc(ref, { classId: '5-bijak' }));
+    await assertFails(updateDoc(ref, { classId: '5-bijak', updatedAt: serverTimestamp(), updatedBy: 'ali' }));
+    await assertFails(
+      updateDoc(ref, { classId: '5-bijak', updatedAt: Timestamp.fromDate(new Date('2026-01-01')), updatedBy: 'admin' }),
+    );
+    await assertFails(updateDoc(ref, { classId: '5-bijak', status: 'archived', ...by }));
+  });
+
+  test('teachers cannot transfer, even into a class of their own', async () => {
+    await assertFails(updateDoc(doc(as('tan'), 'students/m1'), { classId: '5-bijak', ...by }));
+    await assertFails(updateDoc(doc(as('ali'), 'students/m1'), { classId: '5-bijak', updatedBy: 'ali', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as('ali'), 'students/b1'), { classId: 'form_5', updatedBy: 'ali', updatedAt: serverTimestamp() }));
+  });
+
+  test("today's unprocessed mark moves with the student, unchanged", async () => {
+    await seed('attendance/1-amanah_2026-10-20', register('1-amanah', { a1: 'absent' }));
+    const db = as('admin');
+    await assertSucceeds(transfer(db, { student: 'b1', from: '5-bijak', to: '1-amanah', mark: 'present' }));
+
+    const fromEntries = (await getDoc(doc(db, 'attendance/5-bijak_2026-10-20'))).data().entries;
+    const toEntries = (await getDoc(doc(db, 'attendance/1-amanah_2026-10-20'))).data().entries;
+    assert.deepEqual(fromEntries, {});
+    assert.deepEqual(toEntries, { a1: 'absent', b1: 'present' });
+  });
+
+  test('a moved mark cannot be changed, and processed registers are left alone', async () => {
+    await seed('attendance/1-amanah_2026-10-20', register('1-amanah', {}));
+    await seed('attendance/form_5_2026-10-20', register('form_5', {}, 'processed'));
+    const db = as('admin');
+    // Arrives as a different mark.
+    await assertFails(transfer(db, { student: 'b1', from: '5-bijak', to: '1-amanah', mark: 'absent' }));
+    // Into a register an admin has already processed.
+    await assertFails(transfer(db, { student: 'b1', from: '5-bijak', to: 'form_5', mark: 'present' }));
+    // Another field of a register changes too.
+    await assertFails(
+      transfer(db, { student: 'b1', from: '5-bijak', to: '1-amanah', mark: 'present', extraTo: { className: 'X' } }),
+    );
+    // A second mark changes too.
+    await assertFails(
+      transfer(db, {
+        student: 'b1', from: '5-bijak', to: '1-amanah', mark: 'present', extraFrom: { 'entries.zz': 'late' },
+      }),
+    );
+  });
+
+  test('out of a processed register, a mark stays where it is', async () => {
+    await seed('attendance/1-amanah_2026-10-20', register('1-amanah', {}));
+    await seed('attendance/5-bijak_2026-10-20', register('5-bijak', { b1: 'present' }, 'processed'));
+    await assertFails(transfer(as('admin'), { student: 'b1', from: '5-bijak', to: '1-amanah', mark: 'present' }));
+  });
+
+  test('marks move only with a transfer, and only the transferred student\'s', async () => {
+    await seed('students/b2', { ...newStudent('5-bijak', 'ali'), updatedAt: Timestamp.now() });
+    await seed('attendance/5-bijak_2026-10-20', register('5-bijak', { b1: 'present', b2: 'late' }));
+    await seed('attendance/1-amanah_2026-10-20', register('1-amanah', {}));
+    const db = as('admin');
+    // No transfer: an admin still does not change marks.
+    await assertFails(updateDoc(doc(db, 'attendance/5-bijak_2026-10-20'), { 'entries.b1': deleteField() }));
+    await assertFails(updateDoc(doc(db, 'attendance/1-amanah_2026-10-20'), { 'entries.b1': 'present' }));
+    // b1 is transferred, but b2's mark is the one taken.
+    await assertFails(
+      runTransaction(db, async (tx) => {
+        tx.update(doc(db, 'students/b1'), { classId: '1-amanah', ...by });
+        tx.update(doc(db, 'attendance/5-bijak_2026-10-20'), { 'entries.b2': deleteField() });
+        tx.update(doc(db, 'attendance/1-amanah_2026-10-20'), { 'entries.b2': 'late' });
+      }),
+    );
+    // A transfer made earlier does not let an admin move the mark later.
+    await assertSucceeds(updateDoc(doc(db, 'students/b1'), { classId: '1-amanah', ...by }));
+    await assertFails(updateDoc(doc(db, 'attendance/5-bijak_2026-10-20'), { 'entries.b1': deleteField() }));
   });
 });
 
