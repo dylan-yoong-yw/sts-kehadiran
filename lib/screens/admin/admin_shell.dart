@@ -4,14 +4,13 @@ import '../../models/user_profile.dart';
 import '../../widgets/app_navigation_bar.dart';
 import '../shared/profile_screen.dart';
 import 'admin_home_tab.dart';
-import 'attendance_hub_screen.dart';
 import 'classes_menu_screen.dart';
 import 'manage_classes_screen.dart';
 import 'submissions_screen.dart';
 
-/// The admin interface: home dashboard, attendance (FR-05, FR-08), Student
-/// Management in the Classes tab (FR-02: student list, Manage Classes and
-/// transfer) and the shared profile, sharing one navigation bar (FR-01).
+/// The admin interface: home dashboard, attendance submissions (FR-05,
+/// FR-08), Student Management in the Classes tab (FR-01, FR-02, FR-09) and
+/// the shared profile, sharing one navigation bar (FR-01).
 class AdminShell extends StatefulWidget {
   const AdminShell({
     super.key,
@@ -37,10 +36,10 @@ class _AdminShellState extends State<AdminShell> {
   static const submissionsTab = 1;
   static const classesTab = 2;
 
-  /// The Submissions and Classes tabs keep their own page stacks (hub →
-  /// submissions → register; menu → students → student details, or menu →
-  /// Manage Classes → a class), so the navigation bar stays visible, as in
-  /// the designs.
+  /// The Submissions and Classes tabs keep their own page stacks
+  /// (submissions → register; menu → students → student details, menu →
+  /// Manage Classes → a class, transfer, or class teacher screens), so the
+  /// navigation bar stays visible, as in the designs.
   final _attendanceNavigator = GlobalKey<NavigatorState>();
   final _classesNavigator = GlobalKey<NavigatorState>();
 
@@ -49,6 +48,7 @@ class _AdminShellState extends State<AdminShell> {
   /// Whether the Classes tab has been opened. It is built then, so the
   /// school's teachers and classes load only when needed, and kept, with
   /// its open pages, until sign-out.
+  bool _submissionsOpened = false;
   bool _classesOpened = false;
 
   GlobalKey<NavigatorState>? _navigatorOf(int tab) => switch (tab) {
@@ -63,6 +63,7 @@ class _AdminShellState extends State<AdminShell> {
     if (index == _selectedTab) _popToFirst(index);
     setState(() {
       _selectedTab = index;
+      if (index == submissionsTab) _submissionsOpened = true;
       if (index == classesTab) _classesOpened = true;
     });
   }
@@ -70,18 +71,13 @@ class _AdminShellState extends State<AdminShell> {
   void _popToFirst(int tab) =>
       _navigatorOf(tab)?.currentState?.popUntil((route) => route.isFirst);
 
-  void _pushSubmissions(NavigatorState navigator) => SubmissionsScreen.open(
-    navigator,
-    adminUid: widget.adminUid,
-    now: widget.now,
-  );
-
   /// From the home screen: straight to the day's submissions.
   void _openSubmissions() {
-    setState(() => _selectedTab = submissionsTab);
-    final navigator = _attendanceNavigator.currentState!;
-    navigator.popUntil((route) => route.isFirst);
-    _pushSubmissions(navigator);
+    _popToFirst(submissionsTab);
+    setState(() {
+      _selectedTab = submissionsTab;
+      _submissionsOpened = true;
+    });
   }
 
   /// From the home screen's "Manage Classes": the Classes tab, at Manage
@@ -132,12 +128,14 @@ class _AdminShellState extends State<AdminShell> {
             onOpenSubmissions: _openSubmissions,
             onOpenClasses: _openClasses,
           ),
-          _tabNavigator(
-            submissionsTab,
-            (context) => AttendanceHubScreen(
-              onViewSubmissions: () => _pushSubmissions(Navigator.of(context)),
-            ),
-          ),
+          if (_submissionsOpened)
+            _tabNavigator(
+              submissionsTab,
+              (_) =>
+                  SubmissionsScreen(adminUid: widget.adminUid, now: widget.now),
+            )
+          else
+            const SizedBox.shrink(),
           if (_classesOpened)
             _tabNavigator(classesTab, (_) => const ClassesMenuScreen())
           else

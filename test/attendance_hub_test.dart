@@ -5,9 +5,7 @@ import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/data/mock_attendance.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
-import 'package:sts_kehadiran/screens/admin/attendance_hub_screen.dart';
 import 'package:sts_kehadiran/screens/admin/register_screen.dart';
-import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
 import 'package:sts_kehadiran/services/admin_agenda_service.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
@@ -79,75 +77,22 @@ Finder get _navBar => find.byType(NavigationBar).hitTestable();
 void main() {
   setUpAll(loadTestFont);
 
-  testWidgets('the Submissions tab opens on the Attendance hub', (
+  testWidgets('the Submissions tab opens directly on today’s submissions', (
     tester,
   ) async {
     await _pumpShell(tester);
     await _openTab(tester);
-    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
     expect(find.text('Attendance'), findsOneWidget);
-    expect(find.text('View attendance submission'), findsOneWidget);
-    expect(find.text('Assign teacher to class'), findsNothing);
+    expect(find.text('Today’s submission'), findsOneWidget);
     // The first page of the tab has nothing to go back to.
     expect(find.byType(BackButton), findsNothing);
-    for (final key in ['view-submissions', 'remove-teacher']) {
-      final size = tester.getSize(find.byKey(Key(key)));
-      expect(size.height, greaterThanOrEqualTo(48), reason: key);
-      expect(size.width, greaterThan(300), reason: key);
-    }
-  });
-
-  testWidgets('"View attendance submission" opens today’s submissions '
-      'above the navigation bar', (tester) async {
-    await _pumpShell(tester);
-    await _openTab(tester);
-    await tester.tap(find.byKey(const Key('view-submissions')));
-    await tester.pumpAndSettle();
-    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
     expect(_navBar, findsOneWidget);
-
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
   });
 
-  testWidgets('does not show the assign teacher button', (tester) async {
-    await _pumpShell(tester);
-    await _openTab(tester);
-    expect(find.byKey(const Key('assign-teacher')), findsNothing);
-    expect(find.text('Assign teacher to class'), findsNothing);
-  });
-
-  testWidgets('"Remove teacher from class" opens its screen and returns', (
+  testWidgets('tapping the open tab again returns to submissions', (
     tester,
   ) async {
-    await _pumpShell(tester);
-    await _openTab(tester);
-    final button = find.byKey(const Key('remove-teacher'));
-    expect(find.text('Remove teacher from class'), findsOneWidget);
-    // Below the other two, the same size.
-    expect(
-      tester.getTopLeft(button).dy,
-      greaterThan(
-        tester.getTopLeft(find.byKey(const Key('view-submissions'))).dy,
-      ),
-    );
-    expect(
-      tester.getSize(button),
-      tester.getSize(find.byKey(const Key('view-submissions'))),
-    );
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    expect(find.byType(RemoveClassTeacherScreen), findsOneWidget);
-    expect(_navBar, findsOneWidget);
-
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.byType(RemoveClassTeacherScreen), findsNothing);
-    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
-  });
-
-  testWidgets('tapping the open tab again returns to the hub', (tester) async {
     await _pumpShell(tester);
     await tester.tap(find.byKey(const Key('go-to-submissions')));
     await tester.pumpAndSettle();
@@ -157,8 +102,7 @@ void main() {
 
     await _openTab(tester);
     expect(find.byType(RegisterScreen), findsNothing);
-    expect(find.byType(SubmissionsScreen), findsNothing);
-    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
   });
 
   testWidgets('the tab keeps its page while another tab is open', (
@@ -166,13 +110,13 @@ void main() {
   ) async {
     await _pumpShell(tester);
     await _openTab(tester);
-    await tester.tap(find.byKey(const Key('view-submissions')));
+    await tester.tap(find.byKey(Key('register-${bijakRegister.id}')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Submissions'));
     await tester.pumpAndSettle();
-    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(RegisterScreen).hitTestable(), findsOneWidget);
   });
 
   testWidgets('the system back gesture closes the tab’s pages first', (
@@ -180,13 +124,13 @@ void main() {
   ) async {
     await _pumpShell(tester);
     await _openTab(tester);
-    await tester.tap(find.byKey(const Key('view-submissions')));
+    await tester.tap(find.byKey(Key('register-${bijakRegister.id}')));
     await tester.pumpAndSettle();
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(SubmissionsScreen), findsNothing);
-    expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(RegisterScreen), findsNothing);
+    expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
   });
 
   testWidgets('back on another tab leaves the Submissions pages alone', (
@@ -195,12 +139,14 @@ void main() {
     await _pumpShell(tester);
     await tester.tap(find.byKey(const Key('go-to-submissions')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('register-${bijakRegister.id}')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(SubmissionsScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(RegisterScreen, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('from home to processing a register and back', (tester) async {
@@ -270,54 +216,44 @@ void main() {
     await _pumpShell(tester);
     expect(isGradient(find.byKey(const Key('go-to-submissions'))), isTrue);
     await _openTab(tester);
-    for (final key in ['view-submissions', 'remove-teacher']) {
-      expect(
-        find.descendant(
-          of: find.byKey(Key(key)),
-          matching: find.byType(GradientButton),
-        ),
-        findsOneWidget,
-        reason: key,
-      );
-    }
-    await tester.tap(find.byKey(const Key('remove-teacher')));
-    await tester.pumpAndSettle();
-    // Removing keeps the error colour.
-    expect(isGradient(find.byKey(const Key('remove-submit'))), isFalse);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('view-submissions')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('register-${bijakRegister.id}')));
     await tester.pumpAndSettle();
     expect(isGradient(find.byKey(const Key('register-done'))), isTrue);
+
+    await tester.tap(find.text('Classes'));
+    await tester.pumpAndSettle();
+    final removeButton = find.byKey(const Key('remove-teacher'));
+    await tester.ensureVisible(removeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(removeButton);
+    await tester.pumpAndSettle();
+    // Removing keeps the error colour.
+    expect(isGradient(find.byKey(const Key('remove-submit'))), isFalse);
   });
 
-  testWidgets('the hub meets tap target, label and contrast guidelines', (
-    tester,
-  ) async {
-    await _pumpShell(tester);
-    await _openTab(tester);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-  });
+  testWidgets(
+    'the Submissions tab meets tap target, label and contrast guidelines',
+    (tester) async {
+      await _pumpShell(tester);
+      await _openTab(tester);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+    },
+  );
 
   for (final size in phoneSizes) {
     for (final scale in textScales) {
-      testWidgets('the hub has no overflow at $size, text x$scale', (
-        tester,
-      ) async {
-        setScreen(tester, size, textScale: scale);
-        await _pumpShell(tester);
-        await _openTab(tester);
-        for (final key in ['remove-teacher']) {
-          await tester.ensureVisible(find.byKey(Key(key)));
-          await tester.pumpAndSettle();
-          expect(find.byKey(Key(key)).hitTestable(), findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      });
+      testWidgets(
+        'the Submissions tab has no overflow at $size, text x$scale',
+        (tester) async {
+          setScreen(tester, size, textScale: scale);
+          await _pumpShell(tester);
+          await _openTab(tester);
+          expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
 }

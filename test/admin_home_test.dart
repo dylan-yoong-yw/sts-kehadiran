@@ -11,7 +11,6 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/day_submissions.dart';
 import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
-import 'package:sts_kehadiran/screens/admin/attendance_hub_screen.dart';
 import 'package:sts_kehadiran/screens/admin/class_detail_screen.dart';
 import 'package:sts_kehadiran/screens/admin/classes_menu_screen.dart';
 import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
@@ -409,6 +408,8 @@ void main() {
         'View Student List',
         'Manage Classes',
         'Transfer Student Record',
+        'Assign teacher to class',
+        'Remove teacher from class',
       ]) {
         expect(find.text(option).hitTestable(), findsOneWidget);
       }
@@ -497,7 +498,7 @@ void main() {
 
       // Only the Classes tab closed pages: Submissions still has its hub.
       await openTab(tester, 'Submissions');
-      expect(find.byType(AttendanceHubScreen).hitTestable(), findsOneWidget);
+      expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
     });
 
     testWidgets('Manage Classes on Home opens Manage Classes over the menu', (
