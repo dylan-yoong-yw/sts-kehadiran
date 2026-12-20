@@ -150,9 +150,9 @@ class MonthlyReportService {
   }
 }
 
-/// The monthly report as an Excel workbook: one sheet with a section per
-/// class, listing each student's mark on each school day and their
-/// attendance %.
+/// The monthly report as an Excel workbook: one sheet (tab) per class,
+/// named after the class, listing each student's mark on each school day
+/// of the month and their attendance %.
 abstract final class MonthlyReportWorkbook {
   static const _months = [
     'January',
@@ -183,49 +183,59 @@ abstract final class MonthlyReportWorkbook {
     List<ClassReport> reports, {
     required DateTime month,
     required DateTime generatedAt,
-  }) => XlsxWriter.build([
-    sheet(reports, month: month, generatedAt: generatedAt),
-  ], modified: generatedAt);
+  }) => XlsxWriter.build(
+    sheets(reports, month: month, generatedAt: generatedAt),
+    modified: generatedAt,
+  );
 
-  /// The report's one sheet.
-  static XlsxSheet sheet(
+  /// One sheet per class, in the order given; a single note sheet when
+  /// there are no classes.
+  static List<XlsxSheet> sheets(
     List<ClassReport> reports, {
     required DateTime month,
     required DateTime generatedAt,
   }) {
-    const t = XlsxCell.text;
-    final rows = <List<XlsxCell>>[
-      [t('STS Kehadiran – Monthly Attendance Report', XlsxStyle.title)],
-      [t('Month: ${monthLabel(month)}', XlsxStyle.bold)],
-      [
-        t(
-          'Generated: ${DateFormats.dayMonthYear(generatedAt)}, '
-          '${DateFormats.time(generatedAt)}',
-          XlsxStyle.note,
+    if (reports.isEmpty) {
+      return [
+        XlsxSheet(
+          name: 'No classes',
+          rows: [
+            ..._heading(month, generatedAt),
+            [const XlsxCell.text('There are no classes yet.', XlsxStyle.note)],
+          ],
         ),
-      ],
-      [
-        t(
-          'Key: P = Present, L = Late, A = Absent, – = not marked. '
-          'Attendance % counts present and late days out of days marked; '
-          'below 80% is shown in red.',
-          XlsxStyle.note,
+      ];
+    }
+    final used = <String>{};
+    return [
+      for (final report in reports)
+        sheet(
+          report,
+          month: month,
+          generatedAt: generatedAt,
+          name: _uniqueName(report.schoolClass.name, used),
         ),
-      ],
-      [],
     ];
+  }
 
-    var widest = 0;
-    for (final report in reports) {
-      final dates = report.dates;
-      if (dates.length > widest) widest = dates.length;
-      rows.add([
+  /// [report]'s sheet, named [name] (the class's name by default).
+  static XlsxSheet sheet(
+    ClassReport report, {
+    required DateTime month,
+    required DateTime generatedAt,
+    String? name,
+  }) {
+    const t = XlsxCell.text;
+    final dates = report.dates;
+    final low = report.rows.where((r) => r.belowThreshold).length;
+    final rows = <List<XlsxCell>>[
+      ..._heading(month, generatedAt),
+      [
         t('Class: ${report.schoolClass.name}', XlsxStyle.section),
         for (var i = 0; i < dates.length + 5; i++)
           const XlsxCell.empty(XlsxStyle.section),
-      ]);
-      final low = report.rows.where((r) => r.belowThreshold).length;
-      rows.add([
+      ],
+      [
         t('School days recorded: ${dates.length}'),
         const XlsxCell.empty(),
         t('Class attendance: ${_percent(report.classRate)}', XlsxStyle.bold),
@@ -236,21 +246,19 @@ abstract final class MonthlyReportWorkbook {
           'Below 80%: $low ${low == 1 ? 'student' : 'students'}',
           low == 0 ? XlsxStyle.bold : XlsxStyle.warning,
         ),
+      ],
+    ];
+
+    if (dates.isEmpty) {
+      rows.add([
+        t(
+          'No attendance was submitted for this class in '
+          '${monthLabel(month)}.',
+          XlsxStyle.note,
+        ),
       ]);
-      if (dates.isEmpty) {
-        rows
-          ..add([
-            t(
-              'No attendance was submitted for this class in '
-              '${monthLabel(month)}.',
-              XlsxStyle.note,
-            ),
-          ])
-          ..add([])
-          ..add([]);
-        continue;
-      }
-      // Totals before the days, so they line up in every section.
+    } else {
+      // Totals before the days, next to each name.
       rows.add([
         t('No.', XlsxStyle.header),
         t('Student', XlsxStyle.header),
@@ -290,16 +298,10 @@ abstract final class MonthlyReportWorkbook {
             },
         ]);
       }
-      rows
-        ..add([])
-        ..add([]);
-    }
-    if (reports.isEmpty) {
-      rows.add([t('There are no classes yet.', XlsxStyle.note)]);
     }
 
     return XlsxSheet(
-      name: 'Attendance ${monthLabel(month)}',
+      name: name ?? report.schoolClass.name,
       rows: rows,
       columnWidths: [
         6, // No.
@@ -308,9 +310,48 @@ abstract final class MonthlyReportWorkbook {
         9, // Late
         9, // Absent
         13, // Attendance %
-        for (var i = 0; i < widest; i++) 10, // days
+        for (var i = 0; i < dates.length; i++) 10, // days
       ],
     );
+  }
+
+  /// The title lines at the top of every sheet, then a blank line.
+  static List<List<XlsxCell>> _heading(DateTime month, DateTime generatedAt) {
+    const t = XlsxCell.text;
+    return [
+      [t('STS Kehadiran – Monthly Attendance Report', XlsxStyle.title)],
+      [t('Month: ${monthLabel(month)}', XlsxStyle.bold)],
+      [
+        t(
+          'Generated: ${DateFormats.dayMonthYear(generatedAt)}, '
+          '${DateFormats.time(generatedAt)}',
+          XlsxStyle.note,
+        ),
+      ],
+      [
+        t(
+          'Key: P = Present, L = Late, A = Absent, – = not marked. '
+          'Attendance % counts present and late days out of days marked; '
+          'below 80% is shown in red.',
+          XlsxStyle.note,
+        ),
+      ],
+      [],
+    ];
+  }
+
+  /// A tab name for [className] not yet in [used] (Excel needs them
+  /// different, ignoring case), added to [used].
+  static String _uniqueName(String className, Set<String> used) {
+    final base = XlsxSheet(name: className, rows: const []).name;
+    var name = base;
+    for (var n = 2; used.contains(name.toLowerCase()); n++) {
+      final suffix = ' ($n)';
+      final room = 31 - suffix.length;
+      name = '${base.length > room ? base.substring(0, room) : base}$suffix';
+    }
+    used.add(name.toLowerCase());
+    return name;
   }
 
   /// e.g. "Mon 1/12": short enough for a narrow column, with the weekday.

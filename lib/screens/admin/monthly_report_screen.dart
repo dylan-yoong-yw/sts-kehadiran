@@ -22,7 +22,7 @@ typedef ReportSaver = Future<void> Function(
 );
 
 /// Classes → Generate Monthly Report (admin, FR-05): an Excel file of the
-/// chosen month with every class in its own section, listing each
+/// chosen month with a tab for each class, listing each
 /// student's mark on each school day and their attendance %. Downloaded in
 /// the browser; on a phone, the share sheet saves or sends it.
 ///
@@ -133,9 +133,9 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
             ),
             children: [
               Text(
-                'Creates an Excel file with every class in its own section: '
-                'each student’s attendance on each school day of the month, '
-                'and their attendance %.',
+                'Creates an Excel file with a tab for each class: each '
+                'student’s attendance on each school day of the month, and '
+                'their attendance %.',
                 style: textTheme.bodyLarge,
               ),
               const SizedBox(height: AppSpacing.section),

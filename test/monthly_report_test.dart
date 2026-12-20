@@ -160,30 +160,38 @@ void main() {
         classStudents: [_students.last],
       ),
     ];
-    final sheet = MonthlyReportWorkbook.sheet(
+    final sheets = MonthlyReportWorkbook.sheets(
       reports,
       month: DateTime(2026, 12),
       generatedAt: DateTime(2026, 12, 21, 9, 5),
     );
     List<String?> texts(List<XlsxCell> row) => [for (final c in row) c.text];
+    List<List<String?>> rowsOf(XlsxSheet sheet) =>
+        sheet.rows.map(texts).toList();
 
-    test('file name and sheet name show the month', () {
+    test('the file name shows the month', () {
       expect(
         MonthlyReportWorkbook.fileName(DateTime(2026, 12)),
         'STS_Kehadiran_Attendance_2026-12.xlsx',
       );
-      expect(sheet.name, 'Attendance December 2026');
     });
 
-    test('each class has its own section with a header and a row per '
-        'student', () {
-      final rows = sheet.rows.map(texts).toList();
-      final bijak = rows.indexWhere((r) => r.firstOrNull == 'Class: 5 Bijak');
-      expect(bijak, greaterThan(0));
-      expect(rows[bijak + 1][2], 'Class attendance: 66.7%');
+    test('one tab per class, named after the class, with the month at the '
+        'top', () {
+      expect([for (final s in sheets) s.name], ['5 Bijak', '5 Mesra']);
+      for (final sheet in sheets) {
+        expect(rowsOf(sheet)[1], ['Month: December 2026']);
+      }
+    });
+
+    test('a class tab has its header and a row per student', () {
+      final rows = rowsOf(sheets.first);
+      final top = rows.indexWhere((r) => r.firstOrNull == 'Class: 5 Bijak');
+      expect(top, greaterThan(0));
+      expect(rows[top + 1][2], 'Class attendance: 66.7%');
       // Alvin (50%) and Ivy (0%) are below 80%.
-      expect(rows[bijak + 1].last, 'Below 80%: 2 students');
-      expect(rows[bijak + 2], [
+      expect(rows[top + 1].last, 'Below 80%: 2 students');
+      expect(rows[top + 2], [
         'No.',
         'Student',
         'Present',
@@ -193,18 +201,46 @@ void main() {
         'Tue 1/12',
         'Wed 2/12',
       ]);
-      final alvin = sheet.rows[bijak + 3];
+      final alvin = sheets.first.rows[top + 3];
       expect(texts(alvin).sublist(1, 2), ['Alvin Jong']);
       expect([for (final c in alvin.sublist(2, 6)) c.number], [0, 1, 1, 0.5]);
       expect(texts(alvin).sublist(6), ['L', 'A']);
       expect(alvin[5].style, XlsxStyle.percentLow);
+    });
 
-      final mesra = rows.indexWhere((r) => r.firstOrNull == 'Class: 5 Mesra');
-      expect(mesra, greaterThan(bijak));
+    test('a class with no registers says so', () {
+      final rows = rowsOf(sheets.last);
+      final top = rows.indexWhere((r) => r.firstOrNull == 'Class: 5 Mesra');
       expect(
-        rows[mesra + 2].single,
+        rows[top + 2].single,
         'No attendance was submitted for this class in December 2026.',
       );
+    });
+
+    test('tab names stay different, ignoring case', () {
+      ClassReport named(String id, String name) => ClassReport.build(
+        schoolClass: SchoolClass(id: id, name: name),
+        registers: const [],
+        classStudents: const [],
+      );
+      final names = [
+        for (final s in MonthlyReportWorkbook.sheets(
+          [named('a', '5 Bijak'), named('b', '5 bijak'), named('c', '5/Bijak')],
+          month: DateTime(2026, 12),
+          generatedAt: DateTime(2026, 12, 21),
+        ))
+          s.name,
+      ];
+      expect(names, ['5 Bijak', '5 bijak (2)', '5 Bijak (3)']);
+    });
+
+    test('no classes gives one note tab', () {
+      final only = MonthlyReportWorkbook.sheets(
+        const [],
+        month: DateTime(2026, 12),
+        generatedAt: DateTime(2026, 12, 21),
+      ).single;
+      expect(only.name, 'No classes');
     });
 
     test('builds a ZIP file (.xlsx) with the workbook parts', () {
@@ -221,6 +257,7 @@ void main() {
         'xl/workbook.xml',
         'xl/styles.xml',
         'xl/worksheets/sheet1.xml',
+        'xl/worksheets/sheet2.xml',
       ]) {
         expect(text, contains(part));
       }
