@@ -1,0 +1,29 @@
+{
+  // Shared run configurations (docs/dev/app-check-setup.md). Pick one in
+  // Run and Debug, choose the device at the bottom right, then press F5.
+  // The real AI works in all of them except the last: debug builds use the
+  // team's App Check debug token (lib/core/app_check_debug_token.dart).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "STS Kehadiran (sample data)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "STS Kehadiran (real Firestore data)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": ["--dart-define=USE_FIRESTORE=true"]
+    },
+    {
+      "name": "STS Kehadiran (fake AI)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": ["--dart-define=USE_GEMINI=false"]
+    }
+  ]
+}

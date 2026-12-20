@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'core/app_check_debug_token.dart';
 import 'core/theme.dart';
 import 'firebase_options.dart';
 import 'data/mock_attendance.dart';
@@ -56,14 +57,20 @@ const recaptchaSiteKey = String.fromEnvironment(
 /// genuine app may call Gemini (NFR-AI-01). Debug builds use the debug
 /// provider, whose token must be added in the Firebase console (Security →
 /// App Check → Manage debug tokens); release builds use Play Integrity.
+///
+/// Debug builds use the team's registered token ([appCheckDebugToken];
+/// docs/dev/app-check-setup.md) on every device and browser, so the AI
+/// works without registering a new token each time.
 Future<void> _startAppCheck() async {
   try {
+    final token = appCheckDebugTokenOrNull;
+    if (kDebugMode && kIsWeb && token != null) useWebDebugToken(token);
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
+          ? AndroidDebugProvider(debugToken: token)
           : const AndroidPlayIntegrityProvider(),
       providerApple: kDebugMode
-          ? const AppleDebugProvider()
+          ? AppleDebugProvider(debugToken: token)
           : const AppleDeviceCheckProvider(),
       providerWeb: ReCaptchaV3Provider(recaptchaSiteKey),
     );
