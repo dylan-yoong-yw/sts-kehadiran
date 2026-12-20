@@ -60,6 +60,25 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   fake_cloud_firestore: ^4.5.0
+  flutter_launcher_icons: ^0.14.4
+
+# App launcher icon (school crest). The masters in assets/icon/ are only read
+# by the generator, so they are deliberately NOT listed under flutter: assets
+# and never bundled into the app. To change the icon, replace both PNGs
+# (1024x1024) and run:  dart run flutter_launcher_icons
+#   app_icon.png             crest on solid white (iOS rejects transparency)
+#   app_icon_foreground.png  crest on transparent, kept inside the centre
+#                            ~61% circle so round/squircle launcher masks
+#                            on Android 8+ don't clip it
+flutter_launcher_icons:
+  image_path: "assets/icon/app_icon.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  # Padding is already in the foreground PNG; don't shrink it again.
+  adaptive_icon_foreground_inset: 0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
