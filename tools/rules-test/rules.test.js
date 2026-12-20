@@ -755,8 +755,20 @@ describe('AI summaries, usage and feedback (FR-AI-01, NFR-AI-03)', () => {
     await assertFails(getDoc(summaryDoc(as('ali'), '5-mesra_2026-10_en')));
   });
 
-  test('admins may save and read any class', () =>
-    assertSucceeds(setDoc(summaryDoc(as('admin'), '5-mesra_2026-10_en'), summary('5-mesra', 'admin'))));
+  test('admins cannot save or read summaries (teachers only)', async () => {
+    await assertFails(setDoc(summaryDoc(as('admin'), '5-mesra_2026-10_en'), summary('5-mesra', 'admin')));
+    await assertFails(getDoc(summaryDoc(as('admin'), '5-bijak_2026-10_en')));
+  });
+
+  test('admins cannot use the daily AI limit or rate summaries', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'aiUsage/admin_2026-10-21'), { uid: 'admin', date: '2026-10-21', requestCount: 1 }));
+    await assertFails(setDoc(doc(as('admin'), 'aiFeedback/5-bijak_2026-10_en_admin'), {
+      summaryId: '5-bijak_2026-10_en',
+      uid: 'admin',
+      rating: 'up',
+      createdAt: serverTimestamp(),
+    }));
+  });
 
   test('a summary must match its ID, be by the user and saved now', async () => {
     const save = (id, changes) => setDoc(summaryDoc(as('ali'), id), summary('5-bijak', 'ali', changes));

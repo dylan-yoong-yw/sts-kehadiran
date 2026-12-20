@@ -223,7 +223,7 @@ generating again replaces it. Written by `FirestoreSummaryRepository` in
 | `language`    | string               | yes      | `en` or `ms`. |
 | `summaryText` | string               | yes      | The summary as shown, with student names put back. Every number in it was checked against the app's own counts before saving (NFR-AI-05). At most 5000 characters. |
 | `statsKey`    | string               | no       | Fingerprint of the statistics it was written from; a different value means the attendance has changed since, so the app asks the AI again. |
-| `generatedBy` | string               | yes      | uid of the teacher or admin who asked for it. |
+| `generatedBy` | string               | yes      | uid of the class teacher who asked for it. |
 | `generatedAt` | timestamp            | yes      | Server time it was saved. |
 
 Student names never reach the AI: only codes (S01, S02…) and numbers are
@@ -271,9 +271,9 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read; in any class that exists: create and update with the same fields and checks as a teacher (`updatedBy` = own uid), never `classId`; transfer (FR-09): update only `classId` (to another class that exists), `updatedAt` (server time) and `updatedBy` (own uid) |
 | `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (server time) | Read; update `status`, `processedAt`, `processedBy` only; when transferring a student (FR-09), in the same transaction, move that one student's mark, unchanged, from today's register of their old class to their new class's, both still `submitted` |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
-| `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | Same, for any class |
-| `aiUsage` | Own only: read by ID; create at `{uid}_{date}` with `requestCount` 1; update only `requestCount`, by +1, up to 5 | Same as teacher |
-| `aiFeedback` | Create or replace own rating at `{summaryId}_{uid}` (`up`/`down`, `createdAt` = server time) | Read; same as teacher |
+| `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | None: the AI summary is for teachers only |
+| `aiUsage` | Own only: read by ID; create at `{uid}_{date}` with `requestCount` 1; update only `requestCount`, by +1, up to 5 | None |
+| `aiFeedback` | Create or replace own rating at `{summaryId}_{uid}` (`up`/`down`, `createdAt` = server time) | Read only |
 
 Nobody deletes classes, students or registers from the app. Anything not listed is
 denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests
