@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import '../../../widgets/section_app_bar.dart';
 
-/// The frame of every page under Profile → App Settings: the section app
-/// bar with a back button, and a scrolling column no wider than the
-/// profile itself.
+/// The frame of every page opened from a settings row on Profile: the
+/// section app bar with a back button, and a scrolling column no wider than
+/// the profile itself.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.title, required this.children});
 

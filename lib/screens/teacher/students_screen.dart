@@ -181,7 +181,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
               child: ClassDropdown(
                 classes: classes,
                 selectedId: _classId,
