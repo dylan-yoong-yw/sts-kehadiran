@@ -75,10 +75,7 @@ void main() {
         expect(find.text('Attendance is under development.'), findsNothing);
       } else {
         expect(
-          find.descendant(
-            of: screen,
-            matching: find.text('Students'),
-          ),
+          find.descendant(of: screen, matching: find.text('Students')),
           findsOneWidget,
         );
         expect(find.text('Students is under development.'), findsNothing);

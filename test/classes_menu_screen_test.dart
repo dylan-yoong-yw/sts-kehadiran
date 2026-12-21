@@ -64,9 +64,7 @@ Finder _button(String key) => find.byKey(Key(key));
 void main() {
   setUpAll(loadTestFont);
 
-  testWidgets('shows "Classes" and the 6 options in order', (
-    tester,
-  ) async {
+  testWidgets('shows "Classes" and the 6 options in order', (tester) async {
     await _pump(tester);
     expect(find.text('Classes'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
@@ -185,7 +183,10 @@ void main() {
       expect(find.byType(page), findsOneWidget);
       expect(
         find.descendant(
-          of: find.descendant(of: find.byType(page), matching: find.byType(AppBar)),
+          of: find.descendant(
+            of: find.byType(page),
+            matching: find.byType(AppBar),
+          ),
           matching: find.text(_pageTitles[key]!),
         ),
         findsOneWidget,
