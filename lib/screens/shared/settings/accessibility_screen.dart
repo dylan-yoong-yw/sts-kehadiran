@@ -137,7 +137,7 @@ class AccessibilityScreen extends StatelessWidget {
   }
 }
 
-/// One of the two display modes, as a selectable card.
+/// One of the display modes, as a selectable card.
 class _ModeOption extends StatelessWidget {
   const _ModeOption({
     required this.mode,
@@ -150,19 +150,25 @@ class _ModeOption extends StatelessWidget {
   final VoidCallback onTap;
 
   IconData get _icon => switch (mode) {
+    AppThemeMode.system => Icons.brightness_auto_rounded,
     AppThemeMode.light => Icons.light_mode_rounded,
     AppThemeMode.dark => Icons.dark_mode_rounded,
   };
 
   String get _description => switch (mode) {
-    AppThemeMode.light => 'The school colours on light blue.',
-    AppThemeMode.dark => 'Light text on dark navy, easier in low light.',
+    AppThemeMode.system => 'Follows your phone’s light or dark setting.',
+    AppThemeMode.light => 'Dark text on white and light grey.',
+    AppThemeMode.dark => 'Light text on dark grey, easier in low light.',
   };
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final swatch = AppPalette.of(mode);
+    // System previews the mode the phone is in now.
+    final swatch = AppPalette.of(
+      mode,
+      MediaQuery.platformBrightnessOf(context),
+    );
     return Semantics(
       selected: selected,
       inMutuallyExclusiveGroup: true,

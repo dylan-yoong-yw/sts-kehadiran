@@ -201,7 +201,7 @@ the defaults.
 
 | Field       | Type      | Notes |
 | ----------- | --------- | ----- |
-| `themeMode` | string    | `light` (default) or `dark`. An old `read` value is read as `light`. |
+| `themeMode` | string    | `system` (default: follows the phone's light or dark setting), `light` or `dark`. An old `read` value is read as `light`. |
 | `textScale` | number    | Text size on top of the phone's own, `0.8` to `2.0` in steps of `0.1`; `1.0` is the default. |
 | `language`  | string    | `en` (default) or `ms`. |
 | `classReminders` | boolean | Teachers' class reminders on (default) or off (Profile → Class Reminders). Missing means on. |

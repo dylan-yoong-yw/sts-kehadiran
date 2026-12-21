@@ -229,10 +229,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
             key: ValueKey(student.id),
             direction: DismissDirection.endToStart,
             background: Container(
-              color: Colors.red,
+              color: Theme.of(context).colorScheme.error,
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 20),
-              child: const Icon(Icons.archive_outlined, color: Colors.white),
+              child: Icon(
+                Icons.archive_outlined,
+                color: Theme.of(context).colorScheme.onError,
+              ),
             ),
             confirmDismiss: (_) async {
               await _archive(student);
