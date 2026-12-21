@@ -122,7 +122,7 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Attendance'),
+    appBar: const SectionAppBar(title: 'Assign Teacher to Class'),
     body: loadingOrError() ?? _form(),
   );
 

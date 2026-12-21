@@ -140,7 +140,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Student Management'),
+    appBar: const SectionAppBar(title: 'Students'),
     floatingActionButton: _selected == null
         ? null
         : FloatingActionButton.extended(

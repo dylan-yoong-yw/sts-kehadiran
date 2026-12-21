@@ -77,7 +77,7 @@ void main() {
         expect(
           find.descendant(
             of: screen,
-            matching: find.text('Student Management'),
+            matching: find.text('Students'),
           ),
           findsOneWidget,
         );

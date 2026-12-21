@@ -93,7 +93,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Student Management'),
+    appBar: const SectionAppBar(title: 'Classes'),
     body: loadingOrError() ?? _body(),
   );
 
