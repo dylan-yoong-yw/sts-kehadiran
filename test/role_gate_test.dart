@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/models/app_user.dart';
+import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/auth/account_status_screens.dart';
@@ -10,6 +11,7 @@ import 'package:sts_kehadiran/screens/auth/login_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_class_service.dart';
 import 'fakes/fake_profile_service.dart';
 import 'helpers/test_app.dart';
 
@@ -68,7 +70,13 @@ void main() {
         ),
       },
     );
-    await pumpApp(tester, FakeAuthService(user: _signedIn), profiles: profiles);
+    final classes = FakeClassService();
+    await pumpApp(
+      tester,
+      FakeAuthService(user: _signedIn),
+      profiles: profiles,
+      classes: classes,
+    );
     _expectTeacher();
     expect(find.text('Hello, Ms. Aina'), findsOneWidget);
     expect(find.text('Today’s Attendance'), findsOneWidget);
@@ -78,17 +86,12 @@ void main() {
     expect(find.text('Today’s Schedule'), findsOneWidget);
 
     // Classes assigned by an admin appear without signing in again.
-    profiles.update(
-      _uid,
-      const UserProfile(
-        title: 'Ms.',
-        name: 'Aina',
-        role: UserRole.teacher,
-        classIds: ['1-amanah'],
-      ),
+    classes.putClass(
+      const SchoolClass(id: '1-amanah', name: '1 Amanah', teacherId: _uid),
     );
     await _deliver(tester);
     expect(find.text('No classes assigned yet'), findsNothing);
+    expect(find.text('1 Amanah'), findsOneWidget);
     expect(find.text('Take Attendance'), findsOneWidget);
   });
 
@@ -310,6 +313,7 @@ void main() {
         profiles: FakeProfileService(
           profiles: {_uid: const UserProfile(role: UserRole.teacher)},
         ),
+        classes: FakeClassService(),
       );
       expect(find.byKey(const Key('no-classes')), findsOneWidget);
       expect(tester.takeException(), isNull);

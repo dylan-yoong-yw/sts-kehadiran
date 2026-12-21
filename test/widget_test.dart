@@ -4,20 +4,59 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/core/theme.dart';
+import 'package:sts_kehadiran/models/attendance_register.dart';
+import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
+import 'package:sts_kehadiran/services/my_classes_service.dart';
+import 'package:sts_kehadiran/widgets/attendance_widgets.dart';
 import 'package:sts_kehadiran/widgets/dashboard_widgets.dart';
 import 'package:sts_kehadiran/widgets/schedule_widgets.dart';
 import 'package:sts_kehadiran/data/mock_schedule.dart';
 import 'package:sts_kehadiran/services/timetable_service.dart';
 
+import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
+import 'fakes/fake_my_classes_service.dart';
 import 'helpers/test_app.dart';
 
+/// The signed-in teacher's classes ([withProfile] signs in `test-user`),
+/// and one class of another teacher, which the dashboard must not show.
+FakeClassService _classes() => FakeClassService(
+  classes: const [
+    SchoolClass(id: '3-bestari', name: '3 Bestari', teacherId: 'test-user'),
+    SchoolClass(id: '4-cemerlang', name: '4 Cemerlang', teacherId: 'test-user'),
+    SchoolClass(id: '5-mesra', name: '5 Mesra', teacherId: 'someone-else'),
+  ],
+);
+
+/// A register submitted for [classId] on the day of [day].
+AttendanceRegister _register(String classId, String name, DateTime day) =>
+    AttendanceRegister(
+      classId: classId,
+      className: name,
+      date: day,
+      teacherId: 'test-user',
+      submittedAt: day,
+    );
+
 /// The dashboard on its own, at a fixed time so "next lesson" is stable,
-/// with the sample lessons on that day of the week.
-Widget _dashboardAt(DateTime time) => withProfile(
-  classes: FakeClassService(),
+/// with the sample lessons on that day of the week. The teacher has the
+/// classes of [classes] (by default [_classes], with 4 Cemerlang's register
+/// submitted) and registers in [attendance].
+Widget _dashboardAt(
+  DateTime time, {
+  FakeClassService? classes,
+  MyClassesService? myClasses,
+  FakeAttendanceService? attendance,
+}) => withProfile(
+  classes: classes ?? _classes(),
+  myClasses: myClasses,
+  attendance:
+      attendance ??
+      FakeAttendanceService(
+        registers: [_register('4-cemerlang', '4 Cemerlang', time)],
+      ),
   timetable: InMemoryTimetableService(
     sampleWeek: [
       for (final lesson in MockSchedule.lessons)
@@ -30,12 +69,33 @@ Widget _dashboardAt(DateTime time) => withProfile(
   ),
 );
 
-/// Pumps [_dashboardAt], then frames until the profile and timetable load.
-Future<void> _pumpDashboard(WidgetTester tester, DateTime time) async {
-  await tester.pumpWidget(_dashboardAt(time));
+/// Pumps [_dashboardAt], then frames until the profile, timetable,
+/// classes and registers load.
+Future<void> _pumpDashboard(
+  WidgetTester tester,
+  DateTime time, {
+  FakeClassService? classes,
+  MyClassesService? myClasses,
+  FakeAttendanceService? attendance,
+}) async {
+  await tester.pumpWidget(
+    _dashboardAt(
+      time,
+      classes: classes,
+      myClasses: myClasses,
+      attendance: attendance,
+    ),
+  );
+  await tester.pump();
   await tester.pump();
   await tester.pump();
 }
+
+/// The status chip shown in [className]'s row of Today's Attendance.
+Finder _statusOf(String className, String status) => find.descendant(
+  of: find.widgetWithText(ClassAttendanceRow, className),
+  matching: find.text(status),
+);
 
 DateTime _at(int hour, [int minute = 0]) =>
     DateTime(2026, 11, 11, hour, minute);
@@ -83,28 +143,136 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Today’s Attendance shows each class with its status (FR-03)', (
-    tester,
-  ) async {
-    await _pumpDashboard(tester, _at(9, 10));
-    expect(find.text('Submit to the admin by 7:30 AM'), findsOneWidget);
-    for (final entry in {
-      '3 Bestari': 'Not taken',
-      '4 Cemerlang': 'Submitted',
-    }.entries) {
-      final row = find.ancestor(
-        of: find.text(entry.key),
-        matching: find.byType(ClassAttendanceRow),
+  group('Today’s Attendance (FR-03)', () {
+    testWidgets('shows the teacher’s classes with today’s status', (
+      tester,
+    ) async {
+      await _pumpDashboard(tester, _at(9, 10));
+      expect(find.text('Submit to the admin by 7:30 AM'), findsOneWidget);
+      expect(_statusOf('3 Bestari', 'Not taken'), findsOneWidget);
+      expect(_statusOf('4 Cemerlang', 'Submitted'), findsOneWidget);
+      // Another teacher's class is not listed.
+      expect(find.widgetWithText(ClassAttendanceRow, '5 Mesra'), findsNothing);
+      expect(find.byType(ClassAttendanceRow), findsNWidgets(2));
+      final button = tester.getSize(
+        find.widgetWithText(FilledButton, 'Take Attendance'),
       );
+      expect(button.height, greaterThanOrEqualTo(56));
+    });
+
+    testWidgets('a register for another day does not count as taken', (
+      tester,
+    ) async {
+      final time = _at(9, 10);
+      await _pumpDashboard(
+        tester,
+        time,
+        attendance: FakeAttendanceService(
+          registers: [
+            _register(
+              '3-bestari',
+              '3 Bestari',
+              time.subtract(const Duration(days: 1)),
+            ),
+          ],
+        ),
+      );
+      expect(_statusOf('3 Bestari', 'Not taken'), findsOneWidget);
+      expect(_statusOf('4 Cemerlang', 'Not taken'), findsOneWidget);
+    });
+
+    testWidgets('a register submitted later turns its class to Submitted', (
+      tester,
+    ) async {
+      final time = _at(9, 10);
+      final attendance = FakeAttendanceService();
+      await _pumpDashboard(tester, time, attendance: attendance);
+      expect(_statusOf('3 Bestari', 'Not taken'), findsOneWidget);
+
+      attendance.put(_register('3-bestari', '3 Bestari', time));
+      await tester.pump();
+      expect(_statusOf('3 Bestari', 'Submitted'), findsOneWidget);
+      expect(_statusOf('4 Cemerlang', 'Not taken'), findsOneWidget);
+    });
+
+    testWidgets('a class an admin assigns shows at once', (
+      tester,
+    ) async {
+      final classes = _classes();
+      await _pumpDashboard(tester, _at(9, 10), classes: classes);
+      classes.putClass(
+        const SchoolClass(
+          id: '5-mesra',
+          name: '5 Mesra',
+          teacherId: 'test-user',
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(_statusOf('5 Mesra', 'Not taken'), findsOneWidget);
+    });
+
+    testWidgets('says when no classes are assigned, without Take Attendance', (
+      tester,
+    ) async {
+      await _pumpDashboard(tester, _at(9, 10), classes: FakeClassService());
+      expect(find.byKey(const Key('no-classes')), findsOneWidget);
+      expect(find.text('Take Attendance'), findsNothing);
+    });
+
+    testWidgets('shows a spinner while the classes load', (tester) async {
+      final classes = _classes();
+      await _pumpDashboard(
+        tester,
+        _at(9, 10),
+        classes: classes,
+        myClasses: FakeMyClassesService(
+          classes: classes,
+          currentUid: () => 'test-user',
+        )..loading = true,
+      );
+      expect(find.byType(LoadingIndicator), findsOneWidget);
+      expect(find.byType(ClassAttendanceRow), findsNothing);
+      expect(find.text('Take Attendance'), findsNothing);
+    });
+
+    testWidgets('offers to try again when the classes fail to load', (
+      tester,
+    ) async {
+      final classes = _classes();
+      final myClasses = FakeMyClassesService(
+        classes: classes,
+        currentUid: () => 'test-user',
+      )..watchError = Exception('offline');
+      await _pumpDashboard(
+        tester,
+        _at(9, 10),
+        classes: classes,
+        myClasses: myClasses,
+      );
+      expect(find.text('Couldn’t load your classes.'), findsOneWidget);
+      expect(find.text('Take Attendance'), findsNothing);
+
+      myClasses.watchError = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(_statusOf('3 Bestari', 'Not taken'), findsOneWidget);
+      expect(find.text('Take Attendance'), findsOneWidget);
+    });
+
+    testWidgets('Take Attendance opens the Attendance tab', (tester) async {
+      await _pumpDashboard(tester, _at(9, 10));
+      await tester.tap(find.text('Take Attendance'));
+      await tester.pumpAndSettle();
       expect(
-        find.descendant(of: row, matching: find.text(entry.value)),
-        findsOneWidget,
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
       );
-    }
-    final button = tester.getSize(
-      find.widgetWithText(FilledButton, 'Take Attendance'),
-    );
-    expect(button.height, greaterThanOrEqualTo(56));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SimpleDialog), findsNothing);
+    });
   });
 
   group('Next lesson card', () {
@@ -193,29 +361,6 @@ void main() {
     });
   });
 
-  for (final className in ['3 Bestari', '4 Cemerlang']) {
-    testWidgets('Selecting $className only shows a placeholder', (
-      tester,
-    ) async {
-      await pumpApp(tester, FakeAuthService.signedIn());
-      await tester.tap(find.text('Take Attendance'));
-      await tester.pumpAndSettle();
-      expect(find.text('Select a class'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SimpleDialogOption, className));
-      await tester.pumpAndSettle();
-      expect(find.text('Attendance placeholder: $className'), findsOneWidget);
-      expect(
-        find.text(
-          'Not implemented yet. No attendance has been marked or saved.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-    });
-  }
-
   for (final size in phoneSizes) {
     for (final scale in textScales) {
       testWidgets('Dashboard has no overflow at $size, text x$scale', (
@@ -223,6 +368,8 @@ void main() {
       ) async {
         setScreen(tester, size, textScale: scale);
         await pumpApp(tester, FakeAuthService.signedIn());
+        // The sample teacher's classes and their registers.
+        await tester.pumpAndSettle();
         final navBefore = tester.getCenter(find.text('Home'));
         await _scrollToBottom(tester);
         expect(

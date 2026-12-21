@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/main.dart';
 import 'package:sts_kehadiran/models/user_profile.dart';
+import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/profile_service.dart';
@@ -21,27 +22,51 @@ import '../fakes/fake_register_service.dart';
 import '../fakes/fake_student_service.dart';
 
 /// The app wired to test fakes instead of Firebase.
-MyApp testApp(AuthService auth, {ProfileService? profiles}) =>
-    MyApp(authService: auth, profileService: profiles ?? FakeProfileService());
+///
+/// Without [classes], the teacher screens show the sample teacher's
+/// classes whoever signs in. With them, they show the classes of
+/// [classes] whose teacher is the signed-in user, as in Firestore.
+MyApp testApp(
+  AuthService auth, {
+  ProfileService? profiles,
+  InMemoryClassService? classes,
+}) => MyApp(
+  authService: auth,
+  profileService: profiles ?? FakeProfileService(),
+  classService: classes,
+  myClassesService: classes == null
+      ? null
+      : FakeMyClassesService(
+          classes: classes,
+          currentUid: () => auth.currentUser?.uid ?? '',
+        ),
+);
 
 /// [child] (a shell) with the signed-in user's [profile], which its Profile
 /// tab reads, as RoleGate provides it. A teacher's Profile tab also reads
 /// class names: give [classes] unless a [ClassService] is already above.
-/// The timetable uses [timetable], or an empty in-memory one.
+/// The teacher's classes are those of [classes] whose teacher is
+/// `test-user`, unless [myClasses] is given; their registers are kept in
+/// [attendance], or an empty store. The timetable uses [timetable], or an
+/// empty in-memory one.
 Widget withProfile(
   Widget child, {
   UserProfile profile = teacherLeong,
   ClassService? classes,
+  MyClassesService? myClasses,
+  InMemoryAttendanceService? attendance,
   TimetableService? timetable,
 }) => MultiProvider(
   providers: [
     if (classes != null) Provider<ClassService>.value(value: classes),
     if (classes is InMemoryClassService) ...[
       Provider<MyClassesService>(
-        create: (_) => FakeMyClassesService(
-          classes: classes,
-          currentUid: () => 'test-user',
-        ),
+        create: (_) =>
+            myClasses ??
+            FakeMyClassesService(
+              classes: classes,
+              currentUid: () => 'test-user',
+            ),
       ),
       Provider<StudentService>(
         create: (_) =>
@@ -49,7 +74,7 @@ Widget withProfile(
       ),
       Provider<RegisterService>(
         create: (_) => FakeRegisterService(
-          attendance: FakeAttendanceService(),
+          attendance: attendance ?? FakeAttendanceService(),
           classes: classes,
           currentUid: () => 'test-user',
         ),
@@ -73,8 +98,9 @@ Future<void> pumpApp(
   WidgetTester tester,
   AuthService auth, {
   ProfileService? profiles,
+  InMemoryClassService? classes,
 }) async {
-  await tester.pumpWidget(testApp(auth, profiles: profiles));
+  await tester.pumpWidget(testApp(auth, profiles: profiles, classes: classes));
   await tester.pump();
   await tester.pump();
 }

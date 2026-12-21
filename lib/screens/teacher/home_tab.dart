@@ -3,7 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../data/mock_schedule.dart';
+import '../../models/attendance_register.dart';
+import '../../models/class_attendance.dart';
 import '../../models/lesson.dart';
+import '../../models/school_class.dart';
+import '../../services/my_classes_service.dart';
+import '../../services/register_service.dart';
+import '../../widgets/attendance_widgets.dart';
 import '../../widgets/dashboard_widgets.dart';
 import '../../widgets/fill_scroll_view.dart';
 import '../../widgets/gradient_button.dart';
@@ -18,15 +24,15 @@ class HomeTab extends StatelessWidget {
     super.key,
     required this.teacherName,
     required this.now,
-    this.hasClasses = true,
+    required this.onTakeAttendance,
   });
 
   final String teacherName;
   final DateTime now;
 
-  /// When false, Today's Attendance says no classes are assigned yet and
-  /// hides Take Attendance.
-  final bool hasClasses;
+  /// Opens the Attendance tab, where the teacher picks a class and takes
+  /// its register.
+  final VoidCallback onTakeAttendance;
 
   static void showNotImplemented(BuildContext context, String feature) {
     ScaffoldMessenger.of(context)
@@ -41,43 +47,6 @@ class HomeTab extends StatelessWidget {
           ),
         ),
       );
-  }
-
-  Future<void> _selectClass(BuildContext context) async {
-    final selectedClass = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Select a class'),
-        children: MockSchedule.classes
-            .map(
-              (item) => SimpleDialogOption(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 16,
-                ),
-                onPressed: () => Navigator.pop(context, item.className),
-                child: ClassAttendanceRow(attendance: item),
-              ),
-            )
-            .toList(),
-      ),
-    );
-    if (selectedClass == null || !context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Attendance placeholder: $selectedClass'),
-        content: const Text(
-          'Not implemented yet. No attendance has been marked or saved.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -117,29 +86,10 @@ class HomeTab extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      if (!hasClasses)
-                        const _NoClassesMessage()
-                      else ...[
-                        for (final item in MockSchedule.classes)
-                          ClassAttendanceRow(attendance: item),
-                        const SizedBox(height: 12),
-                        GradientButton(
-                          onPressed: () => _selectClass(context),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Take Attendance',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Icon(Icons.north_east, size: 22),
-                            ],
-                          ),
-                        ),
-                      ],
+                      _TodayAttendance(
+                        now: now,
+                        onTakeAttendance: onTakeAttendance,
+                      ),
                     ],
                   ),
                 ),
@@ -184,7 +134,124 @@ class HomeTab extends StatelessWidget {
   }
 }
 
-/// Today's Attendance for a teacher whose `classIds` is empty (FR-01).
+/// The rows of Today's Attendance: the teacher's classes
+/// ([MyClassesService]), each with whether today's register has been
+/// submitted ([RegisterService]), then Take Attendance. Both update live,
+/// so a class an admin assigns, or a register just submitted, shows at once.
+class _TodayAttendance extends StatefulWidget {
+  const _TodayAttendance({required this.now, required this.onTakeAttendance});
+
+  final DateTime now;
+  final VoidCallback onTakeAttendance;
+
+  @override
+  State<_TodayAttendance> createState() => _TodayAttendanceState();
+}
+
+class _TodayAttendanceState extends State<_TodayAttendance> {
+  late Stream<List<SchoolClass>> _classes = _watchClasses();
+
+  Stream<List<SchoolClass>> _watchClasses() =>
+      context.read<MyClassesService>().watchMyClasses();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<SchoolClass>>(
+    stream: _classes,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return LoadError(
+          message: 'Couldn’t load your classes.',
+          onRetry: () => setState(() => _classes = _watchClasses()),
+        );
+      }
+      final mine = snapshot.data;
+      if (mine == null) {
+        return const LoadingIndicator(label: 'Loading your classes');
+      }
+      if (mine.isEmpty) return const _NoClassesMessage();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final schoolClass in mine)
+            _ClassStatusRow(
+              key: ValueKey(schoolClass.id),
+              schoolClass: schoolClass,
+              day: widget.now,
+            ),
+          const SizedBox(height: 12),
+          GradientButton(
+            onPressed: widget.onTakeAttendance,
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text('Take Attendance', textAlign: TextAlign.center),
+                ),
+                SizedBox(width: 8),
+                Icon(Icons.north_east, size: 22),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// One class in Today's Attendance: "Submitted" once its register for
+/// [day] exists, "Not taken" until then.
+class _ClassStatusRow extends StatefulWidget {
+  const _ClassStatusRow({
+    super.key,
+    required this.schoolClass,
+    required this.day,
+  });
+
+  final SchoolClass schoolClass;
+  final DateTime day;
+
+  @override
+  State<_ClassStatusRow> createState() => _ClassStatusRowState();
+}
+
+class _ClassStatusRowState extends State<_ClassStatusRow> {
+  late Stream<AttendanceRegister?> _register = _watchRegister();
+
+  Stream<AttendanceRegister?> _watchRegister() => context
+      .read<RegisterService>()
+      .watchRegister(widget.schoolClass.id, widget.day);
+
+  @override
+  void didUpdateWidget(_ClassStatusRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new day (the app left open overnight) has a register of its own.
+    if (!DateUtils.isSameDay(oldWidget.day, widget.day)) {
+      _register = _watchRegister();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AttendanceRegister?>(
+    stream: _register,
+    builder: (context, snapshot) => ClassAttendanceRow(
+      attendance: ClassAttendance(
+        className: widget.schoolClass.name,
+        // Unknown (no chip) while loading or if the register can't be read;
+        // the Attendance tab shows the error when the teacher opens it.
+        status:
+            snapshot.hasError ||
+                snapshot.connectionState == ConnectionState.waiting
+            ? null
+            : snapshot.data == null
+            ? ClassSubmissionStatus.notTaken
+            : ClassSubmissionStatus.submitted,
+      ),
+    ),
+  );
+}
+
+/// Today's Attendance for a teacher who is class teacher of no class yet
+/// (FR-01).
 class _NoClassesMessage extends StatelessWidget {
   const _NoClassesMessage();
 
