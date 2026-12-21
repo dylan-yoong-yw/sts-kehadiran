@@ -1,28 +1,34 @@
-/// The team's shared App Check debug token, so the real AI (FR-AI-01) works
-/// in every debug build with no setup: F5 in VS Code, `flutter run`, on
-/// Chrome, an emulator or a phone (docs/dev/app-check-setup.md).
+/// The team's App Check debug token, so the real AI (FR-AI-01) works in
+/// debug builds without registering each device: F5 in VS Code on Chrome,
+/// an emulator or a phone (docs/dev/app-check-setup.md).
 ///
-/// It is registered in the Firebase console (Security → App Check → Apps →
-/// Manage debug tokens) under the Android, Web and iOS apps. Release builds
-/// never use it: they prove themselves with Play Integrity / DeviceCheck.
+/// It comes from your local, git-ignored `.env` file, which the shared
+/// VS Code launch configurations pass with `--dart-define-from-file=.env`.
+/// The repository is public, so a token must never be written here or
+/// anywhere else in git: anyone with it could use the project's Gemini
+/// quota. (test/app_check_debug_token_test.dart fails if one is.)
 ///
-/// Anyone who has this token can use the project's Gemini quota, so it may
-/// only live in a **private** repository. If it leaks, or when the project
-/// ends, delete it in the console and register a new one here.
-/// `--dart-define=APPCHECK_DEBUG_TOKEN=...` uses another token instead.
+/// With no `.env`, or with the `.env.example` placeholder still in it,
+/// there is no token: each device then makes up its own, which must be
+/// registered in the Firebase console, as before. Release builds never use
+/// a debug token: they prove themselves with Play Integrity / DeviceCheck.
 library;
 
 export 'app_check_debug_token_stub.dart'
     if (dart.library.js_interop) 'app_check_debug_token_web.dart';
 
-/// The debug token in use.
-const appCheckDebugToken = String.fromEnvironment(
-  'APPCHECK_DEBUG_TOKEN',
-  defaultValue: 'FC3A15DB-18AD-4E3F-ACBF-57EDA60E23C5',
-);
+/// The token given at build time; empty when none was.
+const appCheckDebugToken = String.fromEnvironment('APPCHECK_DEBUG_TOKEN');
 
-/// [appCheckDebugToken], or null when it was set to empty
-/// (`--dart-define=APPCHECK_DEBUG_TOKEN=`): each device then makes up its
-/// own token, to be registered.
+/// [appCheckDebugToken] when it looks like a real token (Firebase's debug
+/// tokens are UUIDs), else null, so a missing or placeholder value falls
+/// back to the device's own token instead of failing every request.
 String? get appCheckDebugTokenOrNull =>
-    appCheckDebugToken.isEmpty ? null : appCheckDebugToken;
+    looksLikeDebugToken(appCheckDebugToken) ? appCheckDebugToken : null;
+
+/// Whether [value] has the shape of a Firebase debug token (a UUID).
+bool looksLikeDebugToken(String value) => _tokenShape.hasMatch(value.trim());
+
+final _tokenShape = RegExp(
+  r'^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$',
+);
