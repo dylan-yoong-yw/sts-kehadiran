@@ -195,7 +195,7 @@ void main() {
       expect(_statusOf('4 Cemerlang', 'Not taken'), findsOneWidget);
     });
 
-    testWidgets('a class an admin assigns shows at once', (
+    testWidgets('a class an admin assigns or removes shows at once', (
       tester,
     ) async {
       final classes = _classes();
@@ -210,6 +210,15 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(_statusOf('5 Mesra', 'Not taken'), findsOneWidget);
+
+      classes.putClass(const SchoolClass(id: '3-bestari', name: '3 Bestari'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.widgetWithText(ClassAttendanceRow, '3 Bestari'),
+        findsNothing,
+      );
+      expect(find.byType(ClassAttendanceRow), findsNWidgets(2));
     });
 
     testWidgets('says when no classes are assigned, without Take Attendance', (
@@ -372,10 +381,8 @@ void main() {
         await tester.pumpAndSettle();
         final navBefore = tester.getCenter(find.text('Home'));
         await _scrollToBottom(tester);
-        expect(
-          find.text('Sample classes and lessons').hitTestable(),
-          findsOneWidget,
-        );
+        // The last Quick Action is reachable.
+        expect(find.text('Manage Classes').hitTestable(), findsOneWidget);
         // The navigation bar stays put while the content scrolls.
         expect(tester.getCenter(find.text('Home')), navBefore);
         // Every navigation label stays on one line (none wraps).
@@ -399,10 +406,10 @@ void main() {
     final navTop = tester
         .getTopLeft(find.byWidget(scaffold.bottomNavigationBar!))
         .dy;
-    final captionBottom = tester
-        .getBottomLeft(find.text('Sample classes and lessons'))
+    final actionsBottom = tester
+        .getBottomLeft(find.byType(QuickActionsGrid))
         .dy;
     // Only the section's own bottom margin separates them.
-    expect(navTop - captionBottom, moreOrLessEquals(AppSpacing.section));
+    expect(navTop - actionsBottom, moreOrLessEquals(AppSpacing.section));
   });
 }

@@ -20,10 +20,17 @@ const _schoolClass = SchoolClass(
   teacherId: _teacher,
 );
 
+const _otherClass = SchoolClass(
+  id: 'class-2',
+  name: '5 Mesra',
+  teacherId: _teacher,
+);
+
 Future<(FakeClassService, FakeStudentService)> _pump(
-  WidgetTester tester,
-) async {
-  final classes = FakeClassService(classes: const [_schoolClass]);
+  WidgetTester tester, {
+  List<SchoolClass> mine = const [_schoolClass],
+}) async {
+  final classes = FakeClassService(classes: mine);
   final students = FakeStudentService(
     classes: classes,
     currentUid: () => _teacher,
@@ -83,5 +90,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(classes.student('new-student-1')?.guardianPhone, '+60123456789');
+  });
+
+  group('when an admin removes the chosen class', () {
+    testWidgets('switches to the teacher’s next class', (tester) async {
+      final (classes, _) = await _pump(
+        tester,
+        mine: const [_schoolClass, _otherClass],
+      );
+      expect(
+        tester.widget<ClassDropdown>(find.byType(ClassDropdown)).selectedId,
+        'class-1',
+      );
+
+      classes.putClass(const SchoolClass(id: 'class-1', name: '4 Cerdik'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<ClassDropdown>(find.byType(ClassDropdown)).selectedId,
+        'class-2',
+      );
+      expect(find.text('5 Mesra'), findsOneWidget);
+      expect(find.text('Add student'), findsOneWidget);
+    });
+
+    testWidgets('hides Add student once no class is left', (tester) async {
+      final (classes, _) = await _pump(tester);
+      expect(find.text('Add student'), findsOneWidget);
+
+      classes.putClass(const SchoolClass(id: 'class-1', name: '4 Cerdik'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('No classes assigned yet.'), findsOneWidget);
+      expect(find.text('Add student'), findsNothing);
+    });
   });
 }

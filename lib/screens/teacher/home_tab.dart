@@ -118,12 +118,6 @@ class HomeTab extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Sample classes and lessons',
-                  textAlign: TextAlign.center,
-                  style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
-                ),
                 gap,
               ],
             ),
