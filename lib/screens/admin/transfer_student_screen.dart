@@ -348,7 +348,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Transfer Student Record'),
+    appBar: const SectionAppBar(title: 'Transfer Student'),
     body: _classesError != null
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
@@ -377,16 +377,11 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
             key: const Key('transfer-scroll'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
-              8,
+              24,
               AppSpacing.screen,
               AppSpacing.section,
             ),
             children: [
-              Semantics(
-                header: true,
-                child: Text('Transfer student', style: text.headlineSmall),
-              ),
-              gap,
               PickerField(
                 key: const Key('transfer-from-class'),
                 label: 'From Class',

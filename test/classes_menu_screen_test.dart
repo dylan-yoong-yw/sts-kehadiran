@@ -38,8 +38,8 @@ const _options = [
   ('view-student-list', 'View Student List', StudentManagementScreen),
   ('manage-classes', 'Manage Classes', ManageClassesScreen),
   ('transfer-student-record', 'Transfer Student Record', TransferStudentScreen),
-  ('assign-teacher', 'Assign teacher to class', TeacherAssignmentScreen),
-  ('remove-teacher', 'Remove teacher from class', RemoveClassTeacherScreen),
+  ('assign-teacher', 'Assign Teacher To Class', TeacherAssignmentScreen),
+  ('remove-teacher', 'Remove Teacher From Class', RemoveClassTeacherScreen),
   ('monthly-report', 'Generate Monthly Report', MonthlyReportScreen),
 ];
 
@@ -51,11 +51,11 @@ const _rows = [
 ];
 
 const _pageTitles = {
-  'view-student-list': 'Student Lists',
-  'manage-classes': 'Classes',
-  'transfer-student-record': 'Transfer Student Record',
-  'assign-teacher': 'Assign Teacher to Class',
-  'remove-teacher': 'Remove Teacher from Class',
+  'view-student-list': 'Student List',
+  'manage-classes': 'Manage Classes',
+  'transfer-student-record': 'Transfer Student',
+  'assign-teacher': 'Assign Teacher',
+  'remove-teacher': 'Remove Class Teacher',
   'monthly-report': 'Monthly Report',
 };
 

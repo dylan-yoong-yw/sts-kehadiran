@@ -70,8 +70,8 @@ abstract final class HelpContent {
     (
       title: 'Assign a class teacher',
       steps: [
-        'Open the Submissions tab → Assign teacher to class.',
-        'Choose the class, then the teacher.',
+        'Open the Classes tab → Assign Teacher To Class.',
+        'Choose the teacher, then the class.',
         'The class appears on the teacher’s screens straight away.',
       ],
     ),

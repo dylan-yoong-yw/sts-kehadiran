@@ -141,7 +141,7 @@ void main() {
 
   testWidgets('asks for a class before showing students', (tester) async {
     await _pump(tester);
-    expect(find.text('Student Lists'), findsOneWidget);
+    expect(find.text('Student List'), findsOneWidget);
     expect(find.text('Select Class'), findsOneWidget);
     expect(find.text('Choose a class to see its students.'), findsOneWidget);
     expect(_list, findsNothing);
