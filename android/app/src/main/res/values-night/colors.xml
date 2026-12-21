@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window behind the app while it starts when the phone is in dark
+         mode: the dark palette's page background
+         (AppPalette.dark.background in lib/core/theme.dart). -->
+    <color name="launch_background">#111315</color>
+</resources>

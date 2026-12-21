@@ -157,7 +157,7 @@ class AuthWavesPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [AppColors.blue, AppColors.navy],
+        colors: [AppColors.blue, AppColors.brandNavy],
       ).createShader(rect);
     final yellow = Paint()..color = AppColors.yellow;
     final mist = Paint()..color = AppColors.blueLight.withValues(alpha: 0.12);

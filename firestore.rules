@@ -193,7 +193,8 @@ service cloud.firestore {
               'updatedAt'])
         && request.resource.data.keys().hasAll(
              ['themeMode', 'textScale', 'language', 'updatedAt'])
-        && request.resource.data.themeMode in ['light', 'dark']
+        // AppThemeMode: 'system' follows the phone's light or dark setting.
+        && request.resource.data.themeMode in ['system', 'light', 'dark']
         // AppSettings.minTextScale to maxTextScale.
         && request.resource.data.textScale is number
         && request.resource.data.textScale >= 0.8
