@@ -642,6 +642,22 @@ describe('app settings and personal information', () => {
     }
   });
 
+  test('the theme mode is system, light or dark, and nothing else', async () => {
+    const ref = doc(as('ali'), 'users/ali/settings/app');
+    // System (follow the phone), the default for new users, on create and
+    // on update.
+    await assertSucceeds(setDoc(ref, settings({ themeMode: 'system' })));
+    await assertSucceeds(setDoc(ref, settings({ themeMode: 'light' })));
+    await assertSucceeds(updateDoc(ref, { themeMode: 'system', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { themeMode: 'dark', updatedAt: serverTimestamp() }));
+    for (const themeMode of ['System', 'auto', 'read', 'neon', '', null, 1, true]) {
+      await assertFails(setDoc(ref, settings({ themeMode })));
+      await assertFails(updateDoc(ref, { themeMode, updatedAt: serverTimestamp() }));
+    }
+    const { themeMode, ...missing } = settings();
+    await assertFails(setDoc(ref, missing));
+  });
+
   test("nobody reads or writes someone else's settings", async () => {
     await assertSucceeds(setDoc(doc(as('tan'), 'users/tan/settings/app'), settings()));
     await assertFails(getDoc(doc(as('ali'), 'users/tan/settings/app')));
@@ -755,8 +771,20 @@ describe('AI summaries, usage and feedback (FR-AI-01, NFR-AI-03)', () => {
     await assertFails(getDoc(summaryDoc(as('ali'), '5-mesra_2026-10_en')));
   });
 
-  test('admins may save and read any class', () =>
-    assertSucceeds(setDoc(summaryDoc(as('admin'), '5-mesra_2026-10_en'), summary('5-mesra', 'admin'))));
+  test('admins cannot save or read summaries (teachers only)', async () => {
+    await assertFails(setDoc(summaryDoc(as('admin'), '5-mesra_2026-10_en'), summary('5-mesra', 'admin')));
+    await assertFails(getDoc(summaryDoc(as('admin'), '5-bijak_2026-10_en')));
+  });
+
+  test('admins cannot use the daily AI limit or rate summaries', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'aiUsage/admin_2026-10-21'), { uid: 'admin', date: '2026-10-21', requestCount: 1 }));
+    await assertFails(setDoc(doc(as('admin'), 'aiFeedback/5-bijak_2026-10_en_admin'), {
+      summaryId: '5-bijak_2026-10_en',
+      uid: 'admin',
+      rating: 'up',
+      createdAt: serverTimestamp(),
+    }));
+  });
 
   test('a summary must match its ID, be by the user and saved now', async () => {
     const save = (id, changes) => setDoc(summaryDoc(as('ali'), id), summary('5-bijak', 'ali', changes));

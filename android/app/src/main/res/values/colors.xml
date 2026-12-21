@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Window behind the app while it starts: the light palette's page
+         background (AppPalette.light.background in lib/core/theme.dart). -->
+    <color name="launch_background">#F5F6F8</color>
+</resources>

@@ -4,11 +4,11 @@ import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/classes_menu_screen.dart';
 import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
+import 'package:sts_kehadiran/screens/admin/monthly_report_screen.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/transfer_student_screen.dart';
 import 'package:sts_kehadiran/widgets/feature_tile.dart';
 import 'package:sts_kehadiran/widgets/gradient_button.dart';
-import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 
@@ -40,7 +40,7 @@ const _options = [
   ('transfer-student-record', 'Transfer Student Record', TransferStudentScreen),
   ('assign-teacher', 'Assign teacher to class', TeacherAssignmentScreen),
   ('remove-teacher', 'Remove teacher from class', RemoveClassTeacherScreen),
-  ('monthly-report', 'Generate Monthly Report', PlaceholderPage),
+  ('monthly-report', 'Generate Monthly Report', MonthlyReportScreen),
 ];
 
 /// The options in rows of 2, as the grid shows them at normal size.
@@ -200,29 +200,21 @@ void main() {
     });
   }
 
-  testWidgets('"Generate Monthly Report" opens the Monthly Report '
-      'placeholder', (tester) async {
+  testWidgets('"Generate Monthly Report" opens the Monthly Report, with '
+      'an Excel button and no AI', (tester) async {
     await _pump(tester);
     await tester.ensureVisible(_button('monthly-report'));
     await tester.pumpAndSettle();
     await tester.tap(_button('monthly-report'));
     await tester.pumpAndSettle();
-    final page = find.byType(PlaceholderPage);
+    final page = find.byType(MonthlyReportScreen);
     expect(page, findsOneWidget);
     expect(
       find.descendant(of: page, matching: find.text('Monthly Report')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: page,
-        matching: find.text(
-          'Coming soon: monthly attendance reports for each class, with an '
-          'AI summary.',
-        ),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Generate Excel Report'), findsOneWidget);
+    expect(find.textContaining('AI'), findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
   });
 
