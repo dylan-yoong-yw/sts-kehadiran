@@ -14,6 +14,7 @@ import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/admin/class_detail_screen.dart';
 import 'package:sts_kehadiran/screens/admin/classes_menu_screen.dart';
 import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
+import 'package:sts_kehadiran/screens/admin/monthly_report_screen.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/submissions_screen.dart';
 import 'package:sts_kehadiran/screens/shared/profile_screen.dart';
@@ -424,14 +425,14 @@ void main() {
       expect(find.text('Hello, Mr. Adam').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('Generate Monthly Report opens a placeholder above the '
+    testWidgets('Generate Monthly Report opens the report page above the '
         'navigation bar', (tester) async {
       setScreen(tester, const Size(390, 844));
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
       await tester.tap(find.byKey(const Key('monthly-report')));
       await tester.pumpAndSettle();
-      expect(find.byType(PlaceholderPage).hitTestable(), findsOneWidget);
+      expect(find.byType(MonthlyReportScreen).hitTestable(), findsOneWidget);
       expect(find.text('Monthly Report').hitTestable(), findsOneWidget);
       // Opened on the Classes tab's own pages: the bar stays.
       expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
@@ -439,7 +440,7 @@ void main() {
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.byType(PlaceholderPage), findsNothing);
+      expect(find.byType(MonthlyReportScreen), findsNothing);
       expect(menu.hitTestable(), findsOneWidget);
     });
 
