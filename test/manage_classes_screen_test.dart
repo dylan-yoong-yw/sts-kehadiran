@@ -104,7 +104,7 @@ void main() {
   testWidgets('lists every class by name with its class teacher and '
       'active students', (tester) async {
     await _pump(tester);
-    expect(find.text('Classes'), findsOneWidget);
+    // The title bar only: no heading repeats it under the bar.
     expect(find.text('Manage Classes'), findsOneWidget);
     expect(
       tester.getTopLeft(_row('1-amanah')).dy,
@@ -313,6 +313,14 @@ void main() {
     expect(_list, findsOneWidget);
   });
 
+  testWidgets('the ">" button opens the class too', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const Key('open-5-bijak')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClassDetailScreen), findsOneWidget);
+    expect(find.text('Aisyah binti Kamal'), findsOneWidget);
+  });
+
   group('states', () {
     testWidgets('loading', (tester) async {
       await _pump(tester, _services()..classes.loading = true);
@@ -352,12 +360,17 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the heading is marked as a heading', (tester) async {
+    testWidgets('the ">" button is named after its class', (tester) async {
       final semantics = tester.ensureSemantics();
       await _pump(tester);
+      expect(find.byTooltip('Open 5 Bijak'), findsOneWidget);
       expect(
-        tester.getSemantics(find.text('Manage Classes')),
-        isSemantics(label: 'Manage Classes', isHeader: true),
+        tester.getSemantics(find.byKey(const Key('open-5-bijak'))),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('open-5-bijak'))).height,
+        greaterThanOrEqualTo(48),
       );
       semantics.dispose();
     });

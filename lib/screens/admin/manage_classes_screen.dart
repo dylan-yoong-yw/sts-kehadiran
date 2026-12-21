@@ -93,12 +93,11 @@ class _ManageClassesScreenState extends State<ManageClassesScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Classes'),
+    appBar: const SectionAppBar(title: 'Manage Classes'),
     body: loadingOrError() ?? _body(),
   );
 
   Widget _body() {
-    final text = Theme.of(context).textTheme;
     final classes = this.classes!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,16 +107,13 @@ class _ManageClassesScreenState extends State<ManageClassesScreen>
             key: const Key('manage-classes-list'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
-              8,
+              // The first row adds its own 10 above the name: 24 in all, as on
+              // the other Classes pages.
+              14,
               AppSpacing.screen,
               AppSpacing.section,
             ),
             children: [
-              Semantics(
-                header: true,
-                child: Text('Manage Classes', style: text.headlineSmall),
-              ),
-              const SizedBox(height: 8),
               if (classes.isEmpty)
                 const EmptyMessage(
                   key: Key('no-classes'),
@@ -156,7 +152,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen>
 }
 
 /// A class: its name, class teacher and number of active students, opening
-/// the class when tapped, with a button to rename it.
+/// the class when it or its ">" button is tapped, with a button to rename it.
 class _ClassRow extends StatelessWidget {
   const _ClassRow({
     super.key,
@@ -217,7 +213,12 @@ class _ClassRow extends StatelessWidget {
           onPressed: onRename,
           icon: Icon(Icons.edit_outlined, color: AppColors.navyMuted),
         ),
-        Icon(Icons.chevron_right_rounded, color: AppColors.navyMuted),
+        IconButton(
+          key: Key('open-${schoolClass.id}'),
+          tooltip: 'Open ${schoolClass.name}',
+          onPressed: onOpen,
+          icon: Icon(Icons.chevron_right_rounded, color: AppColors.navyMuted),
+        ),
       ],
     );
   }

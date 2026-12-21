@@ -31,8 +31,8 @@ class ClassesMenuScreen extends StatelessWidget {
   static const viewStudentListTitle = 'View Student List';
   static const manageClassesTitle = 'Manage Classes';
   static const transferStudentTitle = 'Transfer Student Record';
-  static const assignTeacherTitle = 'Assign teacher to class';
-  static const removeTeacherTitle = 'Remove teacher from class';
+  static const assignTeacherTitle = 'Assign Teacher To Class';
+  static const removeTeacherTitle = 'Remove Teacher From Class';
   static const monthlyReportTitle = 'Generate Monthly Report';
 
   /// Screens narrower than this show the tiles in one column.

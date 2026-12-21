@@ -409,8 +409,8 @@ void main() {
         'View Student List',
         'Manage Classes',
         'Transfer Student Record',
-        'Assign teacher to class',
-        'Remove teacher from class',
+        'Assign Teacher To Class',
+        'Remove Teacher From Class',
         'Generate Monthly Report',
       ]) {
         expect(find.text(option).hitTestable(), findsOneWidget);
