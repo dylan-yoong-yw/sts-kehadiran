@@ -383,10 +383,10 @@ class _HourTimeline extends StatelessWidget {
   static const _labelPad = 10.0;
 
   /// Block fills, cycled per subject so the same subject keeps its colour.
+  /// Only tinted fills: a plain card colour would vanish into the card.
   static List<Color> get _fills => [
     AppColors.blueTint,
     AppColors.cardTint,
-    AppColors.scheduleCard,
     AppColors.classChip,
   ];
 

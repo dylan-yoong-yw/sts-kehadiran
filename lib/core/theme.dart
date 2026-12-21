@@ -1,24 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// The looks a user can pick under Profile → Accessibility.
 enum AppThemeMode {
-  /// The school's navy, blue and yellow on light blue (the designs).
+  /// Follows the phone's light or dark setting, like most apps. The
+  /// default for a user who has never picked a mode.
+  system,
+
+  /// White cards on light grey, with the school blue for actions.
   light,
 
-  /// Light text on dark navy surfaces, for low light.
+  /// Light text on near-black and dark grey surfaces, for low light.
   dark;
 
-  /// Reads a stored value; [AppThemeMode.light] when unknown (including
-  /// "read", the reading mode the app no longer offers).
+  /// Reads a stored value: "read", the reading mode the app no longer
+  /// offers, is [AppThemeMode.light], as before; nothing stored or an
+  /// unknown value is the default, [AppThemeMode.system].
   static AppThemeMode parse(Object? value) => switch (value) {
+    'light' || 'read' => AppThemeMode.light,
     'dark' => AppThemeMode.dark,
-    _ => AppThemeMode.light,
+    _ => AppThemeMode.system,
   };
 
   /// The name shown in the app, e.g. "Dark".
   String get label => switch (this) {
+    AppThemeMode.system => 'System',
     AppThemeMode.light => 'Light',
     AppThemeMode.dark => 'Dark',
+  };
+
+  /// [AppThemeMode.light] or [AppThemeMode.dark]: [system] turned into the
+  /// phone's own setting, [platformBrightness].
+  AppThemeMode resolve(Brightness platformBrightness) => switch (this) {
+    AppThemeMode.system =>
+      platformBrightness == Brightness.dark
+          ? AppThemeMode.dark
+          : AppThemeMode.light,
+    _ => this,
   };
 }
 
@@ -38,6 +56,7 @@ class AppPalette {
     required this.classChip,
     required this.blueTint,
     required this.divider,
+    required this.cardBorder,
     required this.dateChip,
     required this.navUnselected,
     required this.navLabel,
@@ -61,6 +80,8 @@ class AppPalette {
     required this.loginField,
     required this.loginFieldBorder,
     required this.loginCard,
+    required this.brandNavy,
+    required this.loginMuted,
     required this.onBlue,
     this.bodyText,
   });
@@ -73,6 +94,7 @@ class AppPalette {
   final Color classChip;
   final Color blueTint;
   final Color divider;
+  final Color cardBorder;
   final Color dateChip;
   final Color navUnselected;
   final Color navLabel;
@@ -96,6 +118,8 @@ class AppPalette {
   final Color loginField;
   final Color loginFieldBorder;
   final Color loginCard;
+  final Color brandNavy;
+  final Color loginMuted;
   final Color onBlue;
 
   /// Body text; null keeps Material's near-black (the light palette, as
@@ -105,88 +129,105 @@ class AppPalette {
   /// The palette in use. Set by [AppTheme.forMode]; light until then.
   static AppPalette current = light;
 
-  static AppPalette of(AppThemeMode mode) => switch (mode) {
-    AppThemeMode.light => light,
+  /// [mode]'s palette; [AppThemeMode.system] follows [platformBrightness].
+  static AppPalette of(
+    AppThemeMode mode, [
+    Brightness platformBrightness = Brightness.light,
+  ]) => switch (mode.resolve(platformBrightness)) {
     AppThemeMode.dark => dark,
+    _ => light,
   };
 
-  /// The school's colours, as designed.
+  /// Neutral, like most apps: white cards (with a hairline border and a
+  /// soft shadow) on light grey, near-black headings with a hint of navy,
+  /// and the school blue for actions and selection. The login and sign-up
+  /// screens keep the school's sky blue and navy, as designed.
   static const light = AppPalette(
     brightness: Brightness.light,
-    background: Color(0xFFEAF5FC),
+    background: Color(0xFFF5F6F8),
     surface: Colors.white,
-    cardTint: Color(0xFFCFE8F6),
-    scheduleCard: Color(0xFFE4E9F7),
-    classChip: Color(0xFFD3DCF2),
-    blueTint: Color(0xFFDAE7F8),
-    divider: Color(0xFFC6D3E6),
-    dateChip: Color(0xFFDFE7F3),
-    navUnselected: Color(0xFF9BA6B5),
-    navLabel: Color(0xFF647082),
-    fieldBorder: Color(0xFFC6D6EB),
+    cardTint: Color(0xFFE6EEFA),
+    scheduleCard: Colors.white,
+    classChip: Color(0xFFE4E8EF),
+    blueTint: Color(0xFFDCE6F7),
+    divider: Color(0xFFE3E6EB),
+    cardBorder: Color(0xFFE1E4E9),
+    dateChip: Color(0xFFDCE6F7),
+    navUnselected: Color(0xFF7D848F),
+    navLabel: Color(0xFF5F6672),
+    fieldBorder: Color(0xFF7A818C),
     error: Color(0xFFB3261E),
     errorBackground: Color(0xFFFDECEA),
     errorText: Color(0xFF8C1D18),
     present: Color(0xFF00694C),
     late: Color(0xFF8A5300),
     amber: Color(0xFFDCAB4D),
-    processedSurface: Color(0xFFE9EDF3),
-    processedText: Color(0xFF4B5568),
+    processedSurface: Color(0xFFECEEF1),
+    processedText: Color(0xFF4E535D),
+    // Also the login card's shadow, so unchanged.
     shadow: Color(0x260D1B5E),
-    navy: Color(0xFF0D1B5E),
+    navy: Color(0xFF161B2E),
     blue: Color(0xFF0B4FA3),
     blueLight: Color(0xFF1679B8),
     yellow: Color(0xFFF6C23E),
-    navyMuted: Color(0xFF4A5578),
+    navyMuted: Color(0xFF5B6170),
+    // The login and sign-up screens, unchanged.
     sky: Color(0xFFEAF5FC),
     skyDeep: Color(0xFFCFE8F6),
     loginField: Color(0xFFF7FAFD),
     loginFieldBorder: Color(0xFF8794A6),
     loginCard: Colors.white,
+    brandNavy: Color(0xFF0D1B5E),
+    loginMuted: Color(0xFF4A5578),
     onBlue: Colors.white,
   );
 
-  /// The same school colours turned for the dark: navy surfaces, light
-  /// headings, and a light school blue with navy text on it.
+  /// Neutral dark, like most apps: near-black page, dark grey cards that
+  /// are lighter the higher they sit (no shadows), off-white headings and
+  /// a light school blue with navy text on it. The login and sign-up
+  /// screens use the same neutral colours.
   static const dark = AppPalette(
     brightness: Brightness.dark,
-    background: Color(0xFF0E1526),
-    surface: Color(0xFF18213A),
-    cardTint: Color(0xFF1D2C4A),
-    scheduleCard: Color(0xFF1F2942),
-    classChip: Color(0xFF2B3A5E),
-    blueTint: Color(0xFF243759),
-    divider: Color(0xFF34425F),
-    dateChip: Color(0xFF243150),
-    navUnselected: Color(0xFF8792A8),
-    navLabel: Color(0xFFAEB8CC),
-    fieldBorder: Color(0xFF3E4D6E),
+    background: Color(0xFF111315),
+    surface: Color(0xFF1C1E22),
+    cardTint: Color(0xFF1F2733),
+    scheduleCard: Color(0xFF1C1E22),
+    classChip: Color(0xFF2A2F37),
+    blueTint: Color(0xFF24324A),
+    divider: Color(0xFF2E3238),
+    cardBorder: Color(0xFF2A2D33),
+    dateChip: Color(0xFF24324A),
+    navUnselected: Color(0xFF8B9099),
+    navLabel: Color(0xFFB0B5BD),
+    fieldBorder: Color(0xFF80868F),
     error: Color(0xFFFFB4AB),
     errorBackground: Color(0xFF4A1C18),
     errorText: Color(0xFFFFDAD6),
     present: Color(0xFF6FD9AC),
     late: Color(0xFFF3BB6A),
     amber: Color(0xFFDCAB4D),
-    processedSurface: Color(0xFF222A3B),
-    processedText: Color(0xFFB9C1D1),
-    shadow: Color(0x66000000),
-    navy: Color(0xFFE4EAFA),
-    blue: Color(0xFF9CC3F5),
+    processedSurface: Color(0xFF24272C),
+    processedText: Color(0xFFB4B9C2),
+    shadow: Color(0x00000000),
+    navy: Color(0xFFECEEF2),
+    blue: Color(0xFF8AB4F8),
     blueLight: Color(0xFFBBD7FA),
     yellow: Color(0xFFF6C23E),
-    navyMuted: Color(0xFFB7C1D8),
-    sky: Color(0xFF0E1526),
-    skyDeep: Color(0xFF17223D),
-    loginField: Color(0xFF1C2640),
-    loginFieldBorder: Color(0xFF7F8BA3),
-    loginCard: Color(0xFF18213A),
+    navyMuted: Color(0xFFA4A9B2),
+    sky: Color(0xFF111315),
+    skyDeep: Color(0xFF181A1E),
+    loginField: Color(0xFF23262B),
+    loginFieldBorder: Color(0xFF80868F),
+    loginCard: Color(0xFF1C1E22),
+    brandNavy: Color(0xFFECEEF2),
+    loginMuted: Color(0xFFA4A9B2),
     onBlue: Color(0xFF0D1B5E),
-    bodyText: Color(0xFFE6E9F0),
+    bodyText: Color(0xFFE3E5E8),
   );
 }
 
-/// The app's colours: the school's navy, blue and yellow, as on the login
-/// screen, plus colours that carry a meaning (errors, attendance marks).
+/// The app's colours: neutral surfaces, the school blue for actions, and
+/// colours that carry a meaning (errors, attendance marks).
 /// Screens use these names or the theme's [ColorScheme], never colour
 /// values of their own. Text pairs are checked for at least 4.5:1 contrast
 /// in theme_test.dart.
@@ -197,20 +238,24 @@ class AppPalette {
 abstract final class AppColors {
   static AppPalette get _p => AppPalette.current;
 
-  /// Page background: the light blue at the top of the login screen.
+  /// Page background: light grey, or near-black in the dark.
   static Color get background => _p.background;
 
   /// Cards, the navigation bar and other white surfaces.
   static Color get surface => _p.surface;
 
+  /// Hairline around cards, so white cards stand out from the light grey
+  /// [background]. Not for text fields: they use [fieldBorder] (3:1).
+  static Color get cardBorder => _p.cardBorder;
+
   // Tinted surfaces.
   /// Highlighted cards, e.g. "Today's agenda" and "Today's Attendance".
   static Color get cardTint => _p.cardTint;
 
-  /// The "Today's Schedule" card, set apart from [cardTint].
+  /// The "Today's Schedule" card: a plain card, set apart from [cardTint].
   static Color get scheduleCard => _p.scheduleCard;
 
-  /// Class names on the schedule.
+  /// Class names on the schedule, and a third timetable block colour.
   static Color get classChip => _p.classChip;
 
   /// Icon circles, chips and the selected navigation tab.
@@ -227,6 +272,8 @@ abstract final class AppColors {
   static Color get navLabel => _p.navLabel;
 
   // Forms and errors.
+  /// Text field and dropdown outlines: 3:1 against every surface they sit
+  /// on.
   static Color get fieldBorder => _p.fieldBorder;
   static Color get error => _p.error;
   static Color get errorBackground => _p.errorBackground;
@@ -249,8 +296,9 @@ abstract final class AppColors {
   // Shadows.
   static Color get shadow => _p.shadow;
 
-  // School colours, from the login screen.
-  /// Headings, app bar titles and the app name.
+  // School colours.
+  /// Headings, app bar titles and the app name: near-black with a hint of
+  /// navy (off-white in the dark).
   static Color get navy => _p.navy;
 
   /// The primary colour: links, icons, the dark end of the gradient
@@ -263,7 +311,7 @@ abstract final class AppColors {
   /// Accent wave.
   static Color get yellow => _p.yellow;
 
-  /// Secondary (muted) text, and field icons on the login card.
+  /// Secondary (muted) text.
   static Color get navyMuted => _p.navyMuted;
 
   /// Login background, top and bottom.
@@ -273,6 +321,13 @@ abstract final class AppColors {
   /// Login field fill and outline (3:1 against the card, for non-text UI).
   static Color get loginField => _p.loginField;
   static Color get loginFieldBorder => _p.loginFieldBorder;
+
+  /// The login and sign-up title and the dark end of the login waves: the
+  /// school's navy in the light palette, as designed.
+  static Color get brandNavy => _p.brandNavy;
+
+  /// Muted text and field icons on the login and sign-up screens.
+  static Color get loginMuted => _p.loginMuted;
 
   /// Login card surface, and text and icons on the "Log In" button.
   static Color get loginCard => _p.loginCard;
@@ -430,15 +485,18 @@ abstract final class AppTheme {
 
   /// [theme] for the login and sign-up forms: pill-shaped fields with navy
   /// icons, at least [AppSizes.controlHeight] tall (taller with large system
-  /// text), and blue links, in the forms' own colour scheme
-  /// ([_authColorScheme]).
+  /// text), and blue links. In the light palette they keep their own,
+  /// approved colour scheme ([_authColorScheme]); in the dark they use the
+  /// app's neutral dark scheme.
   static ThemeData authForm(ThemeData theme) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         _border(color, width: width, radius: loginPillRadius);
-    final own = ThemeData(colorScheme: _authColorScheme, useMaterial3: true);
+    final dark = AppPalette.current.brightness == Brightness.dark;
+    final scheme = dark ? colorScheme : _authColorScheme;
+    final own = ThemeData(colorScheme: scheme, useMaterial3: true);
     final text = own.textTheme.merge(textTheme);
     return theme.copyWith(
-      colorScheme: _authColorScheme,
+      colorScheme: scheme,
       textTheme: text,
       canvasColor: own.canvasColor,
       disabledColor: own.disabledColor,
@@ -449,9 +507,9 @@ abstract final class AppTheme {
       splashColor: own.splashColor,
       // The cursor and selection otherwise follow the app's primary colour.
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: _authColorScheme.primary,
-        selectionColor: _authColorScheme.primary.withValues(alpha: 0.4),
-        selectionHandleColor: _authColorScheme.primary,
+        cursorColor: scheme.primary,
+        selectionColor: scheme.primary.withValues(alpha: 0.4),
+        selectionHandleColor: scheme.primary,
       ),
       inputDecorationTheme: theme.inputDecorationTheme.copyWith(
         fillColor: AppColors.loginField,
@@ -460,15 +518,17 @@ abstract final class AppTheme {
           horizontal: 20,
           vertical: 16,
         ),
-        labelStyle: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+        labelStyle: text.bodyLarge?.copyWith(color: AppColors.loginMuted),
         floatingLabelStyle: text.bodyLarge?.copyWith(color: AppColors.blue),
-        prefixIconColor: AppColors.navyMuted,
-        suffixIconColor: AppColors.navyMuted,
+        prefixIconColor: AppColors.loginMuted,
+        suffixIconColor: AppColors.loginMuted,
         enabledBorder: border(AppColors.loginFieldBorder),
         focusedBorder: border(AppColors.blue, 2),
         errorBorder: border(AppColors.error),
         focusedErrorBorder: border(AppColors.error, 2),
-        disabledBorder: border(_authDisabledBorder),
+        disabledBorder: border(
+          dark ? AppColors.cardBorder : _authDisabledBorder,
+        ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: theme.textButtonTheme.style?.copyWith(
@@ -481,9 +541,10 @@ abstract final class AppTheme {
     );
   }
 
-  /// The signed-in app's colours: school blue as the primary colour, navy
-  /// for headings, light blue tints, and yellow as the (rarely used)
-  /// tertiary accent. Built from [AppPalette.current].
+  /// The signed-in app's colours: school blue as the primary colour,
+  /// near-black headings, neutral surfaces with light blue tints, and
+  /// yellow as the (rarely used) tertiary accent. Built from
+  /// [AppPalette.current].
   static ColorScheme get colorScheme {
     final palette = AppPalette.current;
     return ColorScheme.fromSeed(
@@ -504,6 +565,7 @@ abstract final class AppTheme {
       onSurface: palette.bodyText ?? _authColorScheme.onSurface,
       onSurfaceVariant: AppColors.navyMuted,
       surface: AppColors.surface,
+      outline: AppColors.fieldBorder,
       outlineVariant: AppColors.divider,
       error: AppColors.error,
     );
@@ -512,14 +574,19 @@ abstract final class AppTheme {
   /// The theme in the light palette, as designed.
   static ThemeData light() => forMode(AppThemeMode.light);
 
-  /// The signed-in app's theme in [mode]'s palette. Also makes that palette
-  /// [AppPalette.current], so [AppColors] follows it.
-  static ThemeData forMode(AppThemeMode mode) {
-    AppPalette.current = AppPalette.of(mode);
+  /// The signed-in app's theme in [mode]'s palette ([AppThemeMode.system]
+  /// follows [platformBrightness], the phone's setting). Also makes that
+  /// palette [AppPalette.current], so [AppColors] follows it.
+  static ThemeData forMode(
+    AppThemeMode mode, {
+    Brightness platformBrightness = Brightness.light,
+  }) {
+    AppPalette.current = AppPalette.of(mode, platformBrightness);
+    final dark = AppPalette.current.brightness == Brightness.dark;
     final base = ThemeData(colorScheme: colorScheme, useMaterial3: true);
     // Sizes from [textTheme] on top of the platform font (family, colour),
-    // so every style below renders in the app's font. Headings are navy,
-    // like "STS Kehadiran" on the login screen.
+    // so every style below renders in the app's font. Headings are
+    // near-black with a hint of navy (off-white in the dark).
     final merged = base.textTheme.merge(textTheme);
     TextStyle? heading(TextStyle? style) =>
         style?.copyWith(color: AppColors.navy);
@@ -538,14 +605,18 @@ abstract final class AppTheme {
       textTheme: text,
       iconTheme: const IconThemeData(size: 24),
       materialTapTargetSize: MaterialTapTargetSize.padded,
+      // A hairline border and, in the light, a soft shadow, so white cards
+      // stand out from the light grey background. In the dark, cards stand
+      // out by being lighter, without shadows.
       cardTheme: CardThemeData(
         color: AppColors.surface,
-        elevation: 1,
+        elevation: dark ? 0 : 1,
         shadowColor: AppColors.shadow,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(20)),
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
+          side: BorderSide(color: AppColors.cardBorder),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -593,11 +664,12 @@ abstract final class AppTheme {
         foregroundColor: AppColors.navy,
         centerTitle: true,
         titleTextStyle: text.titleLarge,
+        systemOverlayStyle: systemOverlayStyle,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
+        elevation: dark ? 0 : 3,
         shadowColor: AppColors.shadow,
         height: 72,
         indicatorColor: AppColors.blueTint,
@@ -621,16 +693,38 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        // A neutral dark grey, unchanged by the recolour, so snackbars on
-        // the login screen (outside its form theme) look as they did.
-        backgroundColor: _authColorScheme.inverseSurface,
-        contentTextStyle: text.bodyLarge?.copyWith(color: Colors.white),
+        // In the light, a neutral dark grey, unchanged by the recolour, so
+        // snackbars on the login screen (outside its form theme) look as
+        // they did. In the dark, a light grey, as in other apps.
+        backgroundColor: dark
+            ? base.colorScheme.inverseSurface
+            : _authColorScheme.inverseSurface,
+        contentTextStyle: text.bodyLarge?.copyWith(
+          color: dark ? base.colorScheme.onInverseSurface : Colors.white,
+        ),
       ),
       dividerTheme: DividerThemeData(
         color: AppColors.divider,
         space: 1,
         thickness: 1,
       ),
+    );
+  }
+
+  /// The phone's status bar and navigation bar in the current palette:
+  /// transparent status bar with dark icons in the light and light icons in
+  /// the dark, and a navigation bar the colour of the app's own.
+  static SystemUiOverlayStyle get systemOverlayStyle {
+    final dark = AppPalette.current.brightness == Brightness.dark;
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      // iOS names the bar's background instead of its icons.
+      statusBarBrightness: AppPalette.current.brightness,
+      systemNavigationBarColor: AppColors.surface,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: icons,
     );
   }
 }

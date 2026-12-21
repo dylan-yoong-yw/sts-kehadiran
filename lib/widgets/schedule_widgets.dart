@@ -168,7 +168,7 @@ class NextLessonCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.scheduleCard,
+                color: AppColors.blueTint,
                 shape: BoxShape.circle,
               ),
               child: Icon(

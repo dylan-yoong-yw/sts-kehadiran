@@ -25,13 +25,14 @@ enum AppLanguage {
 /// sign in on.
 class AppSettings {
   const AppSettings({
-    this.themeMode = AppThemeMode.light,
+    this.themeMode = AppThemeMode.system,
     this.textScale = 1.0,
     this.language = AppLanguage.english,
     this.classReminders = true,
   });
 
-  /// Light or dark mode (Accessibility).
+  /// System, light or dark mode (Accessibility). System, the phone's own
+  /// setting, by default.
   final AppThemeMode themeMode;
 
   /// Text size on top of the phone's own setting: 1.0 is the default,
