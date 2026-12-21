@@ -92,7 +92,7 @@ class ClassesMenuScreen extends StatelessWidget {
     const gap = AppSpacing.section;
 
     return Scaffold(
-      appBar: const SectionAppBar(title: 'Student Management'),
+      appBar: const SectionAppBar(title: 'Classes'),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

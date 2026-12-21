@@ -108,7 +108,7 @@ void main() {
 
   testWidgets('shows the empty form with the sign-up note', (tester) async {
     await _pump(tester);
-    expect(find.text('Attendance'), findsOneWidget);
+    expect(find.text('Assign Teacher to Class'), findsOneWidget);
     expect(find.text('Teacher assignment'), findsOneWidget);
     expect(find.text('Type in a teacher’s name or choose…'), findsOneWidget);
     expect(find.text('Type in a class name or choose…'), findsOneWidget);

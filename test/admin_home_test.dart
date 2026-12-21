@@ -397,16 +397,14 @@ void main() {
       findsOneWidget,
     );
 
-    testWidgets('opens on the Student Management menu and returns Home', (
-      tester,
-    ) async {
+    testWidgets('opens on the Classes menu and returns Home', (tester) async {
       // A phone screen: the menu's tiles all fit on it without scrolling.
       setScreen(tester, const Size(390, 844));
       await _pumpAdmin(tester);
       await openTab(tester, 'Classes');
       expect(_navigationBar(tester).selectedIndex, 2);
       expect(menu.hitTestable(), findsOneWidget);
-      expect(find.text('Student Management').hitTestable(), findsOneWidget);
+      expect(find.text('Classes').hitTestable(), findsNWidgets(2));
       for (final option in [
         'View Student List',
         'Manage Classes',

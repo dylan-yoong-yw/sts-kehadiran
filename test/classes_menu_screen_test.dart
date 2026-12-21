@@ -50,16 +50,23 @@ const _rows = [
   ('remove-teacher', 'monthly-report'),
 ];
 
+const _pageTitles = {
+  'view-student-list': 'Student Lists',
+  'manage-classes': 'Classes',
+  'transfer-student-record': 'Transfer Student Record',
+  'assign-teacher': 'Assign Teacher to Class',
+  'remove-teacher': 'Remove Teacher from Class',
+  'monthly-report': 'Monthly Report',
+};
+
 Finder _button(String key) => find.byKey(Key(key));
 
 void main() {
   setUpAll(loadTestFont);
 
-  testWidgets('shows "Student Management" and the 6 options in order', (
-    tester,
-  ) async {
+  testWidgets('shows "Classes" and the 6 options in order', (tester) async {
     await _pump(tester);
-    expect(find.text('Student Management'), findsOneWidget);
+    expect(find.text('Classes'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     Offset? previous;
     for (final (key, label, _) in _options) {
@@ -174,6 +181,16 @@ void main() {
       await tester.tap(_button(key));
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(page),
+            matching: find.byType(AppBar),
+          ),
+          matching: find.text(_pageTitles[key]!),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(ClassesMenuScreen).hitTestable(), findsNothing);
 
       await tester.tap(find.byType(BackButton));

@@ -164,7 +164,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Student Management'),
+    appBar: const SectionAppBar(title: 'Class Details'),
     body: loadingOrError() ?? _body(),
   );
 

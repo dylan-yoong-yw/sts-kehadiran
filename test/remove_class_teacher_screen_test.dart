@@ -104,7 +104,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    expect(find.text('Attendance'), findsOneWidget);
+    expect(find.text('Remove Teacher from Class'), findsOneWidget);
     expect(find.text('Remove class teacher'), findsOneWidget);
     expect(find.text('Type in a class name or choose…'), findsOneWidget);
     expect(find.byKey(const Key('teacher-field')), findsNothing);

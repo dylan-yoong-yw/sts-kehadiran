@@ -348,7 +348,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Student Management'),
+    appBar: const SectionAppBar(title: 'Transfer Student Record'),
     body: _classesError != null
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),

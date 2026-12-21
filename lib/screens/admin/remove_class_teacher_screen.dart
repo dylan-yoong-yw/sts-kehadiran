@@ -79,7 +79,7 @@ class _RemoveClassTeacherScreenState extends State<RemoveClassTeacherScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Attendance'),
+    appBar: const SectionAppBar(title: 'Remove Teacher from Class'),
     body: loadingOrError() ?? _form(),
   );
 

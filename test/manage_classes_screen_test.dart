@@ -104,7 +104,7 @@ void main() {
   testWidgets('lists every class by name with its class teacher and '
       'active students', (tester) async {
     await _pump(tester);
-    expect(find.text('Student Management'), findsOneWidget);
+    expect(find.text('Classes'), findsOneWidget);
     expect(find.text('Manage Classes'), findsOneWidget);
     expect(
       tester.getTopLeft(_row('1-amanah')).dy,
