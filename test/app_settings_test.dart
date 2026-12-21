@@ -21,6 +21,7 @@ import 'package:sts_kehadiran/services/settings_service.dart';
 import 'package:sts_kehadiran/services/student_service.dart';
 import 'package:sts_kehadiran/state/app_settings_controller.dart';
 import 'package:sts_kehadiran/state/user_profile_controller.dart';
+import 'package:sts_kehadiran/widgets/app_settings_scope.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
@@ -44,6 +45,9 @@ Widget _settingsApp(
   FakeProfileService? profiles,
   InMemoryClassService? classes,
   AuthService? auth,
+  // MyApp's AppSettingsScope (rebuilds on a palette change; also applies
+  // the text size).
+  bool scope = false,
 }) => MultiProvider(
   providers: [
     // Teacher pages read only the teacher's own classes and students.
@@ -75,8 +79,16 @@ Widget _settingsApp(
   child: AuthScope(
     service: auth ?? FakeAuthService.signedIn(),
     child: Consumer<AppSettingsController>(
+      // As in MyApp: System mode follows the phone.
       builder: (context, controller, _) => MaterialApp(
-        theme: AppTheme.forMode(controller.settings.themeMode),
+        theme: AppTheme.forMode(
+          controller.settings.themeMode,
+          platformBrightness: MediaQuery.platformBrightnessOf(context),
+        ),
+        builder: scope
+            ? (context, child) =>
+                  AppSettingsScope(settings: controller.settings, child: child!)
+            : null,
         home: page,
       ),
     ),
@@ -148,9 +160,31 @@ void main() {
         AppSettings.fromMap({'themeMode': 'read'}).themeMode,
         AppThemeMode.light,
       );
-      expect(AppThemeMode.values, [AppThemeMode.light, AppThemeMode.dark]);
+      expect(AppThemeMode.values, [
+        AppThemeMode.system,
+        AppThemeMode.light,
+        AppThemeMode.dark,
+      ]);
       expect(AppSettings.fromMap({'textScale': 0.1}).textScale, 0.8);
       expect(AppSettings.defaults.copyWith(textScale: 1.234).textScale, 1.2);
+    });
+
+    test('System is the default, and is stored as "system"', () {
+      expect(AppSettings.defaults.themeMode, AppThemeMode.system);
+      expect(AppSettings.fromMap({}).themeMode, AppThemeMode.system);
+      expect(
+        AppSettings.fromMap({'themeMode': 'system'}).themeMode,
+        AppThemeMode.system,
+      );
+      expect(
+        AppSettings.fromMap({'themeMode': 'light'}).themeMode,
+        AppThemeMode.light,
+      );
+      expect(AppSettings.defaults.toMap()['themeMode'], 'system');
+      expect(AppThemeMode.system.resolve(Brightness.dark), AppThemeMode.dark);
+      expect(AppThemeMode.system.resolve(Brightness.light), AppThemeMode.light);
+      expect(AppThemeMode.light.resolve(Brightness.dark), AppThemeMode.light);
+      expect(AppThemeMode.dark.resolve(Brightness.light), AppThemeMode.dark);
     });
 
     test('writes exactly the fields firestore.rules accepts', () {
@@ -280,6 +314,65 @@ void main() {
       await tester.tap(find.byKey(const Key('mode-light')));
       await tester.pumpAndSettle();
       expect(settings.settingsOf(_uid).themeMode, AppThemeMode.light);
+    });
+
+    testWidgets('System follows the phone as it switches between light and '
+        'dark', (tester) async {
+      final dispatcher = tester.platformDispatcher;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+      final settings = InMemorySettingsService();
+      await tester.pumpWidget(
+        _settingsApp(
+          const AccessibilityScreen(),
+          settings: settings,
+          scope: true,
+        ),
+      );
+      await tester.pump();
+      // A user who has never picked a mode is on System.
+      expect(
+        tester
+            .widget<Semantics>(
+              find
+                  .ancestor(
+                    of: find.byKey(const Key('mode-system')),
+                    matching: find.byType(Semantics),
+                  )
+                  .first,
+            )
+            .properties
+            .selected,
+        isTrue,
+      );
+      expect(AppColors.background, AppPalette.light.background);
+
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(AppColors.background, AppPalette.dark.background);
+      // Widgets reading AppColors directly are rebuilt too.
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppPalette.dark.background,
+      );
+
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppPalette.light.background,
+      );
+
+      // Picking Light keeps light on a dark phone; picking System again
+      // saves "system".
+      await tester.tap(find.byKey(const Key('mode-light')));
+      await tester.pumpAndSettle();
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(AppColors.background, AppPalette.light.background);
+      await tester.tap(find.byKey(const Key('mode-system')));
+      await tester.pumpAndSettle();
+      expect(settings.settingsOf(_uid).themeMode, AppThemeMode.system);
+      expect(AppColors.background, AppPalette.dark.background);
     });
 
     testWidgets('the slider changes and saves the text size', (tester) async {

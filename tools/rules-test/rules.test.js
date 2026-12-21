@@ -642,6 +642,22 @@ describe('app settings and personal information', () => {
     }
   });
 
+  test('the theme mode is system, light or dark, and nothing else', async () => {
+    const ref = doc(as('ali'), 'users/ali/settings/app');
+    // System (follow the phone), the default for new users, on create and
+    // on update.
+    await assertSucceeds(setDoc(ref, settings({ themeMode: 'system' })));
+    await assertSucceeds(setDoc(ref, settings({ themeMode: 'light' })));
+    await assertSucceeds(updateDoc(ref, { themeMode: 'system', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { themeMode: 'dark', updatedAt: serverTimestamp() }));
+    for (const themeMode of ['System', 'auto', 'read', 'neon', '', null, 1, true]) {
+      await assertFails(setDoc(ref, settings({ themeMode })));
+      await assertFails(updateDoc(ref, { themeMode, updatedAt: serverTimestamp() }));
+    }
+    const { themeMode, ...missing } = settings();
+    await assertFails(setDoc(ref, missing));
+  });
+
   test("nobody reads or writes someone else's settings", async () => {
     await assertSucceeds(setDoc(doc(as('tan'), 'users/tan/settings/app'), settings()));
     await assertFails(getDoc(doc(as('ali'), 'users/tan/settings/app')));

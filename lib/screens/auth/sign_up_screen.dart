@@ -157,7 +157,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final linkStyle = text.labelLarge?.copyWith(
       decoration: TextDecoration.underline,
     );
-    final title = text.displaySmall!.copyWith(color: AppColors.navy);
+    final title = text.displaySmall!.copyWith(color: AppColors.brandNavy);
     return Form(
       key: _formKey,
       child: AutofillGroup(
@@ -199,7 +199,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               isExpanded: true,
               style: text.bodyLarge,
               icon: const Icon(Icons.keyboard_arrow_down),
-              iconEnabledColor: AppColors.navyMuted,
+              iconEnabledColor: AppColors.loginMuted,
               borderRadius: BorderRadius.circular(AppSpacing.section),
               decoration: const InputDecoration(
                 labelText: 'Title',
@@ -265,14 +265,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   Icon(
                     Icons.info_outline,
                     size: 16,
-                    color: AppColors.navyMuted,
+                    color: AppColors.loginMuted,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'At least $minPasswordLength characters',
                       style: text.bodySmall?.copyWith(
-                        color: AppColors.navyMuted,
+                        color: AppColors.loginMuted,
                       ),
                     ),
                   ),
@@ -318,7 +318,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 Text(
                   'Already have an account?',
                   textAlign: TextAlign.center,
-                  style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+                  style: text.bodyLarge?.copyWith(color: AppColors.loginMuted),
                 ),
                 TextButton(
                   key: const Key('sign-up-login'),
