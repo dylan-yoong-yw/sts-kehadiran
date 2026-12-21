@@ -6,6 +6,7 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/screens/teacher/students_screen.dart';
 import 'package:sts_kehadiran/services/my_classes_service.dart';
 import 'package:sts_kehadiran/services/student_service.dart';
+import 'package:sts_kehadiran/widgets/class_dropdown.dart';
 
 import 'fakes/fake_class_service.dart';
 import 'fakes/fake_my_classes_service.dart';
@@ -47,6 +48,15 @@ Future<(FakeClassService, FakeStudentService)> _pump(
 
 void main() {
   setUpAll(loadTestFont);
+
+  testWidgets('the Class dropdown starts 24 below the title bar', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final bar = tester.getBottomLeft(find.byType(AppBar)).dy;
+    final dropdown = tester.getTopLeft(find.byType(ClassDropdown)).dy;
+    expect(dropdown - bar, 24);
+  });
 
   testWidgets('rejects a blank student name', (tester) async {
     await _pump(tester);

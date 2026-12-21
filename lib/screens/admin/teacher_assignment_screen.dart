@@ -122,12 +122,11 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Attendance'),
+    appBar: const SectionAppBar(title: 'Assign Teacher'),
     body: loadingOrError() ?? _form(),
   );
 
   Widget _form() {
-    final text = Theme.of(context).textTheme;
     final teacher = _teacher, schoolClass = _class, note = _note;
     const gap = SizedBox(height: AppSpacing.section);
     return Column(
@@ -137,16 +136,11 @@ class _TeacherAssignmentScreenState extends State<TeacherAssignmentScreen>
             key: const Key('assignment-scroll'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
-              8,
+              24,
               AppSpacing.screen,
               AppSpacing.section,
             ),
             children: [
-              Semantics(
-                header: true,
-                child: Text('Teacher assignment', style: text.headlineSmall),
-              ),
-              gap,
               PickerField(
                 key: const Key('teacher-field'),
                 label: 'Teacher',

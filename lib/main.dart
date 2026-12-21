@@ -294,7 +294,12 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'STS Kehadiran',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.forMode(settings.themeMode),
+          // System mode follows the phone's light or dark setting, and
+          // changes with it.
+          theme: AppTheme.forMode(
+            settings.themeMode,
+            platformBrightness: MediaQuery.platformBrightnessOf(context),
+          ),
           // AppColors switch at once, so the theme does too.
           themeAnimationDuration: Duration.zero,
           locale: Locale(settings.language.code),
@@ -440,7 +445,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                       Text(
                         dateLabel,
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          color: Colors.black54,
+                          color: AppColors.navyMuted,
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -456,7 +461,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                         initialValue: selectedClass,
                         decoration: InputDecoration(
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: AppColors.surface,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 16,
@@ -489,11 +494,11 @@ class _TeacherHomeState extends State<TeacherHome> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          const Text(
+                          Text(
                             'Not submitted',
                             style: TextStyle(
                               fontSize: 16,
-                              color: Color(0xFF795B2B),
+                              color: AppColors.late,
                             ),
                           ),
                           const SizedBox(height: 22),
@@ -554,7 +559,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                           Text(
                             'Sample lesson • reminders are not enabled yet',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: Colors.black54,
+                              color: AppColors.navyMuted,
                             ),
                           ),
                         ],
@@ -636,9 +641,9 @@ class _HomeCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFDDE5E1)),
+      border: Border.all(color: AppColors.cardBorder),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

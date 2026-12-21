@@ -140,7 +140,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Student Management'),
+    appBar: const SectionAppBar(title: 'Students'),
     floatingActionButton: _selected == null
         ? null
         : FloatingActionButton.extended(
@@ -181,7 +181,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
               child: ClassDropdown(
                 classes: classes,
                 selectedId: _classId,
@@ -229,10 +229,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
             key: ValueKey(student.id),
             direction: DismissDirection.endToStart,
             background: Container(
-              color: Colors.red,
+              color: Theme.of(context).colorScheme.error,
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 20),
-              child: const Icon(Icons.archive_outlined, color: Colors.white),
+              child: Icon(
+                Icons.archive_outlined,
+                color: Theme.of(context).colorScheme.onError,
+              ),
             ),
             confirmDismiss: (_) async {
               await _archive(student);

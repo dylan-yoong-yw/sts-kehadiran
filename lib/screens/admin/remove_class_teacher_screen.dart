@@ -79,12 +79,11 @@ class _RemoveClassTeacherScreenState extends State<RemoveClassTeacherScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Attendance'),
+    appBar: const SectionAppBar(title: 'Remove Class Teacher'),
     body: loadingOrError() ?? _form(),
   );
 
   Widget _form() {
-    final text = Theme.of(context).textTheme;
     final schoolClass = _chosen, note = _note;
     const gap = SizedBox(height: AppSpacing.section);
     return Column(
@@ -94,16 +93,11 @@ class _RemoveClassTeacherScreenState extends State<RemoveClassTeacherScreen>
             key: const Key('remove-scroll'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
-              8,
+              24,
               AppSpacing.screen,
               AppSpacing.section,
             ),
             children: [
-              Semantics(
-                header: true,
-                child: Text('Remove class teacher', style: text.headlineSmall),
-              ),
-              gap,
               PickerField(
                 key: const Key('remove-class-field'),
                 label: 'Class',

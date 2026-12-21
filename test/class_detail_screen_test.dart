@@ -147,7 +147,7 @@ void main() {
   ) async {
     setScreen(tester, const Size(412, 915));
     await _pump(tester);
-    expect(find.text('Student Management'), findsOneWidget);
+    expect(find.text('Class Details'), findsOneWidget);
     expect(find.text('5 Bijak'), findsOneWidget);
     expect(find.text('Class teacher: Mr. Ali'), findsOneWidget);
     expect(find.text('Change class teacher'), findsOneWidget);

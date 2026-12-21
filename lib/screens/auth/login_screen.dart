@@ -184,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
           key: const Key('login-title'),
           textAlign: TextAlign.center,
           maxLines: 1,
-          style: text.displaySmall?.copyWith(color: AppColors.navy),
+          style: text.displaySmall?.copyWith(color: AppColors.brandNavy),
         ),
       ),
     ],
@@ -199,7 +199,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Text(
             'Please sign in to your account',
             textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+            style: text.bodyLarge?.copyWith(color: AppColors.loginMuted),
           ),
           const SizedBox(height: 24),
           TextFormField(
@@ -261,7 +261,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Text(
                 'Don’t have an account?',
                 textAlign: TextAlign.center,
-                style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+                style: text.bodyLarge?.copyWith(color: AppColors.loginMuted),
               ),
               TextButton(
                 key: const Key('login-sign-up'),

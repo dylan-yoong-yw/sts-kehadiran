@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sts_kehadiran/core/date_format.dart';
 import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/models/attendance_status.dart';
@@ -489,6 +490,9 @@ void main() {
 
     testWidgets('a teacher with several classes picks one from a dropdown '
         'of class names', (tester) async {
+      // A phone screen: the default 800x600 one is too short to show the
+      // first row under the header.
+      setScreen(tester, const Size(412, 915));
       await _pump(tester);
       expect(_row('s1'), findsOneWidget);
 
@@ -514,6 +518,54 @@ void main() {
       await _pump(tester, _services(classes: [_classes.first]));
       expect(_row('s1'), findsOneWidget);
       expect(classPicker, findsNothing);
+    });
+
+    testWidgets('with several classes, the dropdown alone names the class', (
+      tester,
+    ) async {
+      await _pump(tester);
+      // Every "5 Bijak" on screen is in the dropdown: no heading repeats it.
+      expect(
+        find.text('5 Bijak').evaluate().length,
+        find
+            .descendant(of: classPicker, matching: find.text('5 Bijak'))
+            .evaluate()
+            .length,
+      );
+    });
+
+    testWidgets('the date is large and announced as a heading', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+      final date = find.byKey(const Key('attendance-date'));
+      final text = tester.widget<Text>(date);
+      expect(text.data, DateFormats.long(_today()));
+      expect(text.style?.fontSize, 19);
+      expect(
+        tester.getSemantics(date),
+        isSemantics(label: DateFormats.long(_today()), isHeader: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the class dropdown starts 24 below the title bar', (
+      tester,
+    ) async {
+      await _pump(tester);
+      final bar = tester.getBottomLeft(find.byType(AppBar)).dy;
+      expect(tester.getTopLeft(classPicker).dy - bar, 24);
+    });
+
+    testWidgets('with one class, its name starts 24 below the title bar', (
+      tester,
+    ) async {
+      await _pump(tester, _services(classes: [_classes.first]));
+      final bar = tester.getBottomLeft(find.byType(AppBar)).dy;
+      final name = find.descendant(
+        of: _scrollView,
+        matching: find.text(_classes.first.name),
+      );
+      expect(tester.getTopLeft(name.first).dy - bar, 24);
     });
   });
 

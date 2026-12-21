@@ -104,8 +104,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    expect(find.text('Attendance'), findsOneWidget);
-    expect(find.text('Remove class teacher'), findsOneWidget);
+    expect(find.text('Remove Class Teacher'), findsOneWidget);
     expect(find.text('Type in a class name or choose…'), findsOneWidget);
     expect(find.byKey(const Key('teacher-field')), findsNothing);
     expect(_card, findsNothing);
@@ -343,7 +342,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Try again'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Remove class teacher'), findsOneWidget);
+      expect(find.byKey(const Key('remove-class-field')), findsOneWidget);
     });
   });
 

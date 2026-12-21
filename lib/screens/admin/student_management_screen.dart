@@ -86,7 +86,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Classes'),
+    appBar: const SectionAppBar(title: 'Student List'),
     body: loadingOrError() ?? _body(),
   );
 
@@ -100,7 +100,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screen,
-            8,
+            24,
             AppSpacing.screen,
             8,
           ),

@@ -126,9 +126,11 @@ class _MonthlySummaryScreenState extends State<MonthlySummaryScreen> {
     final controller = _controller;
     final month = controller.month;
     return ListView(
+      // Starts a section's gap below the app bar, so the Class field's
+      // label is not cut off by it.
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screen,
-        4,
+        AppSpacing.section + 8,
         AppSpacing.screen,
         AppSpacing.section,
       ),

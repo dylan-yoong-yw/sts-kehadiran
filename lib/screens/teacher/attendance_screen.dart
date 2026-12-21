@@ -398,7 +398,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             key: const Key('daily-attendance-scroll'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
-              4,
+              24,
               AppSpacing.screen,
               AppSpacing.section,
             ),
@@ -638,7 +638,8 @@ class _HeaderSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Only a teacher with more than one class has a class to choose.
+        // Only a teacher with more than one class has a class to choose;
+        // the dropdown then names the class, so it is not repeated below.
         if (assignedClasses.length > 1) ...[
           ClassDropdown(
             key: const Key('teacher-class-picker'),
@@ -646,16 +647,23 @@ class _HeaderSection extends StatelessWidget {
             selectedId: schoolClass.id,
             onChanged: onSelectClass,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+        ] else ...[
+          Semantics(
+            header: true,
+            child: Text(schoolClass.name, style: text.headlineSmall),
+          ),
+          const SizedBox(height: 2),
         ],
+        // Its own node, so it is not read as part of the dropdown above.
         Semantics(
+          container: true,
           header: true,
-          child: Text(schoolClass.name, style: text.headlineSmall),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          DateFormats.long(selectedDate),
-          style: text.bodyLarge?.copyWith(color: AppColors.navyMuted),
+          child: Text(
+            DateFormats.long(selectedDate),
+            key: const Key('attendance-date'),
+            style: text.titleMedium?.copyWith(color: AppColors.navy),
+          ),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

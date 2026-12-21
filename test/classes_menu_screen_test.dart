@@ -4,11 +4,11 @@ import 'package:sts_kehadiran/core/theme.dart';
 import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/classes_menu_screen.dart';
 import 'package:sts_kehadiran/screens/admin/manage_classes_screen.dart';
+import 'package:sts_kehadiran/screens/admin/monthly_report_screen.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/admin/transfer_student_screen.dart';
 import 'package:sts_kehadiran/widgets/feature_tile.dart';
 import 'package:sts_kehadiran/widgets/gradient_button.dart';
-import 'package:sts_kehadiran/widgets/placeholder_page.dart';
 import 'package:sts_kehadiran/screens/admin/remove_class_teacher_screen.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 
@@ -38,9 +38,9 @@ const _options = [
   ('view-student-list', 'View Student List', StudentManagementScreen),
   ('manage-classes', 'Manage Classes', ManageClassesScreen),
   ('transfer-student-record', 'Transfer Student Record', TransferStudentScreen),
-  ('assign-teacher', 'Assign teacher to class', TeacherAssignmentScreen),
-  ('remove-teacher', 'Remove teacher from class', RemoveClassTeacherScreen),
-  ('monthly-report', 'Generate Monthly Report', PlaceholderPage),
+  ('assign-teacher', 'Assign Teacher To Class', TeacherAssignmentScreen),
+  ('remove-teacher', 'Remove Teacher From Class', RemoveClassTeacherScreen),
+  ('monthly-report', 'Generate Monthly Report', MonthlyReportScreen),
 ];
 
 /// The options in rows of 2, as the grid shows them at normal size.
@@ -50,16 +50,23 @@ const _rows = [
   ('remove-teacher', 'monthly-report'),
 ];
 
+const _pageTitles = {
+  'view-student-list': 'Student List',
+  'manage-classes': 'Manage Classes',
+  'transfer-student-record': 'Transfer Student',
+  'assign-teacher': 'Assign Teacher',
+  'remove-teacher': 'Remove Class Teacher',
+  'monthly-report': 'Monthly Report',
+};
+
 Finder _button(String key) => find.byKey(Key(key));
 
 void main() {
   setUpAll(loadTestFont);
 
-  testWidgets('shows "Student Management" and the 6 options in order', (
-    tester,
-  ) async {
+  testWidgets('shows "Classes" and the 6 options in order', (tester) async {
     await _pump(tester);
-    expect(find.text('Student Management'), findsOneWidget);
+    expect(find.text('Classes'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     Offset? previous;
     for (final (key, label, _) in _options) {
@@ -174,6 +181,16 @@ void main() {
       await tester.tap(_button(key));
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(page),
+            matching: find.byType(AppBar),
+          ),
+          matching: find.text(_pageTitles[key]!),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(ClassesMenuScreen).hitTestable(), findsNothing);
 
       await tester.tap(find.byType(BackButton));
@@ -183,29 +200,21 @@ void main() {
     });
   }
 
-  testWidgets('"Generate Monthly Report" opens the Monthly Report '
-      'placeholder', (tester) async {
+  testWidgets('"Generate Monthly Report" opens the Monthly Report, with '
+      'an Excel button and no AI', (tester) async {
     await _pump(tester);
     await tester.ensureVisible(_button('monthly-report'));
     await tester.pumpAndSettle();
     await tester.tap(_button('monthly-report'));
     await tester.pumpAndSettle();
-    final page = find.byType(PlaceholderPage);
+    final page = find.byType(MonthlyReportScreen);
     expect(page, findsOneWidget);
     expect(
       find.descendant(of: page, matching: find.text('Monthly Report')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: page,
-        matching: find.text(
-          'Coming soon: monthly attendance reports for each class, with an '
-          'AI summary.',
-        ),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Generate Excel Report'), findsOneWidget);
+    expect(find.textContaining('AI'), findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
   });
 

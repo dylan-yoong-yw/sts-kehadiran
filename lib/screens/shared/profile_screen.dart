@@ -6,11 +6,9 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/user_profile.dart';
-import '../../services/auth_service.dart';
 import '../../services/my_classes_service.dart';
 import '../../state/user_profile_controller.dart';
 import '../../widgets/gradient_button.dart';
-import '../../widgets/info_section.dart';
 import '../../widgets/section_app_bar.dart';
 import '../../widgets/sign_out_button.dart';
 import '../teacher/homeroom_class_screen.dart';
@@ -36,19 +34,41 @@ class ProfileScreen extends StatelessWidget {
   /// classes and the "Homeroom Class" setting appear.
   final UserRole role;
 
-  /// The "App Settings" rows for [role], in order. Admins have no
-  /// homeroom class, and their Help and FAQs are about admin work.
-  static List<String> settingsFor(UserRole role) => [
-    PersonalInformationScreen.title,
-    if (role == UserRole.teacher) ...[
-      HomeroomClassScreen.title,
-      ClassRemindersScreen.title,
-    ],
-    AccessibilityScreen.title,
-    LanguageScreen.title,
-    HelpScreen.title,
-    FaqScreen.title,
+  /// The settings rows for [role], in their groups and in order: each
+  /// group's heading and rows. Admins have no homeroom class, and their
+  /// Help and FAQs are about admin work.
+  static List<(String, List<String>)> sectionsFor(UserRole role) => [
+    (
+      'Account',
+      [
+        PersonalInformationScreen.title,
+        if (role == UserRole.teacher) ...[
+          HomeroomClassScreen.title,
+          ClassRemindersScreen.title,
+        ],
+      ],
+    ),
+    ('Settings', [AccessibilityScreen.title, LanguageScreen.title]),
+    ('Support', [HelpScreen.title, FaqScreen.title]),
   ];
+
+  /// Every settings row for [role], in order: [sectionsFor] without its
+  /// headings.
+  static List<String> settingsFor(UserRole role) => [
+    for (final (_, settings) in sectionsFor(role)) ...settings,
+  ];
+
+  /// The outline icon at the start of a settings row.
+  static IconData iconFor(String setting) => switch (setting) {
+    PersonalInformationScreen.title => Icons.person_outline_rounded,
+    HomeroomClassScreen.title => Icons.school_outlined,
+    ClassRemindersScreen.title => Icons.notifications_none_rounded,
+    AccessibilityScreen.title => Icons.accessibility_new_rounded,
+    LanguageScreen.title => Icons.language_rounded,
+    HelpScreen.title => Icons.help_outline_rounded,
+    FaqScreen.title => Icons.quiz_outlined,
+    _ => throw ArgumentError.value(setting, 'setting', 'Unknown setting'),
+  };
 
   /// The page a row of [settingsFor] opens.
   static Widget pageFor(String setting, UserRole role) => switch (setting) {
@@ -126,14 +146,11 @@ class _ProfileBody extends StatelessWidget {
   final UserProfile profile;
   final UserRole role;
 
+  /// Space between the title bar and the profile header.
+  static const topGap = 24.0;
+
   @override
   Widget build(BuildContext context) {
-    // The document's email, else the signed-in account's.
-    final email =
-        profile.email ??
-        AuthScope.maybeOf(context)?.currentUser?.email ??
-        'Not provided';
-    final settings = ProfileScreen.settingsFor(role);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -142,29 +159,30 @@ class _ProfileBody extends StatelessWidget {
           key: const Key('profile-scroll'),
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screen,
-            8,
+            topGap,
             AppSpacing.screen,
             32,
           ),
           children: [
             _ProfileHeader(profile: profile, role: role),
-            const SizedBox(height: 28),
-            const SectionHeading('Personal Information'),
-            const SizedBox(height: 8),
-            InfoLine(
-              label: 'Name',
-              value: profile.displayName ?? 'Not provided',
-            ),
-            InfoLine(label: 'Email', value: email),
-            InfoLine(label: 'Role', value: ProfileScreen.roleLabel(role)),
-            const SizedBox(height: 24),
-            const SectionHeading('App Settings'),
-            for (final (i, item) in settings.indexed) ...[
-              if (i > 0) Divider(height: 1, color: AppColors.divider),
-              _SettingsRow(item, role: role),
+            // Name, email and role are on the Personal Information page;
+            // the header already shows the name and role.
+            for (final (heading, settings) in ProfileScreen.sectionsFor(
+              role,
+            )) ...[
+              const SizedBox(height: 32),
+              _GroupHeading(heading),
+              for (final (i, item) in settings.indexed) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: _SettingsRow.textStart,
+                    color: AppColors.divider,
+                  ),
+                _SettingsRow(item, role: role),
+              ],
             ],
-            Divider(height: 1, color: AppColors.divider),
-            const SizedBox(height: 32),
+            const SizedBox(height: 40),
             const Center(child: SignOutButton()),
           ],
         ),
@@ -187,7 +205,7 @@ class _ProfileHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Avatar(name: profile.name),
+        _Avatar(key: const Key('profile-avatar'), name: profile.name),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -221,7 +239,7 @@ class _ProfileHeader extends StatelessWidget {
 
 /// A circle with the user's initials; there is no photo.
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name});
+  const _Avatar({super.key, required this.name});
 
   final String? name;
 
@@ -341,12 +359,47 @@ class _HomeroomClassesState extends State<_HomeroomClasses> {
   }
 }
 
-/// A row of "App Settings"; opens its page on top of the profile.
+/// A group's heading, e.g. "Account", with a full-width line under it.
+/// Marked as a heading for screen readers.
+class _GroupHeading extends StatelessWidget {
+  const _GroupHeading(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // Its own node, so nothing next to it is read as part of it.
+      Semantics(
+        container: true,
+        header: true,
+        child: Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(color: AppColors.navy),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Divider(height: 1, color: AppColors.divider),
+    ],
+  );
+}
+
+/// A settings row: its icon, title and ">". Opens its page on top of the
+/// profile.
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow(this.title, {required this.role});
 
   final String title;
   final UserRole role;
+
+  static const _iconWidth = 24.0;
+  static const _gap = 16.0;
+
+  /// Where the title starts, from the row's left edge: the dividers between
+  /// rows start here.
+  static const textStart = _iconWidth + _gap;
 
   /// Opens the page. Pages open above the shell, so the profile is handed
   /// on to them.
@@ -366,13 +419,20 @@ class _SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     key: Key('setting-$title'),
     contentPadding: EdgeInsets.zero,
-    minTileHeight: 56,
+    minTileHeight: 60,
+    minLeadingWidth: _iconWidth,
+    horizontalTitleGap: _gap,
+    leading: Icon(
+      ProfileScreen.iconFor(title),
+      size: _iconWidth,
+      color: AppColors.navyMuted,
+    ),
     title: Text(
       title,
       style: Theme.of(context).textTheme.bodyLarge
           ?.copyWith(color: AppColors.navy),
     ),
-    trailing: Icon(Icons.chevron_right_rounded, color: AppColors.navy),
+    trailing: Icon(Icons.chevron_right_rounded, color: AppColors.navyMuted),
     onTap: () => _open(context),
   );
 }
