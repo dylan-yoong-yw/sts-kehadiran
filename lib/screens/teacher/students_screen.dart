@@ -71,6 +71,25 @@ class _StudentsScreenState extends State<StudentsScreen> {
         );
   }
 
+  /// Keeps the roster on one of the teacher's classes: the first, when none
+  /// is chosen yet or an admin removed the chosen one; none (hiding "Add
+  /// student") once the teacher has no classes left.
+  void _selectAvailableClass() {
+    if (!mounted || _selected != null) return;
+    final first = _classes?.firstOrNull;
+    if (first != null) {
+      _watchClass(first.id);
+    } else if (_classId != null) {
+      _studentsSubscription?.cancel();
+      _studentsSubscription = null;
+      setState(() {
+        _classId = null;
+        _students = null;
+        _error = null;
+      });
+    }
+  }
+
   Future<void> _editStudent({Student? student}) async {
     final schoolClass = _selected;
     if (schoolClass == null) return;
@@ -166,17 +185,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
           return const LoadingIndicator(label: 'Loading classes');
         }
         _classes = classes;
+        final schoolClass = _selected;
+        // Nothing chosen yet, or an admin removed the chosen class.
+        if (schoolClass == null && (_classId != null || classes.isNotEmpty)) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _selectAvailableClass(),
+          );
+        }
         if (classes.isEmpty) {
           return const Center(child: Text('No classes assigned yet.'));
         }
-        if (_classId == null || !classes.any((c) => c.id == _classId)) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _classId == null && classes.isNotEmpty) {
-              _watchClass(classes.first.id);
-            }
-          });
-        }
-        final schoolClass = _selected;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -184,7 +202,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
               child: ClassDropdown(
                 classes: classes,
-                selectedId: _classId,
+                // Null for the frame before a removed class is replaced: the
+                // dropdown has no item for it.
+                selectedId: schoolClass?.id,
                 onChanged: _watchClass,
               ),
             ),

@@ -10,8 +10,10 @@ enum ClassSubmissionStatus {
 
 /// Today's attendance status for one class the teacher is responsible for.
 class ClassAttendance {
-  const ClassAttendance({required this.className, required this.status});
+  const ClassAttendance({required this.className, this.status});
 
   final String className;
-  final ClassSubmissionStatus status;
+
+  /// Null while today's register is loading or could not be loaded.
+  final ClassSubmissionStatus? status;
 }

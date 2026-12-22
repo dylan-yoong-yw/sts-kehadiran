@@ -14,6 +14,7 @@ import 'package:sts_kehadiran/widgets/accent_marks.dart';
 import 'package:sts_kehadiran/widgets/auth_background.dart';
 
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_class_service.dart';
 import 'fakes/fake_profile_service.dart';
 import 'helpers/test_app.dart';
 
@@ -48,7 +49,8 @@ Future<(FakeAuthService, FakeProfileService)> _openSignUp(
 ) async {
   final auth = FakeAuthService();
   final profiles = FakeProfileService(defaultProfile: null);
-  await pumpApp(tester, auth, profiles: profiles);
+  // A new teacher is class teacher of no class.
+  await pumpApp(tester, auth, profiles: profiles, classes: FakeClassService());
   final link = find.byKey(const Key('login-sign-up'));
   await tester.ensureVisible(link);
   await tester.tap(link);
