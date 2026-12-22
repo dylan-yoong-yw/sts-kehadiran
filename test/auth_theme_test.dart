@@ -78,7 +78,7 @@ void main() {
     expect(_brightnessOf(tester, find.byType(TeacherShell)), Brightness.dark);
   });
 
-  testWidgets('the loading screen stays light for a user who picked Dark', (
+  testWidgets('the start screen stays light for a user who picked Dark', (
     tester,
   ) async {
     final profiles = FakeProfileService()..gate = Completer<void>();
@@ -90,9 +90,9 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(AccountLoadingScreen), findsOneWidget);
+    expect(find.byType(AppStartScreen), findsOneWidget);
     expect(
-      _brightnessOf(tester, find.byType(AccountLoadingScreen)),
+      _brightnessOf(tester, find.byType(AppStartScreen)),
       Brightness.light,
     );
     profiles.gate!.complete();

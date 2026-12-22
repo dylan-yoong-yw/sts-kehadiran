@@ -5,17 +5,18 @@ import '../../services/auth_service.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/sign_out_button.dart';
 
-/// Shown while the signed-in user's profile is first read.
-class AccountLoadingScreen extends StatelessWidget {
-  const AccountLoadingScreen({super.key});
+/// Shown while the profile of a user who was already signed in when the
+/// app opened is read: the plain app background, like the phone's launch
+/// screen, so the home screen follows it without a loading message. Usually
+/// only a moment, as the profile is kept on the phone. If it never arrives
+/// (e.g. offline on first use), [AccountErrorScreen] takes over after
+/// `UserProfileController.loadTimeout`.
+class AppStartScreen extends StatelessWidget {
+  const AppStartScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const _AccountMessage(
-    icon: CircularProgressIndicator(),
-    title: 'Loading your account…',
-    // A way out if the profile never arrives (e.g. offline on first use).
-    actions: [SignOutButton(confirm: false)],
-  );
+  Widget build(BuildContext context) =>
+      Semantics(label: 'Opening STS Kehadiran', child: const Scaffold());
 }
 
 /// Shown when `users/{uid}` is missing or has no known role (FR-01).
@@ -42,11 +43,19 @@ class AccountNotSetUpScreen extends StatelessWidget {
   }
 }
 
-/// Shown when the profile cannot be read, e.g. offline or permission denied.
+/// Shown when the profile cannot be read, e.g. offline or permission
+/// denied, or does not arrive in time.
 class AccountErrorScreen extends StatelessWidget {
-  const AccountErrorScreen({super.key, required this.onRetry});
+  const AccountErrorScreen({
+    super.key,
+    required this.onRetry,
+    this.retrying = false,
+  });
 
   final VoidCallback onRetry;
+
+  /// Reading again after "Try again": the button spins meanwhile.
+  final bool retrying;
 
   @override
   Widget build(BuildContext context) => _AccountMessage(
@@ -56,6 +65,8 @@ class AccountErrorScreen extends StatelessWidget {
     actions: [
       GradientButton(
         onPressed: onRetry,
+        busy: retrying,
+        busyLabel: 'Trying again',
         // The same 8 dp icon gap as before.
         child: const Row(
           mainAxisSize: MainAxisSize.min,

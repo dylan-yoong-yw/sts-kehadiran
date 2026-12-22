@@ -7,8 +7,10 @@ import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/user_profile.dart';
 import 'package:sts_kehadiran/screens/admin/admin_shell.dart';
 import 'package:sts_kehadiran/screens/auth/account_status_screens.dart';
+import 'package:sts_kehadiran/screens/auth/auth_gate.dart';
 import 'package:sts_kehadiran/screens/auth/login_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
+import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_class_service.dart';
@@ -154,20 +156,164 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
-  testWidgets('Shows a loading screen until the profile arrives', (
-    tester,
-  ) async {
-    final profiles = FakeProfileService(profiles: {_uid: adminAdam})
-      ..gate = Completer<void>();
-    await pumpApp(tester, FakeAuthService(user: _signedIn), profiles: profiles);
-    expect(find.byType(AccountLoadingScreen), findsOneWidget);
-    expect(find.text('Loading your account…'), findsOneWidget);
-    expect(find.byType(TeacherShell), findsNothing);
-    expect(find.byType(AdminShell), findsNothing);
+  group('No loading screen', () {
+    final email = find.byKey(const Key('login-email'));
+    final password = find.byKey(const Key('login-password'));
+    final submit = find.byKey(const Key('login-submit'));
+    final spinner = find.descendant(
+      of: submit,
+      matching: find.byType(CircularProgressIndicator),
+    );
 
-    profiles.gate!.complete();
-    await _deliver(tester);
-    _expectAdmin();
+    Future<void> logIn(WidgetTester tester) async {
+      await tester.enterText(email, testEmail);
+      await tester.enterText(password, testPassword);
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await _deliver(tester);
+    }
+
+    testWidgets('after Log In the button spins until the home screen opens', (
+      tester,
+    ) async {
+      final profiles = FakeProfileService(profiles: {_uid: adminAdam})
+        ..gate = Completer<void>();
+      final auth = FakeAuthService();
+      await pumpApp(tester, auth, profiles: profiles);
+      await logIn(tester);
+
+      expect(auth.currentUser, isNotNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(spinner, findsOneWidget);
+      // What was typed stays while the account loads.
+      expect(find.text(testEmail), findsOneWidget);
+      expect(find.byType(AppStartScreen), findsNothing);
+      expect(find.byType(AdminShell), findsNothing);
+
+      profiles.gate!.complete();
+      await _deliver(tester);
+      _expectAdmin();
+      expect(find.byType(LoginScreen), findsNothing);
+    });
+
+    testWidgets('an account that does not load in time signs out and says '
+        'so on the login screen', (tester) async {
+      final profiles = FakeProfileService(profiles: {_uid: teacherLeong})
+        ..gate = Completer<void>();
+      final auth = FakeAuthService();
+      await pumpApp(tester, auth, profiles: profiles);
+      await logIn(tester);
+      expect(spinner, findsOneWidget);
+
+      await tester.pump(UserProfileController.defaultLoadTimeout);
+      await tester.pumpAndSettle();
+      expect(auth.currentUser, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(spinner, findsNothing);
+      expect(find.text(AuthGate.loadFailedMessage), findsOneWidget);
+      expect(find.text(testEmail), findsOneWidget);
+      expect(find.byType(AccountErrorScreen), findsNothing);
+
+      // Logging in again works once the account loads.
+      profiles.gate = null;
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      _expectTeacher();
+    });
+
+    testWidgets('an unreadable account signs out and says so on the login '
+        'screen', (tester) async {
+      final profiles = FakeProfileService(
+        profiles: {_uid: teacherLeong},
+        error: Exception('unavailable'),
+      );
+      final auth = FakeAuthService();
+      await pumpApp(tester, auth, profiles: profiles);
+      await logIn(tester);
+      await tester.pumpAndSettle();
+
+      expect(auth.currentUser, isNull);
+      expect(find.text(AuthGate.loadFailedMessage), findsOneWidget);
+      expect(find.byType(AccountErrorScreen), findsNothing);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    });
+
+    testWidgets('an account without a profile still shows "Account not set '
+        'up" after Log In', (tester) async {
+      final auth = FakeAuthService();
+      await pumpApp(
+        tester,
+        auth,
+        profiles: FakeProfileService(profiles: {_uid: null}),
+      );
+      await logIn(tester);
+      await tester.pumpAndSettle();
+      _expectNotSetUp();
+    });
+
+    testWidgets('the error is not shown again after signing out normally', (
+      tester,
+    ) async {
+      final profiles = FakeProfileService(
+        profiles: {_uid: teacherLeong},
+        error: Exception('unavailable'),
+      );
+      final auth = FakeAuthService();
+      await pumpApp(tester, auth, profiles: profiles);
+      await logIn(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(AuthGate.loadFailedMessage), findsOneWidget);
+
+      profiles.error = null;
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      _expectTeacher();
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text(AuthGate.loadFailedMessage), findsNothing);
+      expect(spinner, findsNothing);
+    });
+
+    testWidgets('opening the app signed in shows a plain screen until the '
+        'profile arrives', (tester) async {
+      final profiles = FakeProfileService(profiles: {_uid: adminAdam})
+        ..gate = Completer<void>();
+      await pumpApp(
+        tester,
+        FakeAuthService(user: _signedIn),
+        profiles: profiles,
+      );
+      expect(find.byType(AppStartScreen), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('Loading'), findsNothing);
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.byType(AdminShell), findsNothing);
+
+      profiles.gate!.complete();
+      await _deliver(tester);
+      _expectAdmin();
+    });
+
+    testWidgets('opening the app signed in, a profile that does not load in '
+        'time shows the error screen, until it arrives', (tester) async {
+      final profiles = FakeProfileService(profiles: {_uid: teacherLeong})
+        ..gate = Completer<void>();
+      final auth = FakeAuthService(user: _signedIn);
+      await pumpApp(tester, auth, profiles: profiles);
+
+      await tester.pump(UserProfileController.defaultLoadTimeout);
+      await tester.pump();
+      expect(find.byType(AccountErrorScreen), findsOneWidget);
+      expect(auth.currentUser, isNotNull);
+
+      profiles.gate!.complete();
+      await _deliver(tester);
+      _expectTeacher();
+    });
   });
 
   testWidgets('An unreadable profile shows an error that can be retried', (
@@ -183,13 +329,27 @@ void main() {
     expect(find.byType(TeacherShell), findsNothing);
     expect(tester.takeException(), isNull);
 
-    profiles.error = null;
+    profiles
+      ..error = null
+      ..gate = Completer<void>();
     final retry = find.text('Try again');
     expect(
       tester.getSize(find.widgetWithText(FilledButton, 'Try again')).height,
       greaterThanOrEqualTo(48),
     );
     await tester.tap(retry);
+    await _deliver(tester);
+    // The error screen stays, its button spinning, while it reads again.
+    expect(find.byType(AccountErrorScreen), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+
+    profiles.gate!.complete();
     await _deliver(tester);
     expect(profiles.reads, 2);
     _expectTeacher();
