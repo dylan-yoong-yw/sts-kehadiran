@@ -80,14 +80,14 @@ void main() {
   });
 
   test('the light login and sign-up screens keep their approved colours', () {
+    expect(AppColors.sky, const Color(0xFFEAF5FC));
+    expect(AppColors.skyDeep, const Color(0xFFCFE8F6));
+    expect(AppColors.loginField, const Color(0xFFF7FAFD));
+    expect(AppColors.loginFieldBorder, const Color(0xFF8794A6));
+    expect(AppColors.loginCard, Colors.white);
+    expect(AppColors.brandNavy, const Color(0xFF0D1B5E));
+    expect(AppColors.loginMuted, const Color(0xFF4A5578));
     const p = AppPalette.light;
-    expect(p.sky, const Color(0xFFEAF5FC));
-    expect(p.skyDeep, const Color(0xFFCFE8F6));
-    expect(p.loginField, const Color(0xFFF7FAFD));
-    expect(p.loginFieldBorder, const Color(0xFF8794A6));
-    expect(p.loginCard, Colors.white);
-    expect(p.brandNavy, const Color(0xFF0D1B5E));
-    expect(p.loginMuted, const Color(0xFF4A5578));
     expect(p.blue, const Color(0xFF0B4FA3));
     expect(p.blueLight, const Color(0xFF1679B8));
     expect(p.yellow, const Color(0xFFF6C23E));
