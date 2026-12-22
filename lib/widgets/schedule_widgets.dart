@@ -44,7 +44,8 @@ class ClassSubmissionChip extends StatelessWidget {
   }
 }
 
-/// A class with its attendance status, e.g. "3 Bestari   [Not taken]".
+/// A class with its attendance status, e.g. "3 Bestari   [Not taken]";
+/// the class alone while the status is unknown.
 class ClassAttendanceRow extends StatelessWidget {
   const ClassAttendanceRow({super.key, required this.attendance});
 
@@ -73,7 +74,8 @@ class ClassAttendanceRow extends StatelessWidget {
             ),
           ],
         ),
-        ClassSubmissionChip(status: attendance.status),
+        if (attendance.status case final status?)
+          ClassSubmissionChip(status: status),
       ],
     ),
   );

@@ -276,6 +276,56 @@ void main() {
       },
     );
 
+    test('light outside the app, the user’s choice inside it', () async {
+      final auth = FakeAuthService.signedIn();
+      final service = InMemorySettingsService(
+        initial: {_uid: const AppSettings(themeMode: AppThemeMode.dark)},
+      );
+      final controller = AppSettingsController(auth: auth, service: service);
+      await pumpEventQueue();
+      // Signed in, but not yet in the app (e.g. an account screen).
+      expect(controller.settings.themeMode, AppThemeMode.dark);
+      expect(controller.themeMode, AppThemeMode.light);
+
+      controller.enterApp();
+      expect(controller.themeMode, AppThemeMode.dark);
+      controller.leaveApp();
+      expect(controller.themeMode, AppThemeMode.light);
+
+      // Signing out goes back to light even while a shell is still shown.
+      controller.enterApp();
+      await auth.signOut();
+      await pumpEventQueue();
+      expect(controller.themeMode, AppThemeMode.light);
+      controller.leaveApp();
+      // An extra leave never makes a later enter count for less.
+      controller.leaveApp();
+
+      await auth.signIn(email: testEmail, password: testPassword);
+      await pumpEventQueue();
+      expect(controller.themeMode, AppThemeMode.light);
+      controller.enterApp();
+      expect(controller.themeMode, AppThemeMode.dark);
+      controller.dispose();
+    });
+
+    test('System outside the app is still light on a dark phone', () async {
+      final controller = AppSettingsController(
+        auth: FakeAuthService(),
+        service: InMemorySettingsService(),
+      );
+      expect(controller.settings.themeMode, AppThemeMode.system);
+      expect(controller.themeMode, AppThemeMode.light);
+      expect(
+        AppTheme.forMode(
+          controller.themeMode,
+          platformBrightness: Brightness.dark,
+        ).brightness,
+        Brightness.light,
+      );
+      controller.dispose();
+    });
+
     test('saves, and goes back when a save fails', () async {
       final service = InMemorySettingsService();
       final controller = AppSettingsController(

@@ -9,6 +9,7 @@ import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/teacher_service.dart';
+import 'package:sts_kehadiran/widgets/schedule_widgets.dart';
 import 'package:sts_kehadiran/widgets/search_picker.dart';
 
 import 'fakes/fake_auth_service.dart';
@@ -454,6 +455,7 @@ void main() {
       tester,
       FakeAuthService.signedIn(),
       profiles: TeacherProfiles(s.teachers),
+      classes: s.classes,
     );
     await tester.pumpAndSettle();
     expect(find.text('No classes assigned yet'), findsOneWidget);
@@ -464,6 +466,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No classes assigned yet'), findsNothing);
+    // The class's row in Today's Attendance (the timetable may name it too).
+    expect(find.widgetWithText(ClassAttendanceRow, '5 Bijak'), findsOneWidget);
     expect(find.text('Take Attendance'), findsOneWidget);
 
     await s.teachers.removeClassTeacher('5-bijak');

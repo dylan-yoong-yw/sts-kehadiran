@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart' show TimeOfDay;
 
-import '../models/class_attendance.dart';
 import '../models/lesson.dart';
 import '../services/timetable_service.dart';
 
-/// Sample data shown until classes and timetables come from Firestore.
+/// The sample timetable, shown when the app runs without Firestore, and
+/// the attendance deadline.
 abstract final class MockSchedule {
   /// Monday's sample lessons, the first part of [week].
   static const lessons = [
@@ -100,17 +100,6 @@ abstract final class MockSchedule {
       className: '4 Bijak',
       start: TimeOfDay(hour: 9, minute: 0),
       end: TimeOfDay(hour: 10, minute: 0),
-    ),
-  ];
-
-  static const classes = [
-    ClassAttendance(
-      className: '3 Bestari',
-      status: ClassSubmissionStatus.notTaken,
-    ),
-    ClassAttendance(
-      className: '4 Cemerlang',
-      status: ClassSubmissionStatus.submitted,
     ),
   ];
 

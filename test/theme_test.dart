@@ -80,14 +80,14 @@ void main() {
   });
 
   test('the light login and sign-up screens keep their approved colours', () {
+    expect(AppColors.sky, const Color(0xFFEAF5FC));
+    expect(AppColors.skyDeep, const Color(0xFFCFE8F6));
+    expect(AppColors.loginField, const Color(0xFFF7FAFD));
+    expect(AppColors.loginFieldBorder, const Color(0xFF8794A6));
+    expect(AppColors.loginCard, Colors.white);
+    expect(AppColors.brandNavy, const Color(0xFF0D1B5E));
+    expect(AppColors.loginMuted, const Color(0xFF4A5578));
     const p = AppPalette.light;
-    expect(p.sky, const Color(0xFFEAF5FC));
-    expect(p.skyDeep, const Color(0xFFCFE8F6));
-    expect(p.loginField, const Color(0xFFF7FAFD));
-    expect(p.loginFieldBorder, const Color(0xFF8794A6));
-    expect(p.loginCard, Colors.white);
-    expect(p.brandNavy, const Color(0xFF0D1B5E));
-    expect(p.loginMuted, const Color(0xFF4A5578));
     expect(p.blue, const Color(0xFF0B4FA3));
     expect(p.blueLight, const Color(0xFF1679B8));
     expect(p.yellow, const Color(0xFFF6C23E));
@@ -333,77 +333,72 @@ void main() {
         });
       });
 
-      group('login and sign-up', () {
-        test('text colours reach 4.5:1 on every login and sign-up '
-            'surface', () {
-          // Headings, links, helper text and field errors on the
-          // background (sign-up has no card), the login card and the
-          // fields.
-          for (final surface in [
-            AppColors.sky,
-            AppColors.skyDeep,
-            AppColors.loginCard,
-            AppColors.loginField,
-          ]) {
-            for (final colour in [
-              AppColors.brandNavy,
-              AppColors.blue,
-              AppColors.loginMuted,
-              AppColors.error,
-              AppTheme.authForm(theme).colorScheme.onSurface, // typed text
+      // Always drawn in the light palette, whatever the user's mode.
+      if (mode == AppThemeMode.light) {
+        group('login and sign-up', () {
+          test('text colours reach 4.5:1 on every login and sign-up '
+              'surface', () {
+            // Headings, links, helper text and field errors on the
+            // background (sign-up has no card), the login card and the
+            // fields.
+            for (final surface in [
+              AppColors.sky,
+              AppColors.skyDeep,
+              AppColors.loginCard,
+              AppColors.loginField,
             ]) {
+              for (final colour in [
+                AppColors.brandNavy,
+                AppColors.blue,
+                AppColors.loginMuted,
+                AppColors.error,
+                AppTheme.authForm(theme).colorScheme.onSurface, // typed text
+              ]) {
+                expect(
+                  contrast(colour, surface),
+                  greaterThanOrEqualTo(4.5),
+                  reason: '$colour on $surface',
+                );
+              }
+            }
+            // Button label on both ends of the button gradient.
+            for (final colour in AppGradients.gradientButton.colors) {
               expect(
-                contrast(colour, surface),
+                contrast(AppColors.onBlue, colour),
                 greaterThanOrEqualTo(4.5),
-                reason: '$colour on $surface',
               );
             }
-          }
-          // Button label on both ends of the button gradient.
-          for (final colour in AppGradients.gradientButton.colors) {
-            expect(
-              contrast(AppColors.onBlue, colour),
-              greaterThanOrEqualTo(4.5),
-            );
-          }
-        });
+          });
 
-        test('field outlines reach 3:1 against the card', () {
-          expect(
-            contrast(AppColors.loginFieldBorder, AppColors.loginCard),
-            greaterThanOrEqualTo(3),
-          );
-          // The new dark palette also against the field's own fill. The
-          // light palette keeps its approved outline (2.94:1 on the fill).
-          if (mode == AppThemeMode.dark) {
+          test('field outlines reach 3:1 against the card', () {
             expect(
-              contrast(AppColors.loginFieldBorder, AppColors.loginField),
+              contrast(AppColors.loginFieldBorder, AppColors.loginCard),
               greaterThanOrEqualTo(3),
             );
-          }
-        });
+            // The approved outline is 2.94:1 on the field's own fill.
+          });
 
-        test('auth form fields are pill-shaped and at least 56 dp tall', () {
-          final fields = AppTheme.authForm(theme).inputDecorationTheme;
-          final border = fields.enabledBorder! as OutlineInputBorder;
-          expect(
-            border.borderRadius,
-            BorderRadius.circular(AppSizes.controlHeight / 2),
-          );
-          expect(border.borderSide.color, AppColors.loginFieldBorder);
-          expect(fields.constraints?.minHeight, AppSizes.controlHeight);
-          expect(fields.fillColor, AppColors.loginField);
-          expect(fields.labelStyle?.color, AppColors.loginMuted);
-          // The rest of the app keeps its own field style.
-          expect(theme.inputDecorationTheme.fillColor, AppColors.background);
+          test('auth form fields are pill-shaped and at least 56 dp tall', () {
+            final fields = AppTheme.authForm(theme).inputDecorationTheme;
+            final border = fields.enabledBorder! as OutlineInputBorder;
+            expect(
+              border.borderRadius,
+              BorderRadius.circular(AppSizes.controlHeight / 2),
+            );
+            expect(border.borderSide.color, AppColors.loginFieldBorder);
+            expect(fields.constraints?.minHeight, AppSizes.controlHeight);
+            expect(fields.fillColor, AppColors.loginField);
+            expect(fields.labelStyle?.color, AppColors.loginMuted);
+            // The rest of the app keeps its own field style.
+            expect(theme.inputDecorationTheme.fillColor, AppColors.background);
+          });
         });
-      });
+      }
     });
   }
 
   group('login form colour scheme', () {
-    test('in the light, the login form keeps its own colours whatever the '
-        'app theme', () {
+    test('the login form keeps its own colours whatever the app theme', () {
       final theme = AppTheme.light();
       final inApp = AppTheme.authForm(theme);
       final elsewhere = AppTheme.authForm(ThemeData());
@@ -415,18 +410,6 @@ void main() {
         theme.snackBarTheme.backgroundColor,
         inApp.colorScheme.inverseSurface,
       );
-    });
-
-    test('in the dark, the login form uses the app\'s neutral dark '
-        'scheme', () {
-      addTearDown(() => AppTheme.forMode(AppThemeMode.light));
-      final theme = AppTheme.forMode(AppThemeMode.dark);
-      final form = AppTheme.authForm(theme);
-      expect(form.colorScheme.brightness, Brightness.dark);
-      expect(form.colorScheme.primary, AppColors.blue);
-      expect(form.colorScheme.onSurface, theme.colorScheme.onSurface);
-      expect(AppColors.sky, AppColors.background);
-      expect(AppColors.loginCard, AppColors.surface);
     });
   });
 }

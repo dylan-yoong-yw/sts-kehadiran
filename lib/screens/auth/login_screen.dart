@@ -11,8 +11,26 @@ import '../../widgets/gradient_button.dart';
 import '../../widgets/password_field.dart';
 import 'sign_up_screen.dart';
 
+/// A failure to show on the login screen that happened after signing in,
+/// e.g. the account could not be loaded. A new object each time, so the
+/// same message can be shown again.
+class LoginFailure {
+  LoginFailure(this.message);
+
+  final String message;
+}
+
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.failure, this.onSigningIn});
+
+  /// Shown in place of the form's error when it changes; also stops the
+  /// "Log In" button's spinner.
+  final LoginFailure? failure;
+
+  /// Called with true when a sign-in from this screen starts, and false if
+  /// it fails. A sign-in that succeeds keeps the button spinning until the
+  /// app opens (or [failure] arrives).
+  final ValueChanged<bool>? onSigningIn;
 
   /// The school crest shown above the login card.
   static const crest = AssetImage('assets/images/sts_logo.png');
@@ -45,20 +63,37 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
+    widget.onSigningIn?.call(true);
     try {
       await AuthScope.of(context).signIn(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-      // On success the auth gate replaces this screen with the dashboard.
+      // Signed in: the button keeps spinning while the account loads, then
+      // the auth gate opens the home screen in place of this one.
     } on AuthException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      _failed(error.message);
     } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Something went wrong. Please try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      _failed('Something went wrong. Please try again.');
+    }
+  }
+
+  void _failed(String message) {
+    widget.onSigningIn?.call(false);
+    if (!mounted) return;
+    setState(() {
+      _error = message;
+      _busy = false;
+    });
+  }
+
+  @override
+  void didUpdateWidget(LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final failure = widget.failure;
+    if (failure != null && !identical(failure, oldWidget.failure)) {
+      _error = failure.message;
+      _busy = false;
     }
   }
 

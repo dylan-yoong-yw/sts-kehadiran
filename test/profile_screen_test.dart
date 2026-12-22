@@ -65,6 +65,8 @@ const _adminSettings = [
   'FAQs',
 ];
 
+const _groups = ['Account', 'Settings', 'Support'];
+
 /// [ProfileScreen] inside a tab-like scaffold, as the shells show it.
 /// A teacher reads only their own classes ([MyClassesService]), as
 /// firestore.rules requires.
@@ -140,11 +142,31 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Each group as one list, its heading then its rows: records holding
+/// lists compare by identity, lists of strings by content.
+List<List<String>> _asLists(List<(String, List<String>)> sections) => [
+  for (final (heading, settings) in sections) [heading, ...settings],
+];
+
+/// The group heading [title] on the profile (not a page's title bar).
+Finder _heading(String title) => find.descendant(
+  of: find.byKey(const Key('profile-scroll')),
+  matching: find.text(title),
+);
+
+/// Opens the Personal Information page from its row.
+Future<void> _openPersonalInformation(WidgetTester tester) async {
+  final row = find.byKey(const Key('setting-Personal Information'));
+  await _scrollTo(tester, row);
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadTestFont);
 
   group('Teacher', () {
-    testWidgets('shows the header, homeroom classes and personal details', (
+    testWidgets('shows the header and homeroom classes, no details list', (
       tester,
     ) async {
       await _pumpProfile(tester);
@@ -163,10 +185,12 @@ void main() {
         lessThan(tester.getTopLeft(find.text('4 Cemerlang')).dy),
       );
 
-      expect(find.text('Personal Information'), findsWidgets);
-      expect(find.text('Name: Encik Ali bin Abu'), findsOneWidget);
-      expect(find.text('Email: alilabu@school.edu.my'), findsOneWidget);
-      expect(find.text('Role: Teacher'), findsOneWidget);
+      // Name, email and role are on the Personal Information page, not
+      // listed here, and there is no single "App Settings" group.
+      expect(find.textContaining('Name:'), findsNothing);
+      expect(find.textContaining('Email:'), findsNothing);
+      expect(find.textContaining('Role:'), findsNothing);
+      expect(find.text('App Settings'), findsNothing);
       // Not in the data model (PDPA data minimisation).
       expect(find.textContaining('Address'), findsNothing);
       expect(find.textContaining('Contact'), findsNothing);
@@ -181,6 +205,70 @@ void main() {
         await _scrollTo(tester, find.byKey(Key('setting-$item')));
         expect(find.byKey(Key('setting-$item')), findsOneWidget);
       }
+    });
+
+    testWidgets('groups the settings under Account, Settings and Support', (
+      tester,
+    ) async {
+      expect(_asLists(ProfileScreen.sectionsFor(UserRole.teacher)), [
+        [
+          'Account',
+          'Personal Information',
+          'Homeroom Class',
+          'Class Reminders',
+        ],
+        ['Settings', 'Accessibility', 'Language'],
+        ['Support', 'Help', 'FAQs'],
+      ]);
+      // Tall enough to show the whole list without scrolling.
+      setScreen(tester, const Size(412, 1600));
+      await _pumpProfile(tester);
+      // Top to bottom: each heading, then its rows, then the next heading.
+      final order = [
+        for (final (heading, settings) in ProfileScreen.sectionsFor(
+          UserRole.teacher,
+        )) ...[
+          _heading(heading),
+          for (final item in settings) find.byKey(Key('setting-$item')),
+        ],
+      ];
+      final tops = [for (final f in order) tester.getTopLeft(f).dy];
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i], greaterThan(tops[i - 1]), reason: '${order[i]}');
+      }
+    });
+
+    testWidgets('every row has its icon and a ">"', (tester) async {
+      await _pumpProfile(tester);
+      for (final item in _teacherSettings) {
+        final row = find.byKey(Key('setting-$item'));
+        await _scrollTo(tester, row);
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.byIcon(ProfileScreen.iconFor(item)),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.byIcon(Icons.chevron_right_rounded),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets('leaves a gap between the title bar and the header', (
+      tester,
+    ) async {
+      await _pumpProfile(tester);
+      final bar = tester.getBottomLeft(find.byType(AppBar)).dy;
+      final avatar = tester
+          .getTopLeft(find.byKey(const Key('profile-avatar')))
+          .dy;
+      expect(avatar - bar, 24);
     });
 
     testWidgets('with no classes says none are assigned yet', (tester) async {
@@ -268,12 +356,14 @@ void main() {
       expect(find.text('Mr. Adam Manny'), findsOneWidget);
       expect(find.text('Administrator'), findsOneWidget);
       expect(find.text('AM'), findsOneWidget);
-      expect(find.text('Role: Administrator'), findsOneWidget);
-      expect(find.text('Email: mannyadam@school.edu.my'), findsOneWidget);
       expect(find.text('Homeroom teacher of:'), findsNothing);
       expect(find.text('No classes assigned yet'), findsNothing);
 
       expect(ProfileScreen.settingsFor(UserRole.admin), _adminSettings);
+      expect(_asLists(ProfileScreen.sectionsFor(UserRole.admin)).first, [
+        'Account',
+        'Personal Information',
+      ]);
       await _scrollTo(tester, find.byKey(const Key('setting-FAQs')));
       expect(find.byKey(const Key('setting-Homeroom Class')), findsNothing);
       expect(find.text('Homeroom Class'), findsNothing);
@@ -307,12 +397,20 @@ void main() {
     }
   }
 
-  group('Email', () {
+  group('Email, on the Personal Information page', () {
+    testWidgets('shows the profile’s email', (tester) async {
+      await _pumpProfile(tester);
+      await _openPersonalInformation(tester);
+      expect(find.text('Email: alilabu@school.edu.my'), findsOneWidget);
+      expect(find.text('Role: Teacher'), findsOneWidget);
+    });
+
     testWidgets('falls back to the signed-in account’s email', (tester) async {
       await _pumpProfile(
         tester,
         profile: const UserProfile(name: 'Siti', role: UserRole.teacher),
       );
+      await _openPersonalInformation(tester);
       expect(find.text('Email: $testEmail'), findsOneWidget);
     });
 
@@ -322,6 +420,7 @@ void main() {
         profile: const UserProfile(name: 'Siti', role: UserRole.teacher),
         auth: FakeAuthService(user: const AppUser(uid: _uid)),
       );
+      await _openPersonalInformation(tester);
       expect(find.text('Email: Not provided'), findsOneWidget);
     });
   });
@@ -396,6 +495,7 @@ void main() {
       expect(find.text('Profile not found'), findsOneWidget);
       expect(find.byKey(const Key('sign-out')), findsOneWidget);
       expect(find.text('Personal Information'), findsNothing);
+      expect(find.text('Account'), findsNothing);
     });
   });
 
@@ -409,14 +509,10 @@ void main() {
       expect(find.bySemanticsLabel('Profile of Ali bin Abu'), findsOneWidget);
       // The initials are not read out separately.
       expect(find.bySemanticsLabel('AA'), findsNothing);
-      for (final heading in ['Personal Information', 'App Settings']) {
-        final title = find.descendant(
-          of: find.byType(ProfileScreen),
-          matching: find.text(heading),
-        );
-        await _scrollTo(tester, title.first);
+      for (final heading in _groups) {
+        await _scrollTo(tester, _heading(heading));
         expect(
-          tester.getSemantics(title.first),
+          tester.getSemantics(_heading(heading)),
           isSemantics(label: heading, isHeader: true),
         );
       }
