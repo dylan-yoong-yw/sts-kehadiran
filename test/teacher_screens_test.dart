@@ -12,6 +12,8 @@ import 'package:sts_kehadiran/screens/teacher/attendance_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/students_screen.dart';
 import 'package:sts_kehadiran/screens/teacher/teacher_shell.dart';
 import 'package:sts_kehadiran/screens/teacher/timetable_screen.dart';
+import 'package:sts_kehadiran/screens/shared/contact_parents_screen.dart';
+import 'package:sts_kehadiran/screens/teacher/monthly_summary_screen.dart';
 
 const _tabs = ['Home', 'Attendance', 'Students', 'Timetable', 'Profile'];
 
@@ -225,17 +227,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final action in ['View Reports', 'Contact Parents', 'Manage Classes']) {
-    testWidgets('$action stays a placeholder', (tester) async {
-      await pumpApp(tester, FakeAuthService.signedIn());
-      await tester.scrollUntilVisible(
-        find.text(action),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text(action));
-      await tester.pumpAndSettle();
-      expect(find.text('$action: Not implemented yet.'), findsOneWidget);
-    });
-  }
+  testWidgets('View Reports opens Monthly AI summary and returns', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeAuthService.signedIn());
+    await tester.scrollUntilVisible(
+      find.text('View Reports'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('View Reports'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MonthlySummaryScreen), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(MonthlySummaryScreen), findsNothing);
+    expect(find.text('View Reports').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Contact Parents opens the directory and returns', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeAuthService.signedIn());
+    await tester.scrollUntilVisible(
+      find.text('Contact Parents'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Contact Parents'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactParentsScreen), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactParentsScreen), findsNothing);
+    expect(find.text('Contact Parents').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Manage Classes opens the Students tab', (tester) async {
+    await pumpApp(tester, FakeAuthService.signedIn());
+    await tester.scrollUntilVisible(
+      find.text('Manage Classes'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Manage Classes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StudentsScreen).hitTestable(), findsOneWidget);
+  });
 }

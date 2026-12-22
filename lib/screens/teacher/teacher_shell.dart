@@ -52,6 +52,7 @@ class _TeacherShellState extends State<TeacherShell> {
               teacherName: widget.teacherName,
               hasClasses: widget.hasClasses,
               now: (widget.now ?? DateTime.now)(),
+              onOpenClasses: () => _selectTab(2),
             ),
             const AttendanceScreen(),
             const StudentsScreen(),

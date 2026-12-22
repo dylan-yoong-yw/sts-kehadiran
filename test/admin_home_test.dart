@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:sts_kehadiran/screens/shared/contact_parents_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -310,27 +312,34 @@ void main() {
     expect(find.byType(SubmissionsScreen).hitTestable(), findsOneWidget);
   });
 
-  for (final action in ['Contact Parents']) {
-    testWidgets('$action opens a placeholder page and returns', (tester) async {
-      await _pumpAdmin(tester);
-      final tile = find.ancestor(
-        of: find.text(action),
-        matching: find.byType(QuickActionTile),
-      );
-      await tester.ensureVisible(tile);
-      expect(tester.getSize(tile).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(tile).width, greaterThanOrEqualTo(48));
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
-      expect(find.byType(PlaceholderPage), findsOneWidget);
-      expect(find.text('$action is under development.'), findsOneWidget);
+  testWidgets('Contact Parents opens the directory and returns', (
+    tester,
+  ) async {
+    await _pumpAdmin(tester);
+    final tile = find.ancestor(
+      of: find.text('Contact Parents'),
+      matching: find.byType(QuickActionTile),
+    );
+    await tester.ensureVisible(tile);
+    expect(tester.getSize(tile).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(tile).width, greaterThanOrEqualTo(48));
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactParentsScreen), findsOneWidget);
+    expect(find.text('No active students in this class.'), findsOneWidget);
 
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(find.byType(PlaceholderPage), findsNothing);
-      expect(find.text('Hello, Mr. Adam'), findsOneWidget);
-    });
-  }
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 Bijak').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('contact-parents-list')), findsOneWidget);
+    expect(find.text('Alvin Jong'), findsOneWidget);
+    expect(find.text('No phone number'), findsWidgets);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactParentsScreen), findsNothing);
+  });
 
   testWidgets('The navigation bar has four labelled destinations', (
     tester,
