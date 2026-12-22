@@ -75,13 +75,6 @@ class AppPalette {
     required this.blueLight,
     required this.yellow,
     required this.navyMuted,
-    required this.sky,
-    required this.skyDeep,
-    required this.loginField,
-    required this.loginFieldBorder,
-    required this.loginCard,
-    required this.brandNavy,
-    required this.loginMuted,
     required this.onBlue,
     this.bodyText,
   });
@@ -113,13 +106,6 @@ class AppPalette {
   final Color blueLight;
   final Color yellow;
   final Color navyMuted;
-  final Color sky;
-  final Color skyDeep;
-  final Color loginField;
-  final Color loginFieldBorder;
-  final Color loginCard;
-  final Color brandNavy;
-  final Color loginMuted;
   final Color onBlue;
 
   /// Body text; null keeps Material's near-black (the light palette, as
@@ -141,7 +127,8 @@ class AppPalette {
   /// Neutral, like most apps: white cards (with a hairline border and a
   /// soft shadow) on light grey, near-black headings with a hint of navy,
   /// and the school blue for actions and selection. The login and sign-up
-  /// screens keep the school's sky blue and navy, as designed.
+  /// screens also use it, with their own fixed colours (e.g.
+  /// [AppColors.sky]).
   static const light = AppPalette(
     brightness: Brightness.light,
     background: Color(0xFFF5F6F8),
@@ -171,21 +158,14 @@ class AppPalette {
     blueLight: Color(0xFF1679B8),
     yellow: Color(0xFFF6C23E),
     navyMuted: Color(0xFF5B6170),
-    // The login and sign-up screens, unchanged.
-    sky: Color(0xFFEAF5FC),
-    skyDeep: Color(0xFFCFE8F6),
-    loginField: Color(0xFFF7FAFD),
-    loginFieldBorder: Color(0xFF8794A6),
-    loginCard: Colors.white,
-    brandNavy: Color(0xFF0D1B5E),
-    loginMuted: Color(0xFF4A5578),
     onBlue: Colors.white,
   );
 
   /// Neutral dark, like most apps: near-black page, dark grey cards that
   /// are lighter the higher they sit (no shadows), off-white headings and
-  /// a light school blue with navy text on it. The login and sign-up
-  /// screens use the same neutral colours.
+  /// a light school blue with navy text on it. Used only inside the app:
+  /// the login, sign-up and account screens are always [light] (see
+  /// `AppSettingsController.themeMode`).
   static const dark = AppPalette(
     brightness: Brightness.dark,
     background: Color(0xFF111315),
@@ -214,13 +194,6 @@ class AppPalette {
     blueLight: Color(0xFFBBD7FA),
     yellow: Color(0xFFF6C23E),
     navyMuted: Color(0xFFA4A9B2),
-    sky: Color(0xFF111315),
-    skyDeep: Color(0xFF181A1E),
-    loginField: Color(0xFF23262B),
-    loginFieldBorder: Color(0xFF80868F),
-    loginCard: Color(0xFF1C1E22),
-    brandNavy: Color(0xFFECEEF2),
-    loginMuted: Color(0xFFA4A9B2),
     onBlue: Color(0xFF0D1B5E),
     bodyText: Color(0xFFE3E5E8),
   );
@@ -314,23 +287,28 @@ abstract final class AppColors {
   /// Secondary (muted) text.
   static Color get navyMuted => _p.navyMuted;
 
+  // The login and sign-up screens, always drawn in the light palette:
+  // fixed colours, as designed.
+
   /// Login background, top and bottom.
-  static Color get sky => _p.sky;
-  static Color get skyDeep => _p.skyDeep;
+  static const sky = Color(0xFFEAF5FC);
+  static const skyDeep = Color(0xFFCFE8F6);
 
   /// Login field fill and outline (3:1 against the card, for non-text UI).
-  static Color get loginField => _p.loginField;
-  static Color get loginFieldBorder => _p.loginFieldBorder;
+  static const loginField = Color(0xFFF7FAFD);
+  static const loginFieldBorder = Color(0xFF8794A6);
 
   /// The login and sign-up title and the dark end of the login waves: the
-  /// school's navy in the light palette, as designed.
-  static Color get brandNavy => _p.brandNavy;
+  /// school's navy.
+  static const brandNavy = Color(0xFF0D1B5E);
 
   /// Muted text and field icons on the login and sign-up screens.
-  static Color get loginMuted => _p.loginMuted;
+  static const loginMuted = Color(0xFF4A5578);
 
-  /// Login card surface, and text and icons on the "Log In" button.
-  static Color get loginCard => _p.loginCard;
+  /// Login card surface.
+  static const loginCard = Colors.white;
+
+  /// Text and icons on the blue buttons.
   static Color get onBlue => _p.onBlue;
   static Color get loginCardShadow => _p.shadow;
 }
@@ -485,14 +463,13 @@ abstract final class AppTheme {
 
   /// [theme] for the login and sign-up forms: pill-shaped fields with navy
   /// icons, at least [AppSizes.controlHeight] tall (taller with large system
-  /// text), and blue links. In the light palette they keep their own,
-  /// approved colour scheme ([_authColorScheme]); in the dark they use the
-  /// app's neutral dark scheme.
+  /// text), and blue links, in their own approved colour scheme
+  /// ([_authColorScheme]). These screens are always drawn in the light
+  /// palette.
   static ThemeData authForm(ThemeData theme) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         _border(color, width: width, radius: loginPillRadius);
-    final dark = AppPalette.current.brightness == Brightness.dark;
-    final scheme = dark ? colorScheme : _authColorScheme;
+    final scheme = _authColorScheme;
     final own = ThemeData(colorScheme: scheme, useMaterial3: true);
     final text = own.textTheme.merge(textTheme);
     return theme.copyWith(
@@ -526,9 +503,7 @@ abstract final class AppTheme {
         focusedBorder: border(AppColors.blue, 2),
         errorBorder: border(AppColors.error),
         focusedErrorBorder: border(AppColors.error, 2),
-        disabledBorder: border(
-          dark ? AppColors.cardBorder : _authDisabledBorder,
-        ),
+        disabledBorder: border(_authDisabledBorder),
       ),
       textButtonTheme: TextButtonThemeData(
         style: theme.textButtonTheme.style?.copyWith(
