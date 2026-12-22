@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/theme.dart';
 import '../models/app_settings.dart';
 import '../services/auth_service.dart';
 import '../services/settings_service.dart';
@@ -10,6 +11,10 @@ import '../services/settings_service.dart';
 /// `MyApp`. Follows sign-in and sign-out itself: a signed-out app (the
 /// login screen) always uses [AppSettings.defaults], and each account gets
 /// its own settings back on sign-in.
+///
+/// The user's light or dark choice applies only inside the app itself
+/// (see [themeMode]): login, sign-up and the account screens before it
+/// (loading, not set up, can't load) are always light.
 class AppSettingsController extends ChangeNotifier {
   AppSettingsController({required this.auth, required this.service}) {
     _follow(auth.currentUser?.uid);
@@ -31,6 +36,36 @@ class AppSettingsController extends ChangeNotifier {
   /// The settings in use: a preview while the text size slider is dragged,
   /// else the saved settings.
   AppSettings get settings => _preview ?? _saved;
+
+  /// How many of the app's own screens (the teacher or admin shell) are
+  /// shown; see [enterApp].
+  int _appScreens = 0;
+
+  bool _disposed = false;
+
+  /// The mode the app is drawn in: the user's choice while a signed-in
+  /// user is in the app itself, otherwise [AppThemeMode.light], so the
+  /// login, sign-up and account status screens always look as designed.
+  AppThemeMode get themeMode =>
+      _uid != null && _appScreens > 0 ? settings.themeMode : AppThemeMode.light;
+
+  /// Called when one of the app's own screens is shown: from then on the
+  /// user's light or dark choice applies (see [themeMode]).
+  void enterApp() {
+    if (_disposed) return;
+    final before = themeMode;
+    _appScreens++;
+    if (themeMode != before) notifyListeners();
+  }
+
+  /// Undoes one [enterApp] once that screen is gone. Does nothing once the
+  /// app has closed: its screens leave after this controller is disposed.
+  void leaveApp() {
+    if (_disposed || _appScreens == 0) return;
+    final before = themeMode;
+    _appScreens--;
+    if (themeMode != before) notifyListeners();
+  }
 
   void _follow(String? uid) {
     if (uid == _uid) return;
@@ -84,6 +119,7 @@ class AppSettingsController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _authSubscription?.cancel();
     _settingsSubscription?.cancel();
     super.dispose();

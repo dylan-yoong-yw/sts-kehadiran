@@ -5,6 +5,7 @@ import '../../models/app_user.dart';
 import '../../models/user_profile.dart';
 import '../../services/profile_service.dart';
 import '../../state/user_profile_controller.dart';
+import '../../widgets/user_theme_scope.dart';
 import '../admin/admin_shell.dart';
 import '../teacher/teacher_shell.dart';
 import 'account_status_screens.dart';
@@ -51,13 +52,17 @@ class _RoleSwitch extends StatelessWidget {
       ProfileStatus.loading => const AccountLoadingScreen(),
       ProfileStatus.error => AccountErrorScreen(onRetry: controller.retry),
       ProfileStatus.missing => const AccountNotSetUpScreen(),
+      // Only the shells follow the user's light or dark choice; the
+      // account screens above stay light, like login.
       ProfileStatus.loaded => switch (profile?.role) {
-        UserRole.teacher => TeacherShell(
-          teacherName: _nameFor(profile!, 'Teacher'),
+        UserRole.teacher => UserThemeScope(
+          child: TeacherShell(teacherName: _nameFor(profile!, 'Teacher')),
         ),
-        UserRole.admin => AdminShell(
-          adminUid: user.uid,
-          adminName: _nameFor(profile!, 'Admin'),
+        UserRole.admin => UserThemeScope(
+          child: AdminShell(
+            adminUid: user.uid,
+            adminName: _nameFor(profile!, 'Admin'),
+          ),
         ),
         null => const AccountNotSetUpScreen(),
       },

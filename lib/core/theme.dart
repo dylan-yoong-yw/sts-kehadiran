@@ -184,8 +184,9 @@ class AppPalette {
 
   /// Neutral dark, like most apps: near-black page, dark grey cards that
   /// are lighter the higher they sit (no shadows), off-white headings and
-  /// a light school blue with navy text on it. The login and sign-up
-  /// screens use the same neutral colours.
+  /// a light school blue with navy text on it. Used only inside the app:
+  /// the login, sign-up and account screens are always [light] (see
+  /// `AppSettingsController.themeMode`).
   static const dark = AppPalette(
     brightness: Brightness.dark,
     background: Color(0xFF111315),
@@ -485,14 +486,13 @@ abstract final class AppTheme {
 
   /// [theme] for the login and sign-up forms: pill-shaped fields with navy
   /// icons, at least [AppSizes.controlHeight] tall (taller with large system
-  /// text), and blue links. In the light palette they keep their own,
-  /// approved colour scheme ([_authColorScheme]); in the dark they use the
-  /// app's neutral dark scheme.
+  /// text), and blue links, in their own approved colour scheme
+  /// ([_authColorScheme]). These screens are always drawn in the light
+  /// palette.
   static ThemeData authForm(ThemeData theme) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         _border(color, width: width, radius: loginPillRadius);
-    final dark = AppPalette.current.brightness == Brightness.dark;
-    final scheme = dark ? colorScheme : _authColorScheme;
+    final scheme = _authColorScheme;
     final own = ThemeData(colorScheme: scheme, useMaterial3: true);
     final text = own.textTheme.merge(textTheme);
     return theme.copyWith(
@@ -526,9 +526,7 @@ abstract final class AppTheme {
         focusedBorder: border(AppColors.blue, 2),
         errorBorder: border(AppColors.error),
         focusedErrorBorder: border(AppColors.error, 2),
-        disabledBorder: border(
-          dark ? AppColors.cardBorder : _authDisabledBorder,
-        ),
+        disabledBorder: border(_authDisabledBorder),
       ),
       textButtonTheme: TextButtonThemeData(
         style: theme.textButtonTheme.style?.copyWith(

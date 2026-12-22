@@ -7,6 +7,7 @@ import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/auth_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/profile_service.dart';
+import 'package:sts_kehadiran/services/settings_service.dart';
 import 'package:sts_kehadiran/services/timetable_service.dart';
 import 'package:sts_kehadiran/state/user_profile_controller.dart';
 
@@ -30,9 +31,11 @@ MyApp testApp(
   AuthService auth, {
   ProfileService? profiles,
   InMemoryClassService? classes,
+  SettingsService? settings,
 }) => MyApp(
   authService: auth,
   profileService: profiles ?? FakeProfileService(),
+  settingsService: settings,
   classService: classes,
   myClassesService: classes == null
       ? null

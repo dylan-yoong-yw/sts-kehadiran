@@ -294,10 +294,11 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'STS Kehadiran',
           debugShowCheckedModeBanner: false,
-          // System mode follows the phone's light or dark setting, and
-          // changes with it.
+          // Light on login, sign-up and the account screens; the user's
+          // choice inside the app. System mode follows the phone's light
+          // or dark setting, and changes with it.
           theme: AppTheme.forMode(
-            settings.themeMode,
+            controller.themeMode,
             platformBrightness: MediaQuery.platformBrightnessOf(context),
           ),
           // AppColors switch at once, so the theme does too.
