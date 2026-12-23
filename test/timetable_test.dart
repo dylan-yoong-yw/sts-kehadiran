@@ -286,4 +286,52 @@ void main() {
       expect(service.lessonsOf(_teacher), isEmpty);
     });
   });
+  testWidgets('rejects an end time before or equal to the start time', (
+    tester,
+  ) async {
+    final service = InMemoryTimetableService();
+    await _pumpScreen(tester, service);
+    await _openEditor(tester);
+    await tester.tap(find.byKey(const Key('add-lesson')));
+    await tester.pumpAndSettle();
+    await _fillForm(tester, subject: 'Physics', className: '5 Bijak');
+
+    Future<void> setEndTime(String hour, String minute) async {
+      await tester.ensureVisible(find.byKey(const Key('lesson-end')));
+      await tester.tap(find.byKey(const Key('lesson-end')));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(TimePickerDialog);
+      final l10n = MaterialLocalizations.of(tester.element(dialog));
+      await tester.tap(find.byTooltip(l10n.inputTimeModeButtonLabel));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: dialog,
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(fields.at(0), hour);
+      await tester.enterText(fields.at(1), minute);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.okButtonLabel)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Default start is 8:00 AM, default end is 9:00 AM (stays AM).
+    await setEndTime('7', '30');
+    await _save(tester);
+    expect(
+      find.text('The end time must be after the start time.'),
+      findsOneWidget,
+    );
+    expect(service.lessonsOf(_teacher), isEmpty);
+
+    // Boundary: end time equal to start time (8:00 AM).
+    await setEndTime('8', '00');
+    await _save(tester);
+    expect(
+      find.text('The end time must be after the start time.'),
+      findsOneWidget,
+    );
+    expect(service.lessonsOf(_teacher), isEmpty);
+  });
 }

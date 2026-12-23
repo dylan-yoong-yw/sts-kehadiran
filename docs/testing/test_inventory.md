@@ -6,9 +6,9 @@ level and how many tests it holds. Requirement IDs come from the SRS
 FR-AI-03, NFR-01 to NFR-11, NFR-AI-01 to NFR-AI-05, FR-SUS-01 and FR-SUS-02,
 and NFR-SUS-01 to NFR-SUS-04.
 
-- **Run:** `flutter test --coverage` on `main` at `859845e`, 2026-12-23,
+- **Run:** `flutter test --coverage` on `main` at `f93dc06`, 2026-12-23,
   Flutter 3.47.5 (stable), Windows 11.
-- **Result:** 964 tests, 964 passed, 0 failed, 0 skipped.
+- **Result:** 965 tests, 965 passed, 0 failed, 0 skipped.
 - **Counting:** the number of tests is what the test runner reports. A test
   written inside a loop counts once per case: for example, the layout tests
   run once for each phone size and text size, and the service tests run once
@@ -26,7 +26,7 @@ and NFR-SUS-01 to NFR-SUS-04.
 | `absent_student_test.dart` | FR-04, FR-SUS-02 | unit | 4 |
 | `admin_agenda_service_test.dart` | FR-05, FR-08 | unit | 9 |
 | `admin_home_test.dart` | FR-05, FR-08, FR-04 (Contact Parents), NFR-11, NFR-SUS-01 | unit 4 + widget 34 | 38 |
-| `ai_summary_service_test.dart` | FR-AI-01, FR-AI-02, FR-AI-03, NFR-09, NFR-AI-02, NFR-AI-03, NFR-AI-04, NFR-AI-05 | unit | 14 |
+| `ai_summary_service_test.dart` | FR-AI-01, FR-AI-02, FR-AI-03, NFR-09, NFR-AI-02, NFR-AI-03, NFR-AI-04, NFR-AI-05, NFR-SUS-03 | unit | 14 |
 | `app_check_debug_token_test.dart` | NFR-AI-01 | unit | 4 |
 | `app_settings_test.dart` | NFR-SUS-01 (contrast, text size, dark mode), FR-01 (personal information, homeroom classes) | unit 12 + widget 10 | 22 |
 | `attendance_alert_test.dart` | FR-07 (pending-attendance alert) | unit | 9 |
@@ -77,11 +77,11 @@ and NFR-SUS-01 to NFR-SUS-04.
 | `teacher_service_test.dart` | FR-01 (FR-01-03 class teacher assignment) | unit | 24 |
 | `teacher_students_screen_test.dart` | FR-02 | widget | 5 |
 | `theme_test.dart` | NFR-SUS-01 | unit | 27 |
-| `timetable_test.dart` | FR-06 | unit 5 + widget 7 | 12 |
+| `timetable_test.dart` | FR-06 | unit 5 + widget 8 | 13 |
 | `user_profile_test.dart` | FR-01 | unit | 12 |
 | `validators_test.dart` | FR-01, FR-02 | unit | 15 |
 | `widget_test.dart` | FR-03, FR-06, FR-01 (teacher with no classes), NFR-11 | widget | 25 |
-| **Total: 58 files** | | **unit 402 + widget 562** | **964** |
+| **Total: 58 files** | | **unit 402 + widget 563** | **965** |
 
 ## Firestore rules tests (outside Flutter)
 
