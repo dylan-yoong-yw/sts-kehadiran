@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/user_profile.dart';
+import '../shared/contact_parents_screen.dart';
+import 'monthly_summary_screen.dart';
+import 'students_screen.dart';
 import '../../core/theme.dart';
 import '../../data/mock_schedule.dart';
 import '../../models/attendance_register.dart';
@@ -25,6 +29,7 @@ class HomeTab extends StatelessWidget {
     required this.teacherName,
     required this.now,
     required this.onTakeAttendance,
+    this.onOpenClasses,
   });
 
   final String teacherName;
@@ -33,6 +38,10 @@ class HomeTab extends StatelessWidget {
   /// Opens the Attendance tab, where the teacher picks a class and takes
   /// its register.
   final VoidCallback onTakeAttendance;
+
+  /// Switches to the Students tab in [TeacherShell] (falls back to pushing
+  /// [StudentsScreen] if [HomeTab] is shown standalone).
+  final VoidCallback? onOpenClasses;
 
   static void showNotImplemented(BuildContext context, String feature) {
     ScaffoldMessenger.of(context)
@@ -105,17 +114,38 @@ class HomeTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 QuickActionsGrid(
                   actions: [
-                    for (final (icon, label) in [
-                      (Icons.description, 'View Reports'),
-                      // Parent/guardian contact for absences (FR-02).
-                      (Icons.contact_phone_rounded, 'Contact Parents'),
-                      (Icons.groups, 'Manage Classes'),
-                    ])
-                      QuickAction(
-                        icon: icon,
-                        label: label,
-                        onTap: () => showNotImplemented(context, label),
+                    QuickAction(
+                      icon: Icons.description,
+                      label: 'View Reports',
+                      onTap: () {
+                        final uid = context.read<UserProfileController>().uid;
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                MonthlySummaryScreen(uid: uid, now: () => now),
+                          ),
+                        );
+                      },
+                    ),
+                    QuickAction(
+                      icon: Icons.contact_phone_rounded,
+                      label: 'Contact Parents',
+                      onTap: () => ContactParentsScreen.open(
+                        context,
+                        role: UserRole.teacher,
                       ),
+                    ),
+                    QuickAction(
+                      icon: Icons.groups,
+                      label: 'Manage Classes',
+                      onTap:
+                          onOpenClasses ??
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const StudentsScreen(),
+                            ),
+                          ),
+                    ),
                   ],
                 ),
                 gap,

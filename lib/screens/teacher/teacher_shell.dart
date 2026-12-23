@@ -25,6 +25,7 @@ class TeacherShell extends StatefulWidget {
 class _TeacherShellState extends State<TeacherShell> {
   /// Index of the Attendance tab in the navigation bar.
   static const _attendanceTab = 1;
+  static const _studentsTab = 2;
 
   int _selectedTab = 0;
 
@@ -47,6 +48,7 @@ class _TeacherShellState extends State<TeacherShell> {
               teacherName: widget.teacherName,
               now: (widget.now ?? DateTime.now)(),
               onTakeAttendance: () => _selectTab(_attendanceTab),
+              onOpenClasses: () => _selectTab(_studentsTab),
             ),
             const AttendanceScreen(),
             const StudentsScreen(),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../models/user_profile.dart';
 import '../../widgets/dashboard_widgets.dart';
 import '../../widgets/expanding_scroll_view.dart';
 import '../../widgets/greeting_header.dart';
-import '../../widgets/placeholder_page.dart';
+import '../shared/contact_parents_screen.dart';
 import 'agenda_card.dart';
 
 /// The admin's home dashboard (the first tab of [AdminShell]).
@@ -27,13 +28,8 @@ class AdminHomeTab extends StatelessWidget {
   final VoidCallback onOpenClasses;
 
   static const viewSubmissions = 'View Attendance Submission';
+  static const contactParents = 'Contact Parents';
   static const manageClasses = 'Manage Classes';
-
-  /// Quick Actions not built yet, which open a placeholder page.
-  static const _placeholderActions = [
-    // Parent/guardian contact for absences (FR-02).
-    (Icons.contact_phone_rounded, 'Contact Parents'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -77,12 +73,14 @@ class AdminHomeTab extends StatelessWidget {
                       label: viewSubmissions,
                       onTap: onOpenSubmissions,
                     ),
-                    for (final (icon, label) in _placeholderActions)
-                      QuickAction(
-                        icon: icon,
-                        label: label,
-                        onTap: () => PlaceholderPage.open(context, label),
+                    QuickAction(
+                      icon: Icons.contact_phone_rounded,
+                      label: contactParents,
+                      onTap: () => ContactParentsScreen.open(
+                        context,
+                        role: UserRole.admin,
                       ),
+                    ),
                     QuickAction(
                       icon: Icons.groups,
                       label: manageClasses,
