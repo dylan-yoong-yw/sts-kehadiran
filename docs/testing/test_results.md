@@ -10,13 +10,13 @@ Windows 11 with Flutter 3.47.5 (stable). The individual tests are listed in
 
 | Suite | Command | Tests | Passed | Failed | Skipped |
 |---|---|---:|---:|---:|---:|
-| Flutter unit and widget tests (`test/`) | `flutter test --coverage` | 964 | 964 | 0 | 0 |
+| Flutter unit and widget tests (`test/`) | `flutter test --coverage` | 965 | 965 | 0 | 0 |
 | Firestore rules tests (`tools/rules-test/`) | `npm test` (Firestore emulator) | 75 | 75 | 0 | 0 |
-| **Total** | | **1,039** | **1,039** | **0** | **0** |
+| **Total** | | **1,040** | **1,040** | **0** | **0** |
 
 `flutter analyze` reported no issues. The Flutter suite ran twice, once with
 the expanded reporter and once with the JSON reporter, and both runs gave
-964 of 964 passed. Test counts are as the runner reports them, so a test
+965 of 965 passed. Test counts are as the runner reports them, so a test
 inside a loop counts once per case. The rules tests are not part of
 `flutter test` or CI: they ran in the Firestore emulator with Node 25.6.1,
 firebase-tools 15.39.0 and JDK 25.
@@ -26,7 +26,7 @@ firebase-tools 15.39.0 and JDK 25.
 | Level | How it is counted | Tests | Passed | Failed |
 |---|---|---:|---:|---:|
 | Unit | Flutter `test()`: models, services, controllers, validators | 402 | 402 | 0 |
-| Widget | Flutter `testWidgets()`: screens and widgets in a test harness | 562 | 562 | 0 |
+| Widget | Flutter `testWidgets()`: screens and widgets in a test harness | 563 | 563 | 0 |
 | Firestore rules | `@firebase/rules-unit-testing` against `firestore.rules` | 75 | 75 | 0 |
 | Integration | none in the repository | 0 | 0 | 0 |
 
@@ -98,7 +98,7 @@ tests.
 | NFR-05 | Runs on Android API 21+ and iOS 12+ | Emulator matrix |
 | NFR-07 | 50+ concurrent writes per minute at under 3 s | Load testing |
 | NFR-10 | Emergency phone numbers encrypted at rest | Firebase configuration audit |
-| NFR-SUS-02 | Install size ≤ 35 MB, cold start ≤ 3 s | Build size and start-up measurement (SUS-T04) |
+| NFR-SUS-02 | Install size ≤ 35 MB, cold start ≤ 3 s | Build size and start-up measurement (SUS-T02, SUS-T05) |
 | NFR-SUS-04 | Firebase and Gemini use stays within the free tier | Console review at M3 |
 
 NFR-06 is not a test either: it is measured by this report (section 2).

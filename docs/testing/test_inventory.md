@@ -26,7 +26,7 @@ and NFR-SUS-01 to NFR-SUS-04.
 | `absent_student_test.dart` | FR-04, FR-SUS-02 | unit | 4 |
 | `admin_agenda_service_test.dart` | FR-05, FR-08 | unit | 9 |
 | `admin_home_test.dart` | FR-05, FR-08, FR-04 (Contact Parents), NFR-11, NFR-SUS-01 | unit 4 + widget 34 | 38 |
-| `ai_summary_service_test.dart` | FR-AI-01, FR-AI-02, FR-AI-03, NFR-09, NFR-AI-02, NFR-AI-03, NFR-AI-04, NFR-AI-05 | unit | 14 |
+| `ai_summary_service_test.dart` | FR-AI-01, FR-AI-02, FR-AI-03, NFR-09, NFR-AI-02, NFR-AI-03, NFR-AI-04, NFR-AI-05, NFR-SUS-03 | unit | 14 |
 | `app_check_debug_token_test.dart` | NFR-AI-01 | unit | 4 |
 | `app_settings_test.dart` | NFR-SUS-01 (contrast, text size, dark mode), FR-01 (personal information, homeroom classes) | unit 12 + widget 10 | 22 |
 | `attendance_alert_test.dart` | FR-07 (pending-attendance alert) | unit | 9 |
@@ -77,11 +77,11 @@ and NFR-SUS-01 to NFR-SUS-04.
 | `teacher_service_test.dart` | FR-01 (FR-01-03 class teacher assignment) | unit | 24 |
 | `teacher_students_screen_test.dart` | FR-02 | widget | 5 |
 | `theme_test.dart` | NFR-SUS-01 | unit | 27 |
-| `timetable_test.dart` | FR-06 | unit 5 + widget 7 | 12 |
+| `timetable_test.dart` | FR-06 | unit 5 + widget 8 | 13 |
 | `user_profile_test.dart` | FR-01 | unit | 12 |
 | `validators_test.dart` | FR-01, FR-02 | unit | 15 |
 | `widget_test.dart` | FR-03, FR-06, FR-01 (teacher with no classes), NFR-11 | widget | 25 |
-| **Total: 58 files** | | **unit 402 + widget 562** | **964** |
+| **Total: 58 files** | | **unit 402 + widget 563** | **965** |
 
 ## Firestore rules tests (outside Flutter)
 
