@@ -12,8 +12,8 @@ import '../services/student_service.dart';
 import '../services/teacher_service.dart';
 
 /// Sample teachers, classes, students and registers, so the screens can be
-/// used before teachers submit real registers (run without
-/// `--dart-define=USE_FIRESTORE=true`).
+/// used before teachers submit real registers (run with
+/// `--dart-define=USE_FIRESTORE=false`).
 ///
 /// Today matches the home screen's sample agenda: 3 registers awaiting
 /// processing and 2 classes not yet submitted. Yesterday's registers are

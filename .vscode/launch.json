@@ -11,7 +11,10 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "toolArgs": ["--dart-define-from-file=.env"]
+      "toolArgs": [
+        "--dart-define-from-file=.env",
+        "--dart-define=USE_FIRESTORE=false"
+      ]
     },
     {
       "name": "STS Kehadiran (real Firestore data)",
@@ -30,6 +33,7 @@
       "program": "lib/main.dart",
       "toolArgs": [
         "--dart-define-from-file=.env",
+        "--dart-define=USE_FIRESTORE=false",
         "--dart-define=USE_GEMINI=false"
       ]
     }
