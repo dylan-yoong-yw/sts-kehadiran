@@ -38,12 +38,12 @@ reinstalling the app.
 
 | Configuration | Data | AI |
 | --- | --- | --- |
-| STS Kehadiran (sample data) | Real Firestore (it does not pass `USE_FIRESTORE=false`) | Real Gemini |
+| STS Kehadiran (sample data) | Sample classes (Mr. Ali) | Real Gemini |
 | STS Kehadiran (real Firestore data) | Real Firestore | Real Gemini |
-| STS Kehadiran (fake AI) | Real Firestore | Written on the device, no Gemini |
+| STS Kehadiran (fake AI) | Sample classes (Mr. Ali) | Written on the device, no Gemini |
 
-Firestore is the default. For sample classes (Mr. Ali), add
-`--dart-define=USE_FIRESTORE=false`.
+Firestore is the default: the sample data and fake AI configurations pass
+`--dart-define=USE_FIRESTORE=false` to show sample classes instead.
 
 The configurations need a `.env` file to exist; if you have no token yet,
 copy `.env.example` anyway: the placeholder is ignored, and the device makes
