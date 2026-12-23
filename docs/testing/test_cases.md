@@ -8,8 +8,8 @@ too. Each row is a real test: **Description** gives the test file and the
 exact test name the runner reports, group names included. `testWidgets`
 tests are widget tests and `test` tests are unit tests.
 
-- **Pass:** `flutter test --coverage` on `main` at `859845e`,
-  2026-12-23, Flutter 3.47.5. The whole suite passed: 964 of 964.
+- **Pass:** `flutter test --coverage` on `main` at `f93dc06`,
+  2026-12-23, Flutter 3.47.5. The whole suite passed: 965 of 965.
 - **Actual:** the result of that run (As expectedor Fail).
 - **Status:** *Pass* means the test ran in that run.
 - **Type:** *Valid* means correct input is accepted. *Invalid* means wrong
@@ -87,8 +87,8 @@ tests are widget tests and `test` tests are unit tests.
 | TC-60 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › today's mark moves when both registers are unprocessed | Valid · Unit | Both classes submitted today, unprocessed; Aisyah marked Late in 5 Bijak | Her Late mark moves to 5 Mesra; nothing else in either register changes | As expected| Pass | 2026-12-23 |
 | TC-61 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › the mark is kept when either register is processed | Boundary · Unit | Aisyah marked Absent in 5 Bijak; 5 Mesra's register is already processed | No mark moves (result `false`); both registers stay as they were, so processed records are preserved | As expected| Pass | 2026-12-23 |
 | TC-62 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › a mark the new class already has is not overwritten | Boundary · Unit | Aisyah is Absent in 5 Bijak and already Present in 5 Mesra | Neither mark is overwritten | As expected| Pass | 2026-12-23 |
-| TC-63 | FR-SUS-01, FR-03, FR-05 | Paperless Attendance Workflow | `mock_teacher_services_test` › a first submission appears on the admin's dashboard | Valid · Unit| [Insert class/date & marks submitted by teacher in sample store] | The submitted register appears on the admin's dashboard [add exact expect(...) check] | As expected | Pass | 2026-12-23 |
-| TC-64 | FR-SUS-01, FR-08 | Paperless Attendance Workflow | `mock_teacher_services_test` › the admin's Done locks a register and Undo unlocks it | Valid · Unit | [Insert register & Done → resubmit → Undo → resubmit steps from test] | Done locks the register against edits; Undo unlocks it [add exact expect(...) check] | As expected | Pass | 2026-12-23 |
+| TC-63 | FR-SUS-01, FR-03, FR-05 | Paperless Attendance Workflow | `mock_teacher_services_test` › a first submission appears on the admin's dashboard | Valid · Unit | Sample store at 2026-10-21 10:00; baseline admin agenda counts `(3, 2)` (3 awaiting processing, 2 not submitted). Sample teacher Mr. Ali (`sample-ali`) submits 5 Cerdik (`5-cerdik`) for 2026-10-21 using `_marks('5-cerdik')` (first active student Absent, all other active students Present) | Admin agenda updates to `(4, 1)` (4 awaiting processing, 1 not submitted) with progress `"7 of 8 classes submitted today"`; `watchRegistersOn(2026-10-21)` contains a register for `classId` `5-cerdik` with `teacherId` `sample-ali` and `className` `"5 Cerdik"` | As expected | Pass | 2026-12-23 |
+| TC-64 | FR-SUS-01, FR-08 | Paperless Attendance Workflow | `mock_teacher_services_test` › the admin's Done locks a register and Undo unlocks it | Valid · Unit | Register `5-bijak_2026-10-21` (5 Bijak, 2026-10-21 at 10:00). Admin (`sample-admin`) calls `markProcessed`; teacher tries to resubmit `_marks('5-bijak')` (first active student Absent, rest Present). Admin calls `markUnprocessed` (Undo); teacher resubmits `_marks('5-bijak')` | Resubmitting while processed throws `RegisterLockedException`. After Undo, resubmission succeeds; `watchRegister` returns `editedAt` `2026-10-21 10:00` and `entries` matching `_marks('5-bijak')` | As expected | Pass | 2026-12-23 |
 | TC-65 | FR-06 | Personal Timetable | `timetable_test` › EditTimetableScreen rejects an end time before or equal to the start time | Invalid · Boundary · Widget | Start 8:00 AM; set end to 7:30 AM and save; then set end to 8:00 AM and save | "The end time must be after the start time." for both; no lesson is saved | As expected | Pass | 2026-12-23 |
 
 ## AI feature (FR-AI-01 to FR-AI-03)
@@ -128,6 +128,8 @@ tests are widget tests and `test` tests are unit tests.
 | FR-AI-01 | Must | TC-AI-01, TC-AI-02, TC-AI-14, TC-AI-16 | none | TC-AI-15 | none |
 | FR-AI-02 | Must | TC-AI-03, TC-AI-07, TC-AI-09 | TC-AI-05, TC-AI-06, TC-AI-08 | TC-AI-04 | none |
 | FR-AI-03 | Must | none | TC-AI-10 | TC-AI-13 | TC-AI-11, TC-AI-12 |
+| FR-SUS-01 | ESD | TC-63, TC-64 | none | none | none |
+| FR-SUS-02 | ESD | TC-31 | none | none | none |
 
 On FR-08, a teacher trying to change the processing status is tested only
 in the Firestore rules tests ("a teacher cannot mark a register processed",

@@ -1,6 +1,6 @@
 # Test results
 
-Results of the automated tests on `main` at `859845e`
+Results of the automated tests on `main` at `f93dc06`
 ("wip: Contact Parents and Quick Actions (#76)"), run on 2026-12-23 on
 Windows 11 with Flutter 3.47.5 (stable). The individual tests are listed in
 [test_inventory.md](test_inventory.md) and the chosen test cases in
@@ -132,7 +132,6 @@ Every FR has tests. These parts of their SRS specifications do not:
 | FR-02 | "Corrupted import file": there is no student import feature in `lib/`, so there is nothing to test |
 | FR-03 | Automatic sync after reconnecting is left to Firestore offline persistence; only the "queued" result is tested |
 | FR-04 | The plain-text fallback when the OS blocks clipboard copy |
-| FR-06 | An end time earlier than the start time. The check exists in `edit_timetable_screen.dart` ("The end time must be after the start time.") but has no test. |
 | FR-07 (Should) | The real notification and vibration on the device (`local_reminder_service.dart`, 0% covered); only the schedule calculation is tested |
 | FR-08 | A teacher being refused when they change the status: tested only by the rules test "a teacher cannot mark a register processed" |
 | FR-09 | Rollback after a failure mid-transfer (the Firestore transaction is not unit-tested), the consolidated transfer summary report, and the Transfer Student screen itself (it is only opened from the Classes menu test) |

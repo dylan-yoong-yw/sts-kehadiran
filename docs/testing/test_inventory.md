@@ -6,9 +6,9 @@ level and how many tests it holds. Requirement IDs come from the SRS
 FR-AI-03, NFR-01 to NFR-11, NFR-AI-01 to NFR-AI-05, FR-SUS-01 and FR-SUS-02,
 and NFR-SUS-01 to NFR-SUS-04.
 
-- **Run:** `flutter test --coverage` on `main` at `859845e`, 2026-12-23,
+- **Run:** `flutter test --coverage` on `main` at `f93dc06`, 2026-12-23,
   Flutter 3.47.5 (stable), Windows 11.
-- **Result:** 964 tests, 964 passed, 0 failed, 0 skipped.
+- **Result:** 965 tests, 965 passed, 0 failed, 0 skipped.
 - **Counting:** the number of tests is what the test runner reports. A test
   written inside a loop counts once per case: for example, the layout tests
   run once for each phone size and text size, and the service tests run once
