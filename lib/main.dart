@@ -35,10 +35,10 @@ import 'data/mock_schedule.dart';
 import 'services/timetable_service.dart';
 
 /// Whether classes, students and attendance registers come from Firestore.
-/// Off by default, showing sample data ([MockAttendance]) until teachers
-/// submit real registers; turn on with `--dart-define=USE_FIRESTORE=true`.
-/// With sample data the teacher screens act as the sample teacher Mr. Ali.
-const useFirestore = bool.fromEnvironment('USE_FIRESTORE');
+/// On by default; `--dart-define=USE_FIRESTORE=false` shows sample data
+/// ([MockAttendance]) instead, where the teacher screens act as the sample
+/// teacher Mr. Ali.
+const useFirestore = bool.fromEnvironment('USE_FIRESTORE', defaultValue: true);
 
 /// Whether AI summaries come from Gemini through Firebase AI Logic
 /// (FR-AI-01). On by default; `--dart-define=USE_GEMINI=false` uses the

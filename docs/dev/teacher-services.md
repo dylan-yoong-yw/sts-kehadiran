@@ -13,7 +13,7 @@ list FR-04) read and write data. Fields are in [data-model.md](../data-model.md)
 | `StudentService` | `watchStudents`, `addStudent`, `updateStudent`, `archiveStudent`, `restoreStudent` |
 | `RegisterService` | `watchRegister`, `watchRegisters`, `submitRegister` |
 
-Without `--dart-define=USE_FIRESTORE=true` they use sample data and act as
+With `--dart-define=USE_FIRESTORE=false` they use sample data and act as
 the sample teacher **Mr. Ali** (5 Bijak, 4 Cerdik, 5 Cerdik), whoever signed
 in. They share the admin's sample data, so a sample submission shows on the
 admin dashboard. List classes with `watchMyClasses()`, not
