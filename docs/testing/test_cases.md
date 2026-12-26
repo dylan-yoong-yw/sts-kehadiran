@@ -10,8 +10,9 @@ tests are widget tests and `test` tests are unit tests.
 
 - **Pass:** `flutter test --coverage` on `main` at `f93dc06`,
   2026-12-23, Flutter 3.47.5. The whole suite passed: 965 of 965.
-  TC-58 to TC-62 were rewritten for transfers after school hours and run
-  on branch `fix/fr09-after-school-transfer`, 2026-12-26: 1000 of 1000.
+  TC-34 and TC-58 to TC-62 were rewritten for transfers after school hours
+  and run on branch `fix/fr09-after-school-transfer`, 2026-12-26: 1009 of
+  1009. See also [Known issues](#known-issues).
 - **Actual:** the result of that run (As expectedor Fail).
 - **Status:** *Pass* means the test ran in that run.
 - **Type:** *Valid* means correct input is accepted. *Invalid* means wrong
@@ -21,7 +22,8 @@ tests are widget tests and `test` tests are unit tests.
 - **"Firestore" in a test name:** the test runs against
   `fake_cloud_firestore`, not a live project. The real security rules are
   tested separately in `tools/rules-test` (75 tests, see
-  [test_inventory.md](test_inventory.md)).
+  [test_inventory.md](test_inventory.md); 76 on the branch above, all
+  passed).
 
 ## Functional requirements (FR-01 to FR-09)
 
@@ -60,7 +62,7 @@ tests are widget tests and `test` tests are unit tests.
 | TC-31 | FR-04, FR-SUS-02 | Absent Students & Emergency Contacts | `attendance_screen_test` › submitted absent students and guardian contact shows only absent and late students with contact details | Valid · Widget | Ivy Tiong Absent (guardian Lee Tiong, `+60123456789`), Muhammad Hafiz Late, the others Present; submit; open Ivy and tap the phone number | Both are listed with "guardian · phone", and Present students are not; the phone `+60123456789` is copied to the clipboard and "Emergency phone copied." shows | As expected| Pass | 2026-12-23 |
 | TC-32 | FR-04 | Absent Students & Emergency Contacts | `attendance_screen_test` › submitted absent students and guardian contact shows All present for a submitted all-present register | Boundary · Widget | A submitted register with all 4 students Present | "All present" (SRS AC1) | As expected| Pass | 2026-12-23 |
 | TC-33 | FR-04 | Absent Students & Emergency Contacts | `absent_student_test` › empty when everyone is present | Boundary · Unit | A register with only Present marks | The absent list is empty | As expected| Pass | 2026-12-23 |
-| TC-34 | FR-04 | Absent Students & Emergency Contacts | `absent_student_test` › students not found come last as "Unknown student" | Invalid · Unit | The register marks the ID `gone`, which is not on the roster, as Absent | Listed last as "Unknown student", with no student record and a blank phone | As expected| Pass | 2026-12-23 |
+| TC-34 | FR-04 | Absent Students & Emergency Contacts | `absent_student_test` › students not found come last as "Transferred student" | Invalid · Unit | The register marks the ID `gone`, which is not on the roster, as Absent | Listed last as "Transferred student", with no student record and a blank phone | As expected | Pass | 2026-12-26 |
 | TC-35 | FR-04 | Absent Students & Emergency Contacts | `student_details_screen_test` › says "Not recorded" for a blank guardian name or phone | Invalid · Widget | Student Bella Tiong, guardian name `'  '`, no phone | "Guardian: Not recorded" and "Phone: Not recorded" | As expected| Pass | 2026-12-23 |
 | TC-36 | FR-05 | Admin Attendance Dashboard | `submissions_screen_test` › lists assigned classes with no register | Valid · Widget | Today: 5 Setia has a teacher but no register; 1 Amanah has no teacher | 5 Setia is under "Not yet submitted (1)" as "Not submitted"; 1 Amanah is not expected (SRS AC1) | As expected| Pass | 2026-12-23 |
 | TC-37 | FR-05 | Admin Attendance Dashboard | `submissions_screen_test` › a new register appears as it arrives | Valid · Widget | With the screen open, a 5 Setia register arrives at 7:40 | Updates live: "Submitted (4)", "Not yet submitted (0)" and "Every class has submitted." | As expected| Pass | 2026-12-23 |
@@ -138,3 +140,16 @@ in the Firestore rules tests ("a teacher cannot mark a register processed",
 in the `attendance` suite of `tools/rules-test`). On FR-05, the invalid
 case is the date picker refusing a future date, recorded as the boundary
 case TC-38.
+
+## Known issues
+
+Found while testing transfers after school hours (FR-09) and left as they
+are for now. No test case covers them.
+
+- **Older registers of the new class:** after a transfer, if the new class's
+  teacher submits or edits a register for a day before the transfer, the app
+  asks them to mark the transferred student for that day too. The student can
+  then have a mark in both classes' registers for the same day.
+- **The time limit is only in the app:** the app checks 2:30 PM by the
+  device's clock, and `firestore.rules` does not enforce it. A device with
+  the wrong time could transfer a student during school hours.

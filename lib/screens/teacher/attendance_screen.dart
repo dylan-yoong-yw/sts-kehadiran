@@ -45,6 +45,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   String? _selectedClassId;
   late DateTime _selectedDate;
 
+  /// The class's students. Includes archived ones, who are not listed but
+  /// may be named as absent in a register from before they left.
   List<Student>? _students;
   Object? _studentsError;
 
@@ -124,7 +126,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     _studentsSub = context
         .read<StudentService>()
-        .watchStudents(classId)
+        .watchStudents(classId, includeArchived: true)
         .listen(
           (students) {
             if (!mounted) return;
@@ -487,10 +489,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 const SizedBox(height: AppSpacing.section),
                 _AbsentStudentsSection(
                   students: [
-                    for (final student in absentStudents(
-                      register,
-                      activeStudents,
-                    ))
+                    for (final student in absentStudents(register, _students!))
                       if (student.mark == AttendanceStatus.absent ||
                           student.mark == AttendanceStatus.late)
                         student,

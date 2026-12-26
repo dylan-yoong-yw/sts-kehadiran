@@ -5,6 +5,10 @@ import '../models/school_class.dart';
 import '../models/student.dart';
 import 'live_store.dart';
 
+/// A student and the name of the class they are in now; null when that
+/// class cannot be found.
+typedef PlacedStudent = ({Student student, String? className});
+
 /// Reads classes and their students (`classes`, `students`; see
 /// docs/data-model.md). Screens depend on this interface so tests and the
 /// in-app sample can stand in for Firestore.
@@ -15,6 +19,12 @@ abstract class ClassService {
   /// The students in class [classId], active and archived, by name; emits
   /// again whenever one changes.
   Stream<List<Student>> watchStudents(String classId);
+
+  /// The students with [ids], active or archived, and their classes; an ID
+  /// with no student, or one that cannot be read, is left out. Looks among
+  /// every class's students, so it is for admins, e.g. to name a student in
+  /// a register who has since been transferred to another class (FR-09).
+  Future<List<PlacedStudent>> findStudents(Set<String> ids);
 
   /// How many active students each class has, by class ID (classes with
   /// none are left out); emits again whenever a student changes. Reads
@@ -68,6 +78,42 @@ class FirestoreClassService implements ClassService {
       .snapshots()
       .map((query) => sortStudents(_students(query)));
 
+  @override
+  Future<List<PlacedStudent>> findStudents(Set<String> ids) async {
+    final students = [
+      for (final MapEntry(:key, :value) in (await _get(
+        'students',
+        ids,
+      )).entries)
+        ?_student(key, value),
+    ];
+    final classes = await _get('classes', {
+      for (final s in students) s.classId,
+    });
+    return [
+      for (final s in students)
+        (
+          student: s,
+          className: switch (classes[s.classId]) {
+            null => null,
+            final data => SchoolClass.fromMap(s.classId, data).name,
+          },
+        ),
+    ];
+  }
+
+  /// The documents of [collection] with [ids], by ID, without those that do
+  /// not exist.
+  Future<Map<String, Map<String, dynamic>>> _get(
+    String collection,
+    Set<String> ids,
+  ) async {
+    final docs = await Future.wait([
+      for (final id in ids) _db.collection(collection).doc(id).get(),
+    ]);
+    return {for (final doc in docs) doc.id: ?doc.data()};
+  }
+
   // One listener on every student rather than one per class: the same
   // reads, and the counts arrive together.
   @override
@@ -77,17 +123,19 @@ class FirestoreClassService implements ClassService {
       .map((query) => countActiveStudents(_students(query)));
 
   /// The students in [query], skipping documents that cannot be read.
-  static List<Student> _students(QuerySnapshot<Map<String, dynamic>> query) {
-    final students = <Student>[];
-    for (final doc in query.docs) {
-      try {
-        students.add(Student.fromMap(doc.id, doc.data()));
-      } on FormatException catch (error) {
-        // Shown as "Unknown student" in a register instead.
-        debugPrint('Skipping student: ${error.message}');
-      }
+  static List<Student> _students(QuerySnapshot<Map<String, dynamic>> query) => [
+    for (final doc in query.docs) ?_student(doc.id, doc.data()),
+  ];
+
+  /// The student at `students/{id}`; null when the document cannot be read.
+  static Student? _student(String id, Map<String, dynamic> data) {
+    try {
+      return Student.fromMap(id, data);
+    } on FormatException catch (error) {
+      // Shown as "Unknown student" in a register instead.
+      debugPrint('Skipping student: ${error.message}');
+      return null;
     }
-    return students;
   }
 }
 
@@ -141,6 +189,13 @@ class InMemoryClassService with LiveStore implements ClassService {
   Stream<List<Student>> watchStudents(String classId) => live(
     () => sortStudents(_students.values.where((s) => s.classId == classId)),
   );
+
+  @override
+  Future<List<PlacedStudent>> findStudents(Set<String> ids) async => [
+    for (final id in ids)
+      if (_students[id] case final student?)
+        (student: student, className: _classes[student.classId]?.name),
+  ];
 
   @override
   Stream<Map<String, int>> watchActiveStudentCounts() =>

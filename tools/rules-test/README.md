@@ -67,7 +67,7 @@ must refuse; each `assertSucceeds` case one they must allow.
   `classId`; no deletes.
 - **admin: transfer (FR-09)**: only an admin moves a student, changing
   only `classId` (to a class that exists), `updatedAt` and `updatedBy`;
-  teachers cannot, even between their own classes. Today's mark moves
-  with the student in the same transaction, unchanged, only between
-  unprocessed registers, and only the transferred student's; an admin
-  still cannot change marks otherwise.
+  teachers cannot, even between their own classes. Marks stay in the old
+  class's registers: an admin cannot move or change one, with a transfer
+  or without. The old class's teacher can still resubmit with the
+  transferred student's mark kept.

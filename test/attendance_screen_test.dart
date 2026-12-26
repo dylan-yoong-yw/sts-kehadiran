@@ -464,6 +464,44 @@ void main() {
       );
     });
 
+    testWidgets('a student since transferred shows as "Transferred student", '
+        'and an archived one by name', (tester) async {
+      setScreen(tester, const Size(412, 915));
+      final today = _today();
+      final register = AttendanceRegister(
+        classId: '5-bijak',
+        className: '5 Bijak',
+        date: today,
+        teacherId: _teacherUid,
+        entries: const {
+          's1': AttendanceStatus.present,
+          's2': AttendanceStatus.present,
+          's3': AttendanceStatus.present,
+          's4': AttendanceStatus.present,
+          // Archived since, and still in the class's records.
+          's5': AttendanceStatus.absent,
+          // Now in 5 Cerdik.
+          'c1': AttendanceStatus.absent,
+        },
+        submittedAt: today,
+      );
+      await _pump(tester, _services(registers: [register]));
+      await tester.scrollUntilVisible(
+        find.text('Transferred student'),
+        100,
+        scrollable: find.descendant(
+          of: _scrollView,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text('Transferred student'), findsOneWidget);
+      expect(find.text('Archived Student'), findsOneWidget);
+      expect(find.text('Unknown student'), findsNothing);
+      // Neither is on the list to mark.
+      expect(_row('s5'), findsNothing);
+      expect(_row('c1'), findsNothing);
+    });
+
     testWidgets('shows All present for a submitted all-present register', (
       tester,
     ) async {

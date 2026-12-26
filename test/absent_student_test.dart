@@ -69,7 +69,7 @@ void main() {
     expect(first.guardianPhone, '+60120000002');
   });
 
-  test('students not found come last as "Unknown student"', () {
+  test('students not found come last as "Transferred student"', () {
     final list = absentStudents(
       _register(const {
         'gone': AttendanceStatus.absent,
@@ -77,7 +77,7 @@ void main() {
       }),
       _students,
     );
-    expect(list.map((a) => a.name), ['zara Sofea', 'Unknown student']);
+    expect(list.map((a) => a.name), ['zara Sofea', 'Transferred student']);
     expect(list.last.student, isNull);
     expect(list.last.guardianPhone, '');
   });

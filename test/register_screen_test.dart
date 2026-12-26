@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/models/attendance_status.dart';
+import 'package:sts_kehadiran/models/student.dart';
 import 'package:sts_kehadiran/screens/admin/register_screen.dart';
 import 'package:sts_kehadiran/widgets/attendance_widgets.dart';
 
@@ -162,7 +163,103 @@ void main() {
         entries: const {'gone': AttendanceStatus.absent},
       ),
     );
+    await tester.pumpAndSettle();
     expect(find.text('Unknown student'), findsOneWidget);
+  });
+
+  group('transferred students (FR-09)', () {
+    /// Tan Mei Ling, absent in 5 Bijak's register, now in [classId].
+    Student meiLingIn(String classId) =>
+        Student(id: 's2', name: 'Tan Mei Ling', classId: classId);
+
+    testWidgets('are named, with their new class', (tester) async {
+      final classes = fakeClasses()..putStudent(meiLingIn('5-mesra'));
+      await _pump(tester, classes: classes);
+      await tester.pumpAndSettle();
+      expect(find.text('Absent students (1)'), findsOneWidget);
+      expect(
+        find.text('Tan Mei Ling (transferred to 5 Mesra)'),
+        findsOneWidget,
+      );
+      expect(find.text('Unknown student'), findsNothing);
+
+      // Everyone else is listed as before.
+      await _chooseFilter(tester, 'All');
+      expect(_listedNames(tester), [
+        'Alvin Jong',
+        'Ivy Tiong',
+        'Muhammad Hafiz bin Abdullah',
+        'Rachel Chai',
+      ]);
+    });
+
+    testWidgets('a transfer made while the screen is open shows', (
+      tester,
+    ) async {
+      final classes = fakeClasses();
+      await _pump(tester, classes: classes);
+      expect(find.text('Tan Mei Ling'), findsOneWidget);
+
+      classes.putStudent(meiLingIn('5-mesra'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Tan Mei Ling (transferred to 5 Mesra)'),
+        findsOneWidget,
+      );
+
+      // And back again.
+      classes.putStudent(meiLingIn('5-bijak'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tan Mei Ling'), findsOneWidget);
+    });
+
+    testWidgets('a class that cannot be found is left out', (tester) async {
+      final classes = fakeClasses()..putStudent(meiLingIn('no-such-class'));
+      await _pump(tester, classes: classes);
+      await tester.pumpAndSettle();
+      expect(find.text('Tan Mei Ling (transferred)'), findsOneWidget);
+    });
+
+    testWidgets('the other names do not wait for the lookup, or need it', (
+      tester,
+    ) async {
+      final classes = fakeClasses()
+        ..putStudent(meiLingIn('5-mesra'))
+        ..findGate = Completer()
+        ..findError = 'offline';
+      await _pump(tester, classes: classes);
+      expect(find.text('Loading name…'), findsOneWidget);
+      await _chooseFilter(tester, 'All');
+      expect(find.text('Alvin Jong'), findsOneWidget);
+
+      classes.findGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Unknown student'), findsOneWidget);
+      expect(find.text('Alvin Jong'), findsOneWidget);
+    });
+
+    testWidgets('a long name fits at 360x640 with text x2', (tester) async {
+      setScreen(tester, const Size(360, 640), textScale: 2);
+      final classes = fakeClasses()
+        ..putStudent(
+          const Student(
+            id: 's2',
+            name: 'Muhammad Hafizuddin bin Abdul Rahman',
+            classId: '5-mesra',
+          ),
+        );
+      await _pump(tester, classes: classes);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.textContaining('(transferred to 5 Mesra)'),
+        100,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('register-scroll')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('shows loading and error states for the names', (tester) async {
