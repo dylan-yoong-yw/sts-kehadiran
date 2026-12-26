@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
+import '../../../core/transfer_hours.dart';
 import '../../../models/school_class.dart';
 import '../../../models/student.dart';
-import '../../../services/attendance_service.dart';
 import '../../../services/class_service.dart';
 import '../../../services/record_write_service.dart';
 import '../../../widgets/attendance_widgets.dart';
@@ -15,18 +15,23 @@ import '../../../widgets/gradient_button.dart';
 import '../../../widgets/search_picker.dart';
 import '../../../widgets/section_app_bar.dart';
 
-/// Transfers a student and (optionally) today's unprocessed attendance mark
-/// from one class to another (FR-09), following the Teacher Assignment form
-/// pattern.
+/// Transfers a student from one class to another (FR-09), following the
+/// Teacher Assignment form pattern. Only outside school hours
+/// ([isTransferAllowedAt]); marks already taken stay in the old class's
+/// registers.
 class TransferStudentScreen extends StatefulWidget {
   const TransferStudentScreen({
     super.key,
     this.initialClassId,
     this.initialStudentId,
+    this.now = DateTime.now,
   });
 
   final String? initialClassId;
   final String? initialStudentId;
+
+  /// Clock for the school hours check; overridable in tests.
+  final DateTime Function() now;
 
   /// Opens the screen on [navigator].
   static Future<void> open(
@@ -60,7 +65,11 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
   List<Student>? _students;
   Object? _studentsError;
 
-  bool _moveTodayAttendance = true;
+  /// Whether transfers are allowed now; kept up to date by [_clock], so the
+  /// button turns on (or off) while the screen is open.
+  late bool _allowedNow;
+  Timer? _clock;
+
   bool _saving = false;
   String? _error;
 
@@ -69,12 +78,18 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
     super.initState();
     _fromClassId = widget.initialClassId;
     _studentId = widget.initialStudentId;
+    _allowedNow = isTransferAllowedAt(widget.now());
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+      final allowed = isTransferAllowedAt(widget.now());
+      if (allowed != _allowedNow) setState(() => _allowedNow = allowed);
+    });
     _watchClasses();
     if (_fromClassId != null) _watchStudents(_fromClassId!);
   }
 
   @override
   void dispose() {
+    _clock?.cancel();
     _classesSub?.cancel();
     _studentsSub?.cancel();
     super.dispose();
@@ -141,6 +156,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
 
   bool get _canTransfer =>
       !_saving &&
+      _allowedNow &&
       _classById(_fromClassId) != null &&
       _student != null &&
       _classById(_toClassId) != null &&
@@ -246,34 +262,33 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
     final isDifferentYear =
         fromYear != null && toYear != null && fromYear != toYear;
 
-    if (isDifferentYear) {
-      final proceed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Transfer student to this class?'),
-          content: Text(
-            'Transfer ${student.name} from ${fromClass.name} to ${toClass.name}?'
-            '${_moveTodayAttendance ? '\n\nIf both classes’ registers for today are submitted and not processed yet, their mark will move with them.' : ''}',
-          ),
-          actions: [
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: AppColors.onBlue,
-              ),
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.blue),
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Transfer'),
-            ),
-          ],
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Transfer student to this class?'),
+        content: Text(
+          'Transfer ${student.name} from ${fromClass.name} to ${toClass.name}?',
         ),
-      );
-      if (proceed != true || !mounted) return;
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onBlue,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.blue),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Transfer'),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !mounted) return;
 
+    if (isDifferentYear) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -306,13 +321,11 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
       _error = null;
     });
     try {
-      final movedEntry = await RecordWriteService.transferStudent(
+      await RecordWriteService.transferStudent(
         classService: context.read<ClassService>(),
-        attendanceService: context.read<AttendanceService>(),
         student: student,
         toClass: toClass,
-        moveTodayAttendance: _moveTodayAttendance,
-        date: DateTime.now(),
+        now: widget.now(),
       );
 
       if (!mounted) return;
@@ -323,11 +336,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            movedEntry
-                ? '${student.name} and today’s mark transferred to ${toClass.name}.'
-                : '${student.name} transferred to ${toClass.name}.',
-          ),
+          content: Text('${student.name} transferred to ${toClass.name}.'),
         ),
       );
     } on StateError catch (error) {
@@ -424,24 +433,6 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
                 value: toClass?.name,
                 onTap: _saving ? null : _pickToClass,
               ),
-              gap,
-              Card(
-                child: SwitchListTile.adaptive(
-                  key: const Key('transfer-move-today'),
-                  value: _moveTodayAttendance,
-                  onChanged: _saving
-                      ? null
-                      : (v) => setState(() => _moveTodayAttendance = v),
-                  title: Text(
-                    'Move today’s attendance mark',
-                    style: text.titleSmall?.copyWith(color: AppColors.navy),
-                  ),
-                  subtitle: Text(
-                    'Applies if both classes have submitted today’s register and neither is processed yet; otherwise the mark stays in the original class. Past processed registers stay archived in the original class.',
-                    style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
-                  ),
-                ),
-              ),
               if (note != null) ...[
                 gap,
                 EmptyMessage(
@@ -472,14 +463,19 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
               Row(
                 children: [
                   Icon(
-                    Icons.history_edu_rounded,
+                    _allowedNow
+                        ? Icons.history_edu_rounded
+                        : Icons.schedule_rounded,
                     size: 20,
                     color: AppColors.navyMuted,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Historical processed registers remain preserved under the original class.',
+                      _allowedNow
+                          ? 'Attendance already taken, including today’s, stays in the original class’s registers.'
+                          : transferHoursMessage,
+                      key: const Key('transfer-footer-note'),
                       style: text.bodySmall?.copyWith(
                         color: AppColors.navyMuted,
                       ),

@@ -34,13 +34,31 @@ Map<String, Object?> newRegisterFields({
   'editedAt': null,
 };
 
-/// The fields a resubmission changes on a register that is still
-/// "submitted" (FR-03 edit rule). Firestore rules allow only these.
+/// The marks to save when [entries], checked by [checkSubmission], replace
+/// those of [existing]. Students who have left the class since (transferred,
+/// FR-09, or archived) are not on the teacher's list, so [entries] lacks
+/// them; their marks in [existing] are kept rather than dropped.
+Map<String, AttendanceStatus> resubmittedEntries({
+  required AttendanceRegister existing,
+  required Map<String, AttendanceStatus> entries,
+}) => {...existing.entries, ...entries};
+
+/// The fields a resubmission of [entries] changes on [existing], a register
+/// that is still "submitted" (FR-03 edit rule). Firestore rules allow only
+/// these. Firestore replaces the whole `entries` map, so it must hold every
+/// mark to keep ([resubmittedEntries]).
 Map<String, Object> resubmitFields({
+  required AttendanceRegister existing,
   required Map<String, AttendanceStatus> entries,
   required Object at,
 }) => {
-  'entries': {for (final e in entries.entries) e.key: e.value.name},
+  'entries': {
+    for (final e in resubmittedEntries(
+      existing: existing,
+      entries: entries,
+    ).entries)
+      e.key: e.value.name,
+  },
   'submittedAt': at,
   'editedAt': at,
 };
@@ -54,7 +72,9 @@ Map<String, Object> resubmitFields({
 ///   both taken as calendar days on this device;
 /// - [RegisterLockedException]: [existing] has been processed by the office;
 /// - [RegisterValidationException]: an active student of [students] has no
-///   mark, or a marked student is not in the class.
+///   mark, or a marked student is not in the class. A student [existing]
+///   already has a mark for is accepted: they were in the class that day,
+///   even if transferred since (FR-09).
 void checkSubmission({
   required String classId,
   required SchoolClass? schoolClass,
@@ -83,7 +103,7 @@ void checkSubmission({
     for (final s in inClass)
       if (s.status == StudentStatus.active && !entries.containsKey(s.id)) s.id,
   };
-  final known = {for (final s in inClass) s.id};
+  final known = {for (final s in inClass) s.id, ...?existing?.entries.keys};
   final unknown = {
     for (final id in entries.keys)
       if (!known.contains(id)) id,
@@ -128,7 +148,8 @@ abstract class RegisterService {
   );
 
   /// Submits [classId]'s register for the day of [date], or replaces the
-  /// marks of one already submitted (setting `editedAt`).
+  /// marks of one already submitted (setting `editedAt`). Marks already in
+  /// it for students who have left the class since are kept.
   ///
   /// [entries] must mark every active student of the class, and only
   /// students of the class. Throws a [TeacherDataException] (see
@@ -307,7 +328,9 @@ class FirestoreRegisterService implements RegisterService {
               at: at,
             ),
           )
-        : ref.update(resubmitFields(entries: entries, at: at));
+        : ref.update(
+            resubmitFields(existing: existing, entries: entries, at: at),
+          );
     return sendOrQueue(write, wait: sendWait);
   }
 }
@@ -373,7 +396,10 @@ class InMemoryRegisterService implements RegisterService {
       existing: existing,
     );
     attendance.put(
-      existing?.resubmitted(entries: entries, at: now) ??
+      existing?.resubmitted(
+            entries: resubmittedEntries(existing: existing, entries: entries),
+            at: now,
+          ) ??
           AttendanceRegister(
             classId: classId,
             className: schoolClass!.name,

@@ -305,6 +305,47 @@ void main() {
     });
   });
 
+  testWidgets("updating a register keeps a transferred student's mark", (
+    tester,
+  ) async {
+    setScreen(tester, const Size(412, 915));
+    final today = _today();
+    // c1 was marked in 5 Bijak this morning, then moved to 5 Cerdik.
+    final register = AttendanceRegister(
+      classId: '5-bijak',
+      className: '5 Bijak',
+      date: today,
+      teacherId: _teacherUid,
+      entries: const {
+        's1': AttendanceStatus.present,
+        's2': AttendanceStatus.present,
+        's3': AttendanceStatus.present,
+        's4': AttendanceStatus.present,
+        'c1': AttendanceStatus.late,
+      },
+      submittedAt: today,
+    );
+    final s = await _pump(tester, _services(registers: [register]));
+    bool canUpdate() => tester.widget<FilledButton>(_submitButton).enabled;
+
+    // Nothing to update until the teacher changes a mark.
+    expect(_row('c1'), findsNothing);
+    expect(canUpdate(), isFalse);
+
+    await _tapRow(tester, 's1'); // Present -> Absent
+    expect(canUpdate(), isTrue);
+    await tester.tap(_submitButton);
+    await tester.pumpAndSettle();
+
+    expect(s.attendance[register.id]!.entries, {
+      's1': AttendanceStatus.absent,
+      's2': AttendanceStatus.present,
+      's3': AttendanceStatus.present,
+      's4': AttendanceStatus.present,
+      'c1': AttendanceStatus.late,
+    });
+  });
+
   group('locked register', () {
     testWidgets('processed register locks rows and disables Update', (
       tester,

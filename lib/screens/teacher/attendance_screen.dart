@@ -163,14 +163,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (s.status == StudentStatus.active) s,
   ];
 
-  void _seedDraftMarks() {
-    if (_students == null) return;
+  /// The submitted marks of the students listed here. The register may also
+  /// hold marks of students who have left the class since; submitting again
+  /// keeps those ([RegisterService.submitRegister]).
+  Map<String, AttendanceStatus> get _submittedMarks {
     final activeIds = {for (final s in _activeStudents) s.id};
     final existing = _register?.entries ?? const <String, AttendanceStatus>{};
-    _draftMarks = {
+    return {
       for (final entry in existing.entries)
         if (activeIds.contains(entry.key)) entry.key: entry.value,
     };
+  }
+
+  void _seedDraftMarks() {
+    if (_students == null) return;
+    _draftMarks = _submittedMarks;
     _missingStudentIds = {};
   }
 
@@ -387,7 +394,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       (s) => !_draftMarks.containsKey(s.id),
     );
     final unchangedExisting =
-        register != null && mapEquals(_draftMarks, register.entries);
+        register != null && mapEquals(_draftMarks, _submittedMarks);
     final canSubmit =
         editable && !unchangedExisting && activeStudents.isNotEmpty;
 

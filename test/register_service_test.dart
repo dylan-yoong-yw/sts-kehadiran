@@ -61,6 +61,9 @@ abstract class _World {
   Future<void> markProcessed(String id);
   Future<void> markUnprocessed(String id);
 
+  /// An admin's transfer of a student to [classId] (FR-09).
+  Future<void> transfer(String studentId, String classId);
+
   /// A register stored directly, as if submitted earlier.
   Future<void> seedRegister(AttendanceRegister register);
 }
@@ -92,6 +95,14 @@ class _InMemoryWorld implements _World {
 
   @override
   Future<void> markUnprocessed(String id) => attendance.markUnprocessed(id);
+
+  @override
+  Future<void> transfer(String studentId, String classId) async {
+    final student = classes.student(studentId)!;
+    classes.putStudent(
+      Student(id: student.id, name: student.name, classId: classId),
+    );
+  }
 
   @override
   Future<void> seedRegister(AttendanceRegister register) async =>
@@ -143,6 +154,10 @@ class _FirestoreWorld implements _World {
       FirestoreAttendanceService(firestore: db).markUnprocessed(id);
 
   @override
+  Future<void> transfer(String studentId, String classId) =>
+      db.collection('students').doc(studentId).update({'classId': classId});
+
+  @override
   Future<void> seedRegister(AttendanceRegister register) =>
       db.collection('attendance').doc(register.id).set(register.toMap());
 }
@@ -184,10 +199,33 @@ void main() {
     });
 
     test('a resubmission changes only entries, submittedAt and editedAt', () {
-      expect(resubmitFields(entries: const {'b1': _a}, at: 'SERVER_TIME'), {
-        'entries': {'b1': 'absent'},
-        'submittedAt': 'SERVER_TIME',
-        'editedAt': 'SERVER_TIME',
+      expect(
+        resubmitFields(
+          existing: _seeded('5-bijak', _day),
+          entries: const {'b1': _a},
+          at: 'SERVER_TIME',
+        ),
+        {
+          'entries': {'b1': 'absent'},
+          'submittedAt': 'SERVER_TIME',
+          'editedAt': 'SERVER_TIME',
+        },
+      );
+    });
+
+    // Checked on the fields themselves: Firestore replaces the whole entries
+    // map, but fake_cloud_firestore merges it, which would hide a lost mark.
+    test("a resubmission writes a transferred student's mark again", () {
+      final fields = resubmitFields(
+        // b1 is marked present, then transferred.
+        existing: _seeded('5-bijak', _day),
+        entries: const {'b2': _a, 'b3': _l},
+        at: 'SERVER_TIME',
+      );
+      expect(fields['entries'], {
+        'b1': 'present',
+        'b2': 'absent',
+        'b3': 'late',
       });
     });
   });
@@ -307,6 +345,38 @@ void main() {
         // ... and allowed, e.g. in a register from before they left.
         await ali.submitRegister('5-bijak', _day, {..._marks, 'b4': _a});
         expect((await world.stored('5-bijak', _day))!.entries['b4'], _a);
+      });
+
+      test("resubmitting keeps a transferred student's mark", () async {
+        await ali.submitRegister('5-bijak', _day, _marks);
+        await world.transfer('b2', '5-mesra');
+        // Bella is no longer on the teacher's list, so has no mark here.
+        await ali.submitRegister('5-bijak', _day, const {'b1': _l, 'b3': _p});
+
+        final register = (await world.stored('5-bijak', _day))!;
+        expect(register.entries, {'b1': _l, 'b2': _a, 'b3': _p});
+        expect(register.editedAt, isNotNull);
+      });
+
+      test("resubmitting keeps an archived student's mark", () async {
+        await ali.submitRegister('5-bijak', _day, {..._marks, 'b4': _a});
+        await ali.submitRegister('5-bijak', _day, _marks);
+        expect((await world.stored('5-bijak', _day))!.entries['b4'], _a);
+      });
+
+      test('resubmitting still refuses students never in the class', () async {
+        await ali.submitRegister('5-bijak', _day, _marks);
+        await expectLater(
+          ali.submitRegister('5-bijak', _day, {..._marks, 'm1': _p}),
+          throwsA(
+            isA<RegisterValidationException>().having(
+              (e) => e.unknownStudentIds,
+              'unknown',
+              {'m1'},
+            ),
+          ),
+        );
+        expect((await world.stored('5-bijak', _day))!.entries, _marks);
       });
 
       test('students of another class cannot be marked', () async {

@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sts_kehadiran/core/transfer_hours.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
 import 'package:sts_kehadiran/models/attendance_status.dart';
 import 'package:sts_kehadiran/models/school_class.dart';
@@ -7,126 +10,182 @@ import 'package:sts_kehadiran/services/attendance_service.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/record_write_service.dart';
 
-// RecordWriteService.transferStudent (FR-09) over the in-memory services.
-// The Firestore writes it makes are checked against firestore.rules in
-// tools/rules-test.
-void main() {
-  final day = DateTime(2026, 10, 20);
-  const bijak = SchoolClass(id: '5-bijak', name: '5 Bijak', teacherId: 'ali');
-  const mesra = SchoolClass(id: '5-mesra', name: '5 Mesra', teacherId: 'tan');
-  const aisyah = Student(id: 'b1', name: 'Aisyah', classId: '5-bijak');
+const _classes = [
+  SchoolClass(id: '5-bijak', name: '5 Bijak', teacherId: 'ali'),
+  SchoolClass(id: '5-mesra', name: '5 Mesra', teacherId: 'tan'),
+];
+const _bijak = '5-bijak';
+const _mesra = '5-mesra';
+const _aisyah = Student(id: 'b1', name: 'Aisyah', classId: _bijak);
 
-  late InMemoryClassService classes;
-  late InMemoryAttendanceService attendance;
+/// The instant it is this time in Malaysia (UTC+8) in October 2026,
+/// whatever the time zone of the computer running the test.
+DateTime _malaysia(int day, int hour, [int minute = 0]) =>
+    DateTime.utc(2026, 10, day, hour - 8, minute);
 
-  setUp(() {
-    classes = InMemoryClassService(
-      classes: const [bijak, mesra],
-      students: const [aisyah],
-    );
-    attendance = InMemoryAttendanceService();
-  });
+final _afterSchool = _malaysia(20, 15);
 
-  AttendanceRegister register(
-    String classId,
-    Map<String, AttendanceStatus> entries, {
-    RegisterStatus status = RegisterStatus.submitted,
-  }) => AttendanceRegister(
-    classId: classId,
-    className: classId,
-    date: day,
-    entries: entries,
-    status: status,
-    editedAt: DateTime(2026, 10, 20, 8),
-  );
+/// The register of [classId] for Tuesday 20 October 2026.
+AttendanceRegister _register(
+  String classId, {
+  Map<String, AttendanceStatus> entries = const {},
+}) => AttendanceRegister(
+  classId: classId,
+  className: classId,
+  date: DateTime(2026, 10, 20),
+  entries: entries,
+  submittedAt: DateTime(2026, 10, 20, 7, 30),
+);
 
-  AttendanceRegister? today(String classId) =>
-      attendance[AttendanceRegister.idFor(classId, day)];
+/// The same scenarios run against each implementation.
+abstract class _World {
+  ClassService get classService;
+  FirebaseFirestore? get firestore => null;
 
-  Future<bool> transfer({bool moveToday = true}) =>
+  Future<Student> aisyah();
+  Future<void> putRegister(AttendanceRegister register);
+  Future<AttendanceRegister?> register(String classId);
+
+  Future<void> transfer({String to = _mesra, DateTime? now}) =>
       RecordWriteService.transferStudent(
-        classService: classes,
-        attendanceService: attendance,
-        student: aisyah,
-        toClass: mesra,
-        moveTodayAttendance: moveToday,
-        date: day,
+        classService: classService,
+        student: _aisyah,
+        toClass: _classes.firstWhere((c) => c.id == to),
+        now: now ?? _afterSchool,
+        firestore: firestore,
         currentUid: () => 'admin',
       );
+}
 
-  test('moves the student, recording who and when', () async {
-    await transfer();
-    final moved = classes.student('b1')!;
-    expect(moved.classId, '5-mesra');
-    expect(moved.updatedBy, 'admin');
-    expect(moved.updatedAt, isNotNull);
-    expect(moved.name, 'Aisyah');
-  });
+class _InMemoryWorld extends _World {
+  @override
+  final InMemoryClassService classService = InMemoryClassService(
+    classes: _classes,
+    students: const [_aisyah],
+  );
+  final attendance = InMemoryAttendanceService();
 
-  test('a student cannot be moved to the class they are in', () {
-    expect(
-      RecordWriteService.transferStudent(
-        classService: classes,
-        attendanceService: attendance,
-        student: aisyah,
-        toClass: bijak,
-        moveTodayAttendance: true,
-        date: day,
-      ),
-      throwsStateError,
-    );
-  });
+  @override
+  Future<Student> aisyah() async => classService.student('b1')!;
 
-  test("today's mark moves when both registers are unprocessed", () async {
-    attendance
-      ..put(register('5-bijak', {'b1': AttendanceStatus.late}))
-      ..put(register('5-mesra', {'m1': AttendanceStatus.present}));
+  @override
+  Future<void> putRegister(AttendanceRegister register) async =>
+      attendance.put(register);
 
-    expect(await transfer(), isTrue);
-    expect(today('5-bijak')!.entries, isEmpty);
-    expect(today('5-mesra')!.entries, {
-      'm1': AttendanceStatus.present,
-      'b1': AttendanceStatus.late,
+  @override
+  Future<AttendanceRegister?> register(String classId) async =>
+      attendance[AttendanceRegister.idFor(classId, DateTime(2026, 10, 20))];
+}
+
+class _FirestoreWorld extends _World {
+  @override
+  final FirebaseFirestore firestore = FakeFirebaseFirestore();
+
+  @override
+  late final classService = FirestoreClassService(firestore: firestore);
+
+  Future<void> seed() async {
+    for (final c in _classes) {
+      await firestore.collection('classes').doc(c.id).set(c.toMap());
+    }
+    await firestore.collection('students').doc('b1').set(_aisyah.toMap());
+  }
+
+  @override
+  Future<Student> aisyah() async {
+    final doc = await firestore.collection('students').doc('b1').get();
+    return Student.fromMap('b1', doc.data()!);
+  }
+
+  @override
+  Future<void> putRegister(AttendanceRegister register) =>
+      firestore.collection('attendance').doc(register.id).set(register.toMap());
+
+  @override
+  Future<AttendanceRegister?> register(String classId) async {
+    final id = AttendanceRegister.idFor(classId, DateTime(2026, 10, 20));
+    final data = (await firestore.collection('attendance').doc(id).get())
+        .data();
+    return data == null ? null : AttendanceRegister.fromMap(id, data);
+  }
+}
+
+// RecordWriteService.transferStudent (FR-09). The Firestore writes it makes
+// are checked against firestore.rules in tools/rules-test.
+// 19 October 2026 is a Monday.
+void main() {
+  for (final (name, create) in <(String, Future<_World> Function())>[
+    ('in memory', () async => _InMemoryWorld()),
+    (
+      'Firestore',
+      () async {
+        final world = _FirestoreWorld();
+        await world.seed();
+        return world;
+      },
+    ),
+  ]) {
+    group(name, () {
+      late _World world;
+      setUp(() async => world = await create());
+
+      for (final (label, now) in [
+        ('at 2:30 PM on a weekday', _malaysia(20, 14, 30)),
+        ('on Saturday morning', _malaysia(24, 9)),
+        ('on Sunday morning', _malaysia(25, 9)),
+      ]) {
+        test('$label, moves the student, recording who and when', () async {
+          await world.transfer(now: now);
+          final moved = await world.aisyah();
+          expect(moved.classId, _mesra);
+          expect(moved.updatedBy, 'admin');
+          expect(moved.updatedAt, isNotNull);
+          expect(moved.name, 'Aisyah');
+        });
+      }
+
+      test('refused on a weekday before 2:30 PM', () async {
+        for (final now in [_malaysia(19, 0), _malaysia(20, 14, 29)]) {
+          await expectLater(
+            world.transfer(now: now),
+            throwsA(
+              isA<StateError>().having(
+                (e) => e.message,
+                'message',
+                transferHoursMessage,
+              ),
+            ),
+          );
+        }
+        expect(await world.aisyah(), _aisyah);
+      });
+
+      test('a student cannot be moved to the class they are in', () async {
+        await expectLater(world.transfer(to: _bijak), throwsStateError);
+        expect(await world.aisyah(), _aisyah);
+      });
+
+      test(
+        "no mark moves: today's stays in the old class's register",
+        () async {
+          final from = _register(
+            _bijak,
+            entries: const {'b1': AttendanceStatus.late},
+          );
+          final to = _register(
+            _mesra,
+            entries: const {'m1': AttendanceStatus.present},
+          );
+          await world.putRegister(from);
+          await world.putRegister(to);
+
+          await world.transfer();
+
+          expect((await world.aisyah()).classId, _mesra);
+          expect(await world.register(_bijak), from);
+          expect(await world.register(_mesra), to);
+        },
+      );
     });
-    // Nothing else in the registers changes.
-    expect(today('5-mesra')!.editedAt, DateTime(2026, 10, 20, 8));
-  });
-
-  test('the mark is kept when the new class has not submitted', () async {
-    attendance.put(register('5-bijak', {'b1': AttendanceStatus.absent}));
-
-    expect(await transfer(), isFalse);
-    expect(today('5-bijak')!.entries, {'b1': AttendanceStatus.absent});
-    expect(today('5-mesra'), isNull);
-    expect(classes.student('b1')!.classId, '5-mesra');
-  });
-
-  test('the mark is kept when either register is processed', () async {
-    attendance
-      ..put(register('5-bijak', {'b1': AttendanceStatus.absent}))
-      ..put(register('5-mesra', {}, status: RegisterStatus.processed));
-    expect(await transfer(), isFalse);
-    expect(today('5-bijak')!.entries, {'b1': AttendanceStatus.absent});
-    expect(today('5-mesra')!.entries, isEmpty);
-  });
-
-  test('a mark the new class already has is not overwritten', () async {
-    attendance
-      ..put(register('5-bijak', {'b1': AttendanceStatus.absent}))
-      ..put(register('5-mesra', {'b1': AttendanceStatus.present}));
-
-    expect(await transfer(), isFalse);
-    expect(today('5-bijak')!.entries, {'b1': AttendanceStatus.absent});
-    expect(today('5-mesra')!.entries, {'b1': AttendanceStatus.present});
-  });
-
-  test('with the switch off, no mark moves', () async {
-    attendance
-      ..put(register('5-bijak', {'b1': AttendanceStatus.late}))
-      ..put(register('5-mesra', {}));
-
-    expect(await transfer(moveToday: false), isFalse);
-    expect(today('5-bijak')!.entries, {'b1': AttendanceStatus.late});
-    expect(today('5-mesra')!.entries, isEmpty);
-  });
+  }
 }
