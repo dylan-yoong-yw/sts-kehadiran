@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/date_format.dart';
 import '../../core/theme.dart';
+import '../../models/absent_student.dart';
 import '../../models/monthly_attendance_stats.dart';
 import '../../models/monthly_summary.dart';
 import '../../models/school_class.dart';
@@ -400,7 +401,7 @@ class _StatsCard extends StatelessWidget {
             else
               for (final student in low)
                 Text(
-                  '${names[student.studentId] ?? 'Unknown student'}: '
+                  '${names[student.studentId] ?? transferredStudentName}: '
                   '${_percent(student.rate)}',
                 ),
             if (days.isNotEmpty) ...[

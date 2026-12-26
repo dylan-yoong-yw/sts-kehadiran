@@ -2,6 +2,10 @@ import 'attendance_register.dart';
 import 'attendance_status.dart';
 import 'student.dart';
 
+/// Shown to a teacher instead of the name of a student who has left their
+/// class, whom they can no longer read (firestore.rules).
+const transferredStudentName = 'Transferred student';
+
 /// A student marked absent or late in a register, with whom to contact
 /// (FR-04).
 class AbsentStudent {
@@ -16,11 +20,12 @@ class AbsentStudent {
   /// [AttendanceStatus.absent] or [AttendanceStatus.late].
   final AttendanceStatus mark;
 
-  /// The student's record; null when it could not be found (e.g. removed
-  /// in the console), in which case the name shows as "Unknown student".
+  /// The student's record; null when they are no longer in the class. A
+  /// teacher cannot read students of other classes, so their name shows as
+  /// "Transferred student" (FR-09).
   final Student? student;
 
-  String get name => student?.name ?? 'Unknown student';
+  String get name => student?.name ?? transferredStudentName;
   String get guardianName => student?.guardianName ?? '';
   String get guardianPhone => student?.guardianPhone ?? '';
 
@@ -39,8 +44,9 @@ class AbsentStudent {
 }
 
 /// The students [register] marks absent or late, with their guardian's
-/// name and phone from [students], sorted by name (ignoring case). Marked
-/// students missing from [students] come last, as "Unknown student".
+/// name and phone from [students], sorted by name (ignoring case). Give
+/// the class's archived students too: marked students missing from
+/// [students] come last, as "Transferred student".
 List<AbsentStudent> absentStudents(
   AttendanceRegister register,
   Iterable<Student> students,

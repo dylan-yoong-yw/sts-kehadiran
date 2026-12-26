@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -362,8 +363,9 @@ class _CountCard extends StatelessWidget {
 }
 
 /// The register's students matching [filter], by name, each with their
-/// mark.
-class _StudentList extends StatelessWidget {
+/// mark. Students who are no longer in the class are looked up among all
+/// students and shown as "[name] (transferred to [class])" (FR-09).
+class _StudentList extends StatefulWidget {
   const _StudentList({
     required this.register,
     required this.students,
@@ -371,17 +373,71 @@ class _StudentList extends StatelessWidget {
   });
 
   final AttendanceRegister register;
+
+  /// The students now in the register's class.
   final List<Student> students;
   final RegisterFilter filter;
 
   @override
+  State<_StudentList> createState() => _StudentListState();
+}
+
+class _StudentListState extends State<_StudentList> {
+  /// The marked students who are not in the class, last looked up.
+  Set<String> _lookedUp = const {};
+
+  /// What to call them, by ID; null while they are being looked up. Those
+  /// not found, or all of them if the lookup fails, are left out.
+  Map<String, String>? _formerNames = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _lookUpFormer();
+  }
+
+  @override
+  void didUpdateWidget(_StudentList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _lookUpFormer();
+  }
+
+  Future<void> _lookUpFormer() async {
+    final inClass = {for (final s in widget.students) s.id};
+    final ids = widget.register.entries.keys.toSet().difference(inClass);
+    if (setEquals(ids, _lookedUp)) return;
+    _lookedUp = ids;
+    _formerNames = null;
+    final names = <String, String>{};
+    if (ids.isNotEmpty) {
+      try {
+        final found = await context.read<ClassService>().findStudents(ids);
+        for (final (:student, :className) in found) {
+          names[student.id] = className == null
+              ? '${student.name} (transferred)'
+              : '${student.name} (transferred to $className)';
+        }
+      } catch (error) {
+        debugPrint('Could not look up transferred students: $error');
+      }
+    }
+    // The register or class may have changed while waiting.
+    if (!mounted || !identical(ids, _lookedUp)) return;
+    setState(() => _formerNames = names);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final names = {for (final s in students) s.id: s.name};
+    final filter = widget.filter;
+    final former = _formerNames;
+    final names = {...?former, for (final s in widget.students) s.id: s.name};
+    final notFound = former == null ? 'Loading name…' : 'Unknown student';
     final rows = [
-      for (final MapEntry(key: id, value: mark) in register.entries.entries)
+      for (final MapEntry(key: id, value: mark)
+          in widget.register.entries.entries)
         if (filter.status == null || filter.status == mark)
-          (names[id] ?? 'Unknown student', mark),
+          (names[id] ?? notFound, mark),
     ]..sort((a, b) => a.$1.toLowerCase().compareTo(b.$1.toLowerCase()));
 
     return Column(

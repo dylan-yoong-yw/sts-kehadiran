@@ -305,6 +305,47 @@ void main() {
     });
   });
 
+  testWidgets("updating a register keeps a transferred student's mark", (
+    tester,
+  ) async {
+    setScreen(tester, const Size(412, 915));
+    final today = _today();
+    // c1 was marked in 5 Bijak this morning, then moved to 5 Cerdik.
+    final register = AttendanceRegister(
+      classId: '5-bijak',
+      className: '5 Bijak',
+      date: today,
+      teacherId: _teacherUid,
+      entries: const {
+        's1': AttendanceStatus.present,
+        's2': AttendanceStatus.present,
+        's3': AttendanceStatus.present,
+        's4': AttendanceStatus.present,
+        'c1': AttendanceStatus.late,
+      },
+      submittedAt: today,
+    );
+    final s = await _pump(tester, _services(registers: [register]));
+    bool canUpdate() => tester.widget<FilledButton>(_submitButton).enabled;
+
+    // Nothing to update until the teacher changes a mark.
+    expect(_row('c1'), findsNothing);
+    expect(canUpdate(), isFalse);
+
+    await _tapRow(tester, 's1'); // Present -> Absent
+    expect(canUpdate(), isTrue);
+    await tester.tap(_submitButton);
+    await tester.pumpAndSettle();
+
+    expect(s.attendance[register.id]!.entries, {
+      's1': AttendanceStatus.absent,
+      's2': AttendanceStatus.present,
+      's3': AttendanceStatus.present,
+      's4': AttendanceStatus.present,
+      'c1': AttendanceStatus.late,
+    });
+  });
+
   group('locked register', () {
     testWidgets('processed register locks rows and disables Update', (
       tester,
@@ -421,6 +462,44 @@ void main() {
         SystemChannels.platform,
         null,
       );
+    });
+
+    testWidgets('a student since transferred shows as "Transferred student", '
+        'and an archived one by name', (tester) async {
+      setScreen(tester, const Size(412, 915));
+      final today = _today();
+      final register = AttendanceRegister(
+        classId: '5-bijak',
+        className: '5 Bijak',
+        date: today,
+        teacherId: _teacherUid,
+        entries: const {
+          's1': AttendanceStatus.present,
+          's2': AttendanceStatus.present,
+          's3': AttendanceStatus.present,
+          's4': AttendanceStatus.present,
+          // Archived since, and still in the class's records.
+          's5': AttendanceStatus.absent,
+          // Now in 5 Cerdik.
+          'c1': AttendanceStatus.absent,
+        },
+        submittedAt: today,
+      );
+      await _pump(tester, _services(registers: [register]));
+      await tester.scrollUntilVisible(
+        find.text('Transferred student'),
+        100,
+        scrollable: find.descendant(
+          of: _scrollView,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text('Transferred student'), findsOneWidget);
+      expect(find.text('Archived Student'), findsOneWidget);
+      expect(find.text('Unknown student'), findsNothing);
+      // Neither is on the list to mark.
+      expect(_row('s5'), findsNothing);
+      expect(_row('c1'), findsNothing);
     });
 
     testWidgets('shows All present for a submitted all-present register', (

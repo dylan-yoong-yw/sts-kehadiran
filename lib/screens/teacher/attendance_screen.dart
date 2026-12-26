@@ -45,6 +45,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   String? _selectedClassId;
   late DateTime _selectedDate;
 
+  /// The class's students. Includes archived ones, who are not listed but
+  /// may be named as absent in a register from before they left.
   List<Student>? _students;
   Object? _studentsError;
 
@@ -124,7 +126,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     _studentsSub = context
         .read<StudentService>()
-        .watchStudents(classId)
+        .watchStudents(classId, includeArchived: true)
         .listen(
           (students) {
             if (!mounted) return;
@@ -163,14 +165,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (s.status == StudentStatus.active) s,
   ];
 
-  void _seedDraftMarks() {
-    if (_students == null) return;
+  /// The submitted marks of the students listed here. The register may also
+  /// hold marks of students who have left the class since; submitting again
+  /// keeps those ([RegisterService.submitRegister]).
+  Map<String, AttendanceStatus> get _submittedMarks {
     final activeIds = {for (final s in _activeStudents) s.id};
     final existing = _register?.entries ?? const <String, AttendanceStatus>{};
-    _draftMarks = {
+    return {
       for (final entry in existing.entries)
         if (activeIds.contains(entry.key)) entry.key: entry.value,
     };
+  }
+
+  void _seedDraftMarks() {
+    if (_students == null) return;
+    _draftMarks = _submittedMarks;
     _missingStudentIds = {};
   }
 
@@ -387,7 +396,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       (s) => !_draftMarks.containsKey(s.id),
     );
     final unchangedExisting =
-        register != null && mapEquals(_draftMarks, register.entries);
+        register != null && mapEquals(_draftMarks, _submittedMarks);
     final canSubmit =
         editable && !unchangedExisting && activeStudents.isNotEmpty;
 
@@ -480,10 +489,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 const SizedBox(height: AppSpacing.section),
                 _AbsentStudentsSection(
                   students: [
-                    for (final student in absentStudents(
-                      register,
-                      activeStudents,
-                    ))
+                    for (final student in absentStudents(register, _students!))
                       if (student.mark == AttendanceStatus.absent ||
                           student.mark == AttendanceStatus.late)
                         student,

@@ -1,3 +1,4 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/data/mock_attendance.dart';
 import 'package:sts_kehadiran/models/attendance_register.dart';
@@ -5,6 +6,7 @@ import 'package:sts_kehadiran/models/attendance_status.dart';
 import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/student.dart';
 import 'package:sts_kehadiran/services/attendance_service.dart';
+import 'package:sts_kehadiran/services/class_service.dart';
 
 import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_class_service.dart';
@@ -133,6 +135,50 @@ void main() {
         'Tan Mei Ling',
       ]);
     });
+  });
+
+  group('findStudents', () {
+    const classB = SchoolClass(id: 'b', name: '5 Bijak');
+    const roll = [
+      Student(id: 's1', name: 'Alvin Jong', classId: 'a'),
+      Student(id: 's2', name: 'Tan Mei Ling', classId: 'b'),
+      Student(
+        id: 's3',
+        name: 'Ivy Tiong',
+        classId: 'b',
+        status: StudentStatus.archived,
+      ),
+    ];
+    for (final (name, create) in <(String, Future<ClassService> Function())>[
+      (
+        'in memory',
+        () async => InMemoryClassService(classes: [classB], students: roll),
+      ),
+      (
+        'Firestore',
+        () async {
+          final db = FakeFirebaseFirestore();
+          await db.collection('classes').doc('b').set(classB.toMap());
+          for (final s in roll) {
+            await db.collection('students').doc(s.id).set(s.toMap());
+          }
+          // No name, so it cannot be shown.
+          await db.collection('students').doc('bad').set({'classId': 'a'});
+          return FirestoreClassService(firestore: db);
+        },
+      ),
+    ]) {
+      test('$name: students of any class, with the class name if there is '
+          'one, leaving out unknown IDs', () async {
+        final service = await create();
+        final found = await service.findStudents({'s1', 's3', 'gone', 'bad'});
+        expect(found.toSet(), {
+          (student: roll[0], className: null),
+          (student: roll[2], className: '5 Bijak'),
+        });
+        expect(await service.findStudents(const {}), isEmpty);
+      });
+    }
   });
 
   group('in-app sample', () {

@@ -68,7 +68,9 @@ Future<void> submit() async {
 ## Showing the absent list (FR-04)
 
 ```dart
-final absent = absentStudents(register, students); // absent and late, A-Z
+// Absent and late, A-Z. Watch the students with includeArchived: true; any
+// still missing have left the class and show as "Transferred student".
+final absent = absentStudents(register, students);
 for (final a in absent) {
   ListTile(
     title: Text(a.name),

@@ -10,6 +10,9 @@ tests are widget tests and `test` tests are unit tests.
 
 - **Pass:** `flutter test --coverage` on `main` at `f93dc06`,
   2026-12-23, Flutter 3.47.5. The whole suite passed: 965 of 965.
+  TC-34 and TC-58 to TC-62 were rewritten for transfers after school hours
+  and run on branch `fix/fr09-after-school-transfer`, 2026-12-26: 1009 of
+  1009. See also [Known issues](#known-issues).
 - **Actual:** the result of that run (As expectedor Fail).
 - **Status:** *Pass* means the test ran in that run.
 - **Type:** *Valid* means correct input is accepted. *Invalid* means wrong
@@ -19,7 +22,8 @@ tests are widget tests and `test` tests are unit tests.
 - **"Firestore" in a test name:** the test runs against
   `fake_cloud_firestore`, not a live project. The real security rules are
   tested separately in `tools/rules-test` (75 tests, see
-  [test_inventory.md](test_inventory.md)).
+  [test_inventory.md](test_inventory.md); 76 on the branch above, all
+  passed).
 
 ## Functional requirements (FR-01 to FR-09)
 
@@ -58,7 +62,7 @@ tests are widget tests and `test` tests are unit tests.
 | TC-31 | FR-04, FR-SUS-02 | Absent Students & Emergency Contacts | `attendance_screen_test` › submitted absent students and guardian contact shows only absent and late students with contact details | Valid · Widget | Ivy Tiong Absent (guardian Lee Tiong, `+60123456789`), Muhammad Hafiz Late, the others Present; submit; open Ivy and tap the phone number | Both are listed with "guardian · phone", and Present students are not; the phone `+60123456789` is copied to the clipboard and "Emergency phone copied." shows | As expected| Pass | 2026-12-23 |
 | TC-32 | FR-04 | Absent Students & Emergency Contacts | `attendance_screen_test` › submitted absent students and guardian contact shows All present for a submitted all-present register | Boundary · Widget | A submitted register with all 4 students Present | "All present" (SRS AC1) | As expected| Pass | 2026-12-23 |
 | TC-33 | FR-04 | Absent Students & Emergency Contacts | `absent_student_test` › empty when everyone is present | Boundary · Unit | A register with only Present marks | The absent list is empty | As expected| Pass | 2026-12-23 |
-| TC-34 | FR-04 | Absent Students & Emergency Contacts | `absent_student_test` › students not found come last as "Unknown student" | Invalid · Unit | The register marks the ID `gone`, which is not on the roster, as Absent | Listed last as "Unknown student", with no student record and a blank phone | As expected| Pass | 2026-12-23 |
+| TC-34 | FR-04 | Absent Students & Emergency Contacts | `absent_student_test` › students not found come last as "Transferred student" | Invalid · Unit | The register marks the ID `gone`, which is not on the roster, as Absent | Listed last as "Transferred student", with no student record and a blank phone | As expected | Pass | 2026-12-26 |
 | TC-35 | FR-04 | Absent Students & Emergency Contacts | `student_details_screen_test` › says "Not recorded" for a blank guardian name or phone | Invalid · Widget | Student Bella Tiong, guardian name `'  '`, no phone | "Guardian: Not recorded" and "Phone: Not recorded" | As expected| Pass | 2026-12-23 |
 | TC-36 | FR-05 | Admin Attendance Dashboard | `submissions_screen_test` › lists assigned classes with no register | Valid · Widget | Today: 5 Setia has a teacher but no register; 1 Amanah has no teacher | 5 Setia is under "Not yet submitted (1)" as "Not submitted"; 1 Amanah is not expected (SRS AC1) | As expected| Pass | 2026-12-23 |
 | TC-37 | FR-05 | Admin Attendance Dashboard | `submissions_screen_test` › a new register appears as it arrives | Valid · Widget | With the screen open, a 5 Setia register arrives at 7:40 | Updates live: "Submitted (4)", "Not yet submitted (0)" and "Every class has submitted." | As expected| Pass | 2026-12-23 |
@@ -82,11 +86,11 @@ tests are widget tests and `test` tests are unit tests.
 | TC-55 | FR-08 | Attendance Processing Status | `attendance_service_test` › Firestore updates Done changes only status, processedAt and processedBy | Valid · Unit | Build the Done update for admin `admin-1` | Exactly `{status: processed, processedAt, processedBy: admin-1}`; the attendance marks are not touched | As expected| Pass | 2026-12-23 |
 | TC-56 | FR-08 | Attendance Processing Status | `register_service_test` › Firestore a processed register is locked until the admin undoes | Boundary · Unit | Submit, have the admin mark it processed, the teacher resubmits; then the admin undoes and the teacher resubmits | Refused with "Already processed by the office; ask the admin to undo." and the marks unchanged; after Undo the resubmission succeeds | As expected| Pass | 2026-12-23 |
 | TC-57 | FR-08 | Attendance Processing Status | `register_screen_test` › a failed save says so and leaves Done available | Exception · Widget | Tap Done and confirm while the write fails (`permission-denied`) | "Couldn’t save. Check your connection and try again."; Done can still be pressed | As expected| Pass | 2026-12-23 |
-| TC-58 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › moves the student, recording who and when | Valid · Unit | Move Aisyah (b1) from 5 Bijak to 5 Mesra as `admin` | `classId` is `5-mesra`, `updatedBy` is `admin`, `updatedAt` is set, and the name is unchanged | As expected| Pass | 2026-12-23 |
-| TC-59 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › a student cannot be moved to the class they are in | Invalid · Unit | Move Aisyah from 5 Bijak to 5 Bijak | Refused with a `StateError` | As expected| Pass | 2026-12-23 |
-| TC-60 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › today's mark moves when both registers are unprocessed | Valid · Unit | Both classes submitted today, unprocessed; Aisyah marked Late in 5 Bijak | Her Late mark moves to 5 Mesra; nothing else in either register changes | As expected| Pass | 2026-12-23 |
-| TC-61 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › the mark is kept when either register is processed | Boundary · Unit | Aisyah marked Absent in 5 Bijak; 5 Mesra's register is already processed | No mark moves (result `false`); both registers stay as they were, so processed records are preserved | As expected| Pass | 2026-12-23 |
-| TC-62 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › a mark the new class already has is not overwritten | Boundary · Unit | Aisyah is Absent in 5 Bijak and already Present in 5 Mesra | Neither mark is overwritten | As expected| Pass | 2026-12-23 |
+| TC-58 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › Firestore at 2:30 PM on a weekday, moves the student, recording who and when (also: on Saturday morning; on Sunday morning) | Valid · Unit | Move Aisyah (b1) from 5 Bijak to 5 Mesra as `admin` at 2:30 PM on Tue 20 Oct 2026, 9:00 AM on Sat 24 Oct and 9:00 AM on Sun 25 Oct (Malaysia time) | `classId` is `5-mesra`, `updatedBy` is `admin`, `updatedAt` is set, and the name is unchanged | As expected | Pass | 2026-12-26 |
+| TC-59 | FR-09 | Transfer Student Attendance Record | `transfer_student_screen_test` › school hours on a weekday before 2:30 PM, Transfer is disabled and the screen says why | Invalid · Widget | Wed 21 Oct 2026, 2:29 PM Malaysia time; choose Tan Mei Ling of 5 Bijak and the class 5 Mesra; tap Transfer | Transfer is disabled; "Transfers can be made after school hours (from 2:30 PM), so today's attendance is not affected." is shown; the student stays in 5 Bijak | As expected | Pass | 2026-12-26 |
+| TC-60 | FR-09 | Transfer Student Attendance Record | `record_write_service_test` › Firestore no mark moves: today's stays in the old class's register | Valid · Unit | Both classes submitted today, unprocessed; Aisyah marked Late in 5 Bijak; transfer her to 5 Mesra at 3:00 PM | Aisyah is in 5 Mesra; her Late mark stays in 5 Bijak's register and neither register changes | As expected | Pass | 2026-12-26 |
+| TC-61 | FR-09 | Transfer Student Attendance Record | `transfer_student_screen_test` › confirming a same-year transfer asks first | Valid · Widget | Tan Mei Ling, 5 Bijak to 5 Mesra; tap Transfer and cancel; tap Transfer and confirm | "Transfer Tan Mei Ling from 5 Bijak to 5 Mesra?" is asked; cancelling changes nothing; confirming moves her, without the different-year question | As expected | Pass | 2026-12-26 |
+| TC-62 | FR-09, FR-03 | Transfer Student Attendance Record | `attendance_screen_test` › updating a register keeps a transferred student's mark | Boundary · Widget | 5 Bijak's register holds a Late mark for a student since transferred to 5 Cerdik; the 5 Bijak teacher changes s1 to Absent and taps Update | The transferred student is not listed, but their Late mark is still in the register; s1 is Absent and the other marks are unchanged | As expected | Pass | 2026-12-26 |
 | TC-63 | FR-SUS-01, FR-03, FR-05 | Paperless Attendance Workflow | `mock_teacher_services_test` › a first submission appears on the admin's dashboard | Valid · Unit | Sample store at 2026-10-21 10:00; baseline admin agenda counts `(3, 2)` (3 awaiting processing, 2 not submitted). Sample teacher Mr. Ali (`sample-ali`) submits 5 Cerdik (`5-cerdik`) for 2026-10-21 using `_marks('5-cerdik')` (first active student Absent, all other active students Present) | Admin agenda updates to `(4, 1)` (4 awaiting processing, 1 not submitted) with progress `"7 of 8 classes submitted today"`; `watchRegistersOn(2026-10-21)` contains a register for `classId` `5-cerdik` with `teacherId` `sample-ali` and `className` `"5 Cerdik"` | As expected | Pass | 2026-12-23 |
 | TC-64 | FR-SUS-01, FR-08 | Paperless Attendance Workflow | `mock_teacher_services_test` › the admin's Done locks a register and Undo unlocks it | Valid · Unit | Register `5-bijak_2026-10-21` (5 Bijak, 2026-10-21 at 10:00). Admin (`sample-admin`) calls `markProcessed`; teacher tries to resubmit `_marks('5-bijak')` (first active student Absent, rest Present). Admin calls `markUnprocessed` (Undo); teacher resubmits `_marks('5-bijak')` | Resubmitting while processed throws `RegisterLockedException`. After Undo, resubmission succeeds; `watchRegister` returns `editedAt` `2026-10-21 10:00` and `entries` matching `_marks('5-bijak')` | As expected | Pass | 2026-12-23 |
 | TC-65 | FR-06 | Personal Timetable | `timetable_test` › EditTimetableScreen rejects an end time before or equal to the start time | Invalid · Boundary · Widget | Start 8:00 AM; set end to 7:30 AM and save; then set end to 8:00 AM and save | "The end time must be after the start time." for both; no lesson is saved | As expected | Pass | 2026-12-23 |
@@ -118,13 +122,13 @@ tests are widget tests and `test` tests are unit tests.
 |---|---|---|---|---|---|
 | FR-01 | Must | TC-01, TC-04, TC-05 | TC-02, TC-07, TC-09, TC-10, TC-12 | TC-03, TC-06, TC-11 | TC-08 |
 | FR-02 | Must | TC-13, TC-16, TC-21 | TC-14, TC-17, TC-18, TC-20 | TC-15, TC-19 | none |
-| FR-03 | Must | TC-23 | TC-22, TC-24, TC-27 | TC-25, TC-26, TC-28 | TC-29, TC-30 |
+| FR-03 | Must | TC-23 | TC-22, TC-24, TC-27 | TC-25, TC-26, TC-28, TC-62 | TC-29, TC-30 |
 | FR-04 | Must | TC-31 | TC-34, TC-35 | TC-32, TC-33 | none |
 | FR-05 | Must | TC-36, TC-37, TC-40, TC-41 | none chosen (a past date is valid; see TC-38) | TC-38, TC-42 | TC-39 |
 | FR-06 | Must | TC-43, TC-47, TC-48 | TC-45, TC-46 | TC-44 | none |
 | FR-07 | Should | TC-49, TC-51 | none | TC-50 | none |
 | FR-08 | Must | TC-52, TC-53, TC-54, TC-55 | none chosen (teacher denied: rules tests) | TC-56 | TC-57 |
-| FR-09 | Must | TC-58, TC-60 | TC-59 | TC-61, TC-62 | none |
+| FR-09 | Must | TC-58, TC-60, TC-61 | TC-59 | TC-62 | none |
 | FR-AI-01 | Must | TC-AI-01, TC-AI-02, TC-AI-14, TC-AI-16 | none | TC-AI-15 | none |
 | FR-AI-02 | Must | TC-AI-03, TC-AI-07, TC-AI-09 | TC-AI-05, TC-AI-06, TC-AI-08 | TC-AI-04 | none |
 | FR-AI-03 | Must | none | TC-AI-10 | TC-AI-13 | TC-AI-11, TC-AI-12 |
@@ -136,3 +140,16 @@ in the Firestore rules tests ("a teacher cannot mark a register processed",
 in the `attendance` suite of `tools/rules-test`). On FR-05, the invalid
 case is the date picker refusing a future date, recorded as the boundary
 case TC-38.
+
+## Known issues
+
+Found while testing transfers after school hours (FR-09) and left as they
+are for now. No test case covers them.
+
+- **Older registers of the new class:** after a transfer, if the new class's
+  teacher submits or edits a register for a day before the transfer, the app
+  asks them to mark the transferred student for that day too. The student can
+  then have a mark in both classes' registers for the same day.
+- **The time limit is only in the app:** the app checks 2:30 PM by the
+  device's clock, and `firestore.rules` does not enforce it. A device with
+  the wrong time could transfer a student during school hours.
