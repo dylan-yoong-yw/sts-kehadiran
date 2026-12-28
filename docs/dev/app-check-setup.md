@@ -5,7 +5,8 @@ which **requires Firebase App Check**: Firebase rejects every request that
 does not come from the genuine app.
 
 - **Release builds** (teachers' phones) prove themselves automatically with
-  Play Integrity (Android) or DeviceCheck (iOS). No token is involved.
+  Play Integrity (Android) or DeviceCheck (iOS). No token is involved. The
+  APK must be signed with the release key: see [Release builds](#release-builds).
 - **Debug builds** (us, from VS Code) use a **debug token** registered in the
   Firebase console. The team shares one registered token, kept in each
   person's local `.env` file, never in git.
@@ -75,11 +76,77 @@ the quota could run out and the AI summary would stop working for teachers).
   the **Android, Web and iOS apps**, register a new one under all three,
   update your `.env`, and send the new token to the team privately.
 
+## Release builds
+
+We share the APK through GitHub Releases, not Google Play. The AI works in it
+only if it is signed with the release key and that key is registered in
+App Check.
+
+### Signing
+
+`android/app/build.gradle.kts` reads `android/key.properties`:
+
+```
+storeFile=C:/path/outside/the/repo/sts-kehadiran-release.jks
+storePassword=...
+keyAlias=sts-release
+keyPassword=...
+```
+
+- Use forward slashes in the path, and create the file in VS Code: PowerShell
+  can add a hidden character that breaks the first line.
+- `key.properties`, `*.jks` and `*.keystore` are git-ignored. Never commit or
+  share them. Keep a private backup of the keystore and its password: without
+  them, everyone must uninstall the app to get the next version.
+- Without `key.properties`, release builds are signed with the debug key. They
+  run, but the AI shows the statistics instead. Do not publish them.
+
+### Console settings
+
+1. Google Cloud console (same project) → **APIs & Services** → enable the
+   **Play Integrity API**.
+2. Firebase console → **Security → App Check → Apps** → the Android app →
+   **Play Integrity**: add the release key's SHA-256
+   (`keytool -list -v -keystore <file> -alias sts-release`).
+3. In its advanced settings, for an app shared outside Google Play:
+   `PLAY_RECOGNIZED` **not required** (required by default), `LICENSED`
+   **not required**, minimum device integrity level **Device integrity**.
+
+Keep the debug tokens: debug builds still need them.
+
+### Building
+
+```
+flutter build apk --release --split-per-abi
+```
+
+**Never add `--dart-define-from-file=.env`** to a release build: the debug
+token could end up inside the published APK.
+
+Check who signed it. The SHA-256 must be the release key's, not that of
+`CN=Android Debug`:
+
+```
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --print-certs build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
+```
+
+### Reading the logs on a phone
+
+With USB debugging on, tap **Generate AI Summary**, then:
+
+```
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat -d | Select-String "flutter|AppCheck|Integrity"
+```
+
+A `403` in a release build means the APK has the wrong key, its SHA-256 is not
+in App Check, `PLAY_RECOGNIZED` is still required, or the phone does not pass
+device integrity (rooted, an emulator, or no Google Play).
+
 ## If the AI still shows the statistics instead
 
 | In the logs | Cause | Fix |
 | --- | --- | --- |
-| `403`, `App attestation failed` | No token passed, or not registered for this app (Android vs Web vs iOS) | Check `.env` holds the current team token and you ran with `--dart-define-from-file=.env` (F5 does); check the console lists it for that app |
+| `403`, `App attestation failed` (debug build) | No token passed, or not registered for this app (Android vs Web vs iOS) | Check `.env` holds the current team token and you ran with `--dart-define-from-file=.env` (F5 does); check the console lists it for that app |
 | `Too many attempts` | Many failed tries | Wait 5–10 minutes |
 | "Daily AI limit reached" | 5 summaries a day (NFR-AI-03) | Tomorrow; in sample-data mode, restart the app |
 | "The AI service is busy" | Gemini overloaded | Retry in a few minutes |
