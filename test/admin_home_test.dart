@@ -546,6 +546,46 @@ void main() {
       expect(menu.hitTestable(), findsOneWidget);
     });
 
+    testWidgets('Manage Classes on Home shows from the first frame, without '
+        'the menu', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      await _pumpAdmin(tester);
+      final tile = find.ancestor(
+        of: find.text('Manage Classes'),
+        matching: find.byType(QuickActionTile),
+      );
+
+      Future<void> expectShownAtOnce() async {
+        await tester.tap(tile);
+        // One frame, with no time for an animation.
+        await tester.pump();
+        expect(_navigationBar(tester).selectedIndex, 2);
+        expect(menu, findsNothing);
+        expect(find.byType(ManageClassesScreen), findsOneWidget);
+        expect(tester.getTopLeft(find.byType(ManageClassesScreen)).dx, 0);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(menu, findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.byType(ManageClassesScreen).hitTestable(), findsOneWidget);
+      }
+
+      // The first time, the tab is built with the page open.
+      await expectShownAtOnce();
+
+      // Again with a class still open in the tab.
+      await tester.tap(find.byKey(const Key('class-5-bijak')));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Home');
+      await expectShownAtOnce();
+
+      // Again from the menu.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(menu.hitTestable(), findsOneWidget);
+      await openTab(tester, 'Home');
+      await expectShownAtOnce();
+    });
+
     testWidgets('Manage Classes on Home starts afresh each time', (
       tester,
     ) async {

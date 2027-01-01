@@ -30,8 +30,21 @@ class ManageClassesScreen extends StatefulWidget {
     MaterialPageRoute<void>(builder: (_) => const ManageClassesScreen()),
   );
 
+  /// The screen as a page that shows at once instead of sliding in, for
+  /// opening it together with its tab. Closing it slides as usual.
+  static Route<void> instantRoute() =>
+      _InstantPageRoute(builder: (_) => const ManageClassesScreen());
+
   @override
   State<ManageClassesScreen> createState() => _ManageClassesScreenState();
+}
+
+/// A page with no opening animation.
+class _InstantPageRoute extends MaterialPageRoute<void> {
+  _InstantPageRoute({required super.builder});
+
+  @override
+  Duration get transitionDuration => Duration.zero;
 }
 
 class _ManageClassesScreenState extends State<ManageClassesScreen>
