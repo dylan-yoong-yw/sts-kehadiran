@@ -21,7 +21,8 @@ import 'teachers_and_classes_data.dart';
 /// One class in Manage Classes (FR-02, admin side): its class teacher, with
 /// a way to assign one, and its students A-Z. The admin adds a student,
 /// taps one to edit them, and archives or restores them; archived students
-/// show on request. Students are never deleted or moved to another class
+/// show on request. A student or class added by mistake can be deleted, but
+/// not one with attendance records. Students are not moved to another class
 /// here.
 class ClassDetailScreen extends StatefulWidget {
   const ClassDetailScreen({super.key, required this.classId});
@@ -162,11 +163,61 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     }
   }
 
+  /// Deletes [student] once the admin confirms, unless they have
+  /// attendance records.
+  Future<void> _deleteStudent(Student student) async {
+    final admin = context.read<SchoolAdminService>();
+    final deleted = await _DeleteDialog.show(
+      context,
+      title: 'Delete student?',
+      message:
+          '${student.name} will be deleted permanently. This only works for '
+          'a student with no attendance records.',
+      onDelete: () => admin.deleteStudent(student.id),
+    );
+    if (deleted && mounted) _say('Student deleted.');
+  }
+
+  /// Deletes the class once the admin confirms, unless it has students or
+  /// attendance records, then goes back to Manage Classes.
+  Future<void> _deleteClass(SchoolClass schoolClass) async {
+    final admin = context.read<SchoolAdminService>();
+    final deleted = await _DeleteDialog.show(
+      context,
+      title: 'Delete class?',
+      message:
+          '${schoolClass.name} will be deleted permanently. This only works '
+          'for a class with no students and no attendance records.',
+      onDelete: () => admin.deleteClass(schoolClass.id),
+    );
+    if (!deleted || !mounted) return;
+    _say('Class deleted.');
+    Navigator.pop(context);
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: const SectionAppBar(title: 'Class Details'),
-    body: loadingOrError() ?? _body(),
-  );
+  Widget build(BuildContext context) {
+    final notReady = loadingOrError();
+    final schoolClass = notReady == null ? classById(widget.classId) : null;
+    return Scaffold(
+      appBar: SectionAppBar(
+        title: 'Class Details',
+        actions: [
+          if (schoolClass != null)
+            IconButton(
+              key: const Key('delete-class'),
+              tooltip: 'Delete ${schoolClass.name}',
+              onPressed: () => _deleteClass(schoolClass),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.navyMuted,
+              ),
+            ),
+        ],
+      ),
+      body: notReady ?? _body(),
+    );
+  }
 
   Widget _body() {
     final schoolClass = classById(widget.classId);
@@ -308,6 +359,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
         student: student,
         onEdit: () => _editStudent(student),
         onToggleArchived: () => _toggleArchived(student),
+        onDelete: () => _deleteStudent(student),
       ),
     ],
   ];
@@ -350,18 +402,20 @@ class _ListHeading extends StatelessWidget {
 }
 
 /// A student: their name and guardian, opening the edit form when tapped,
-/// with a button to archive or restore them.
+/// with buttons to archive or restore them and to delete them.
 class _StudentTile extends StatelessWidget {
   const _StudentTile({
     super.key,
     required this.student,
     required this.onEdit,
     required this.onToggleArchived,
+    required this.onDelete,
   });
 
   final Student student;
   final VoidCallback onEdit;
   final VoidCallback onToggleArchived;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -411,7 +465,119 @@ class _StudentTile extends StatelessWidget {
             color: AppColors.navyMuted,
           ),
         ),
+        IconButton(
+          key: Key('delete-${student.id}'),
+          tooltip: 'Delete ${student.name}',
+          onPressed: onDelete,
+          icon: Icon(Icons.delete_outline_rounded, color: AppColors.navyMuted),
+        ),
       ],
     );
   }
+}
+
+/// Confirms a delete, runs [onDelete] and stays open while it does. When it
+/// is refused, e.g. for a student with attendance records, says why and can
+/// only be closed; after any other failure it can be tried again.
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({
+    required this.title,
+    required this.message,
+    required this.onDelete,
+  });
+
+  final String title;
+  final String message;
+  final Future<void> Function() onDelete;
+
+  /// Shows the dialog over [context]; true once [onDelete] has succeeded,
+  /// false when closed.
+  static Future<bool> show(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required Future<void> Function() onDelete,
+  }) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (_) =>
+            _DeleteDialog(title: title, message: message, onDelete: onDelete),
+      ) ==
+      true;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  bool _deleting = false;
+
+  /// Why the last try failed; null before one has.
+  String? _problem;
+
+  /// Whether trying again could work.
+  bool _canRetry = true;
+
+  Future<void> _delete() async {
+    setState(() {
+      _deleting = true;
+      _problem = null;
+    });
+    String problem;
+    var canRetry = true;
+    try {
+      await widget.onDelete();
+      if (mounted) Navigator.pop(context, true);
+      return;
+    } on TeacherDataException catch (error) {
+      problem = error.message;
+      canRetry = error is DeleteNeedsInternetException;
+    } catch (error) {
+      debugPrint('Could not delete: $error');
+      problem = 'Couldn’t delete. Check your connection and try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _deleting = false;
+      _problem = problem;
+      _canRetry = canRetry;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    // Stays until the delete is done, so its result is always shown.
+    canPop: !_deleting,
+    child: AlertDialog(
+      title: Text(widget.title),
+      // Announced by screen readers when the reason replaces the question.
+      content: SingleChildScrollView(
+        child: Semantics(
+          liveRegion: _problem != null,
+          child: Text(_problem ?? widget.message),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _deleting ? null : () => Navigator.pop(context, false),
+          child: Text(_canRetry ? 'Cancel' : 'Close'),
+        ),
+        if (_canRetry)
+          FilledButton(
+            key: const Key('confirm-delete'),
+            style: destructiveButtonStyle(context),
+            onPressed: _deleting ? null : _delete,
+            child: _deleting
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      semanticsLabel: 'Deleting',
+                    ),
+                  )
+                : Text(_problem == null ? 'Delete' : 'Try again'),
+          ),
+      ],
+    ),
+  );
 }

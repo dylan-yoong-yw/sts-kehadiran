@@ -23,7 +23,7 @@ const _monthNames = [
   'August', 'September', 'October', 'November', 'December',
 ];
 
-/// Attendance → Monthly AI summary (UI-04; FR-AI-01, FR-AI-03): the
+/// Attendance → Monthly AI Summary (UI-04; FR-AI-01, FR-AI-03): the
 /// teacher picks a class, month and language and taps "Generate AI
 /// Summary". Shows the checked summary with its "AI-generated" label, or a
 /// message with the app's own statistics when the AI cannot help.
@@ -35,7 +35,7 @@ class MonthlySummaryScreen extends StatefulWidget {
     this.now,
   });
 
-  static const title = 'Monthly AI summary';
+  static const title = 'Monthly AI Summary';
 
   /// The signed-in teacher, who the daily limit counts.
   final String uid;

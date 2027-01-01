@@ -1,15 +1,21 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sts_kehadiran/core/validators.dart';
+import 'package:sts_kehadiran/models/attendance_register.dart';
+import 'package:sts_kehadiran/models/attendance_status.dart';
 import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/student.dart';
+import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/save_result.dart';
 import 'package:sts_kehadiran/services/school_admin_service.dart';
 import 'package:sts_kehadiran/services/teacher_exceptions.dart';
+import 'package:sts_kehadiran/services/teacher_service.dart';
 
+import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_class_service.dart';
 import 'fakes/fake_school_admin_service.dart';
+import 'fakes/fake_teacher_service.dart';
 
 const _admin = 'admin-1';
 
@@ -38,6 +44,24 @@ const _students = [
 
 final _now = DateTime(2026, 10, 21, 7, 30);
 
+const _ali = Teacher(
+  id: 'ali',
+  title: 'Mr.',
+  name: 'Ali',
+  classIds: ['5-bijak'],
+);
+
+/// A register of [classId] marking [studentIds].
+AttendanceRegister _register(String classId, List<String> studentIds) =>
+    AttendanceRegister(
+      classId: classId,
+      className: classId,
+      date: DateTime(2026, 10, 20),
+      teacherId: 'ali',
+      entries: {for (final id in studentIds) id: AttendanceStatus.absent},
+      submittedAt: DateTime(2026, 10, 20, 7, 30),
+    );
+
 /// The same scenarios run against each implementation, so the in-app
 /// sample behaves like Firestore.
 abstract class _World {
@@ -46,16 +70,36 @@ abstract class _World {
   /// Classes and students, read the way the admin's screens read them.
   ClassService get reader;
 
+  /// Assigns class teachers, as the admin's screens do.
+  TeacherService get teachers;
+
   Future<SchoolClass?> storedClass(String id);
   Future<Student?> storedStudent(String id);
+  Future<void> putRegister(AttendanceRegister register);
+
+  /// Moves a student to another class, as the transfer does (FR-09).
+  Future<void> transfer(String studentId, String classId);
 }
+
+/// The classes in the profile of teacher `ali`.
+Future<List<String>> _aliClassIds(_World world) async =>
+    (await world.teachers.watchTeachers().first).single.classIds;
 
 class _InMemoryWorld implements _World {
   final classes = FakeClassService(classes: _classes, students: _students);
+  final attendance = FakeAttendanceService();
+
+  @override
+  late final FakeTeacherService teachers = FakeTeacherService(
+    classes: classes,
+    teachers: [_ali],
+  );
 
   @override
   late final SchoolAdminService service = InMemorySchoolAdminService(
     classes: classes,
+    attendance: attendance,
+    teachers: teachers,
     currentUid: () => _admin,
     now: () => _now,
   );
@@ -68,6 +112,18 @@ class _InMemoryWorld implements _World {
 
   @override
   Future<Student?> storedStudent(String id) async => classes.student(id);
+
+  @override
+  Future<void> putRegister(AttendanceRegister register) async =>
+      attendance.put(register);
+
+  @override
+  Future<void> transfer(String studentId, String classId) async {
+    final student = classes.student(studentId)!;
+    classes.putStudent(
+      Student(id: student.id, name: student.name, classId: classId),
+    );
+  }
 }
 
 class _FirestoreWorld implements _World {
@@ -80,7 +136,24 @@ class _FirestoreWorld implements _World {
     for (final s in _students) {
       await db.collection('students').doc(s.id).set(s.toMap());
     }
+    await db.collection('users').doc(_ali.id).set({
+      'title': _ali.title,
+      'name': _ali.name,
+      'role': 'teacher',
+      'classIds': _ali.classIds,
+    });
   }
+
+  @override
+  late final TeacherService teachers = FirestoreTeacherService(firestore: db);
+
+  @override
+  Future<void> putRegister(AttendanceRegister register) =>
+      db.collection('attendance').doc(register.id).set(register.toMap());
+
+  @override
+  Future<void> transfer(String studentId, String classId) =>
+      db.collection('students').doc(studentId).update({'classId': classId});
 
   @override
   late final SchoolAdminService service = FirestoreSchoolAdminService(
@@ -108,6 +181,12 @@ Matcher _classProblem(ClassNameProblem problem) => throwsA(
   isA<ClassValidationException>()
       .having((e) => e.problem, 'problem', problem)
       .having((e) => e.message, 'message', problem.message),
+);
+
+Matcher _classInUse(ClassInUse reason) => throwsA(
+  isA<ClassInUseException>()
+      .having((e) => e.reason, 'reason', reason)
+      .having((e) => e.message, 'message', reason.message),
 );
 
 Matcher _fieldErrors(Map<String, Object> errors) => throwsA(
@@ -271,6 +350,107 @@ void main() {
             ),
           );
           expect(await world.storedClass('9-missing'), isNull);
+        });
+      });
+
+      group('deleting a student', () {
+        test('is allowed when there is no attendance', () async {
+          // Another student's marks do not count.
+          await world.putRegister(_register('5-bijak', ['b2']));
+          await admin.deleteStudent('b1');
+          expect(await world.storedStudent('b1'), isNull);
+          expect(await world.storedStudent('b2'), isNotNull);
+        });
+
+        test('is allowed for an archived student with no attendance', () async {
+          await admin.deleteStudent('b2');
+          expect(await world.storedStudent('b2'), isNull);
+        });
+
+        test('is refused when there is attendance', () async {
+          await world.putRegister(_register('5-bijak', ['b1']));
+          await expectLater(
+            admin.deleteStudent('b1'),
+            throwsA(isA<StudentHasAttendanceException>()),
+          );
+          expect(await world.storedStudent('b1'), isNotNull);
+        });
+
+        test("is refused for a transferred student whose marks are only in "
+            "the old class's registers", () async {
+          await world.putRegister(_register('5-bijak', ['b1', 'b2']));
+          await world.transfer('b1', '1-amanah');
+          // The new class has a register too, without them.
+          await world.putRegister(_register('1-amanah', ['other']));
+          await expectLater(
+            admin.deleteStudent('b1'),
+            throwsA(isA<StudentHasAttendanceException>()),
+          );
+          expect((await world.storedStudent('b1'))!.classId, '1-amanah');
+        });
+
+        test('who is missing is reported', () async {
+          await expectLater(
+            admin.deleteStudent('nobody'),
+            throwsA(isA<StudentNotFoundException>()),
+          );
+        });
+      });
+
+      group('deleting a class', () {
+        test('is allowed with no students and no registers', () async {
+          // Another class's students and registers do not count.
+          await world.putRegister(_register('5-bijak', ['b1']));
+          await admin.deleteClass('1-amanah');
+          expect(await world.storedClass('1-amanah'), isNull);
+          expect(await world.storedClass('5-bijak'), isNotNull);
+          expect(await _aliClassIds(world), ['5-bijak']);
+        });
+
+        test('takes it from its class teacher, who keeps others', () async {
+          await world.teachers.assignClassTeacher(
+            classId: '1-amanah',
+            teacherId: 'ali',
+          );
+          expect(await _aliClassIds(world), ['5-bijak', '1-amanah']);
+          await admin.deleteClass('1-amanah');
+          expect(await world.storedClass('1-amanah'), isNull);
+          expect(await _aliClassIds(world), ['5-bijak']);
+        });
+
+        test('is refused when it has an active student', () async {
+          await admin.deleteStudent('b2');
+          await expectLater(
+            admin.deleteClass('5-bijak'),
+            _classInUse(ClassInUse.students),
+          );
+          expect((await world.storedClass('5-bijak'))!.teacherId, 'ali');
+          expect(await _aliClassIds(world), ['5-bijak']);
+        });
+
+        test('is refused when it has only archived students', () async {
+          await admin.deleteStudent('b1');
+          await expectLater(
+            admin.deleteClass('5-bijak'),
+            _classInUse(ClassInUse.students),
+          );
+          expect(await world.storedClass('5-bijak'), isNotNull);
+        });
+
+        test('is refused when it has registers, with no students', () async {
+          await world.putRegister(_register('1-amanah', ['gone']));
+          await expectLater(
+            admin.deleteClass('1-amanah'),
+            _classInUse(ClassInUse.registers),
+          );
+          expect(await world.storedClass('1-amanah'), isNotNull);
+        });
+
+        test('that is missing is reported', () async {
+          await expectLater(
+            admin.deleteClass('9-missing'),
+            throwsA(isA<ClassNotFoundException>()),
+          );
         });
       });
 
@@ -491,8 +671,11 @@ void main() {
   group('fake', () {
     late FakeSchoolAdminService service;
     setUp(() {
+      final classes = FakeClassService(classes: _classes, students: _students);
       service = FakeSchoolAdminService(
-        classes: FakeClassService(classes: _classes, students: _students),
+        classes: classes,
+        attendance: FakeAttendanceService(),
+        teachers: FakeTeacherService(classes: classes, teachers: [_ali]),
         currentUid: () => _admin,
         now: () => _now,
       );

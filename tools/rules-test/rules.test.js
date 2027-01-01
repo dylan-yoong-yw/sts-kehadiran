@@ -14,7 +14,9 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  FieldPath,
   Timestamp,
+  arrayRemove,
   collection,
   deleteDoc,
   deleteField,
@@ -22,6 +24,7 @@ import {
   getDoc,
   getDocs,
   increment,
+  limit,
   query,
   runTransaction,
   serverTimestamp,
@@ -234,10 +237,8 @@ describe('students', () => {
     await assertFails(updateDoc(ref, { name: 'Aisyah', updatedAt: serverTimestamp(), updatedBy: 'tan' }));
   });
 
-  test('nobody deletes students from the app', async () => {
-    await assertFails(deleteDoc(doc(as('ali'), 'students/b1')));
-    await assertFails(deleteDoc(doc(as('admin'), 'students/b1')));
-  });
+  test('a teacher cannot delete a student, even in their own class', () =>
+    assertFails(deleteDoc(doc(as('ali'), 'students/b1'))));
 });
 
 describe('attendance', () => {
@@ -427,9 +428,34 @@ describe('admin: classes', () => {
   test('assigning a class teacher still works', () =>
     assertSucceeds(updateDoc(doc(as('admin'), 'classes/1-amanah'), { teacherId: 'lee' })));
 
-  test('nobody deletes classes from the app', async () => {
-    await assertFails(deleteDoc(doc(as('admin'), 'classes/1-amanah')));
+  test('an admin deletes a class', () =>
+    assertSucceeds(deleteDoc(doc(as('admin'), 'classes/1-amanah'))));
+
+  // As SchoolAdminService.deleteClass does it.
+  test('an admin checks a class for registers and students, then deletes it and takes it from its teacher in one transaction', async () => {
+    const db = as('admin');
+    for (const name of ['attendance', 'students']) {
+      const snap = await assertSucceeds(
+        getDocs(query(collection(db, name), where('classId', '==', 'form_5'), limit(1))),
+      );
+      assert.equal(snap.size, 0);
+    }
+    await assertSucceeds(
+      runTransaction(db, async (tx) => {
+        const schoolClass = await tx.get(doc(db, 'classes/form_5'));
+        const teacher = await tx.get(doc(db, `users/${schoolClass.data().teacherId}`));
+        tx.delete(schoolClass.ref);
+        tx.update(teacher.ref, { classIds: arrayRemove('form_5') });
+      }),
+    );
+    assert.equal((await getDoc(doc(db, 'classes/form_5'))).exists(), false);
+    assert.deepEqual((await getDoc(doc(db, 'users/ali'))).data().classIds, ['5-bijak']);
+  });
+
+  test('a teacher cannot delete a class, even their own; nor can a signed-out user', async () => {
     await assertFails(deleteDoc(doc(as('ali'), 'classes/5-bijak')));
+    await assertFails(deleteDoc(doc(as('ali'), 'classes/1-amanah')));
+    await assertFails(deleteDoc(doc(anon(), 'classes/1-amanah')));
   });
 });
 
@@ -495,9 +521,25 @@ describe('admin: students', () => {
     await assertFails(updateDoc(ref, { classId: '1-amanah', status: 'archived', ...by }));
   });
 
-  test('nobody deletes students, admin included', async () => {
-    await assertFails(deleteDoc(doc(as('admin'), 'students/m1')));
+  test('an admin deletes a student', () =>
+    assertSucceeds(deleteDoc(doc(as('admin'), 'students/m1'))));
+
+  // The query SchoolAdminService.deleteStudent makes first. b1 is marked in
+  // the registers of 5-bijak and 5-mesra; m1 in none.
+  test("an admin finds a student's marks in any class's registers", async () => {
+    const marks = (id) =>
+      getDocs(
+        query(collection(as('admin'), 'attendance'), where(new FieldPath('entries', id), '!=', null)),
+      );
+    const classes = (await assertSucceeds(marks('b1'))).docs.map((d) => d.data().classId);
+    assert.deepEqual(new Set(classes), new Set(['5-bijak', '5-mesra']));
+    assert.equal((await assertSucceeds(marks('m1'))).size, 0);
+  });
+
+  test('a teacher cannot delete a student, even in their own class; nor can a signed-out user', async () => {
     await assertFails(deleteDoc(doc(as('tan'), 'students/m1')));
+    await assertFails(deleteDoc(doc(as('ali'), 'students/m1')));
+    await assertFails(deleteDoc(doc(anon(), 'students/m1')));
   });
 });
 

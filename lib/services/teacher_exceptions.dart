@@ -103,6 +103,47 @@ class ClassValidationException extends TeacherDataException {
   final ClassNameProblem problem;
 }
 
+/// The student is marked in an attendance register, of their class now or
+/// of one they were in before, so they cannot be deleted (FR-02).
+class StudentHasAttendanceException extends TeacherDataException {
+  const StudentHasAttendanceException(this.studentId)
+    : super(
+        'This student has attendance records, so they can’t be deleted. '
+        'Archive students who leave, so old registers keep their names.',
+      );
+
+  final String studentId;
+}
+
+/// What keeps a class from being deleted (FR-02).
+enum ClassInUse {
+  registers('This class has attendance records, so it can’t be deleted.'),
+  students(
+    'This class still has students, so it can’t be deleted. Transfer or '
+    'delete them first, including archived students.',
+  );
+
+  const ClassInUse(this.message);
+
+  final String message;
+}
+
+/// The class has attendance registers or students, so it cannot be deleted
+/// (FR-02). [reason] says which; registers come first when it has both,
+/// since moving the students would not help.
+class ClassInUseException extends TeacherDataException {
+  ClassInUseException(this.classId, this.reason) : super(reason.message);
+
+  final String classId;
+  final ClassInUse reason;
+}
+
+/// Deleting needs the server, to check for attendance records first.
+class DeleteNeedsInternetException extends TeacherDataException {
+  const DeleteNeedsInternetException()
+    : super('Deleting needs the internet. Connect and try again.');
+}
+
 /// The class no longer exists (e.g. removed in the console).
 class ClassNotFoundException extends TeacherDataException {
   const ClassNotFoundException(this.classId)

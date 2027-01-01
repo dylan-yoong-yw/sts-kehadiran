@@ -291,6 +291,10 @@ class MockStudentService extends InMemoryStudentService {
 /// appears at once on the teacher's and admin's screens. Changes last only
 /// until the app restarts.
 class MockSchoolAdminService extends InMemorySchoolAdminService {
-  MockSchoolAdminService({required super.classes, super.now})
-    : super(currentUid: () => MockAttendance.sampleAdminId);
+  MockSchoolAdminService({
+    required super.classes,
+    required super.attendance,
+    required super.teachers,
+    super.now,
+  }) : super(currentUid: () => MockAttendance.sampleAdminId);
 }

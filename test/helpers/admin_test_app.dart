@@ -16,6 +16,7 @@ import 'package:sts_kehadiran/services/teacher_service.dart';
 import '../fakes/fake_attendance_service.dart';
 import '../fakes/fake_class_service.dart';
 import '../fakes/fake_school_admin_service.dart';
+import '../fakes/fake_teacher_service.dart';
 
 /// Loads Roboto so text has real widths, as on a phone; without it, test
 /// glyphs are squares and overflow checks mean little.
@@ -128,10 +129,16 @@ FakeClassService fakeClasses() =>
     FakeClassService(classes: testClasses, students: testStudents);
 
 /// The admin's class and student changes, as [testAdminUid], over the
-/// classes and students of [classes].
-FakeSchoolAdminService fakeSchoolAdmin(InMemoryClassService classes) =>
-    FakeSchoolAdminService(
-      classes: classes,
-      currentUid: () => testAdminUid,
-      now: () => testNow,
-    );
+/// classes and students of [classes]. Deleting checks the registers of
+/// [attendance] (none by default) and changes [teachers].
+FakeSchoolAdminService fakeSchoolAdmin(
+  InMemoryClassService classes, {
+  InMemoryAttendanceService? attendance,
+  InMemoryTeacherService? teachers,
+}) => FakeSchoolAdminService(
+  classes: classes,
+  attendance: attendance ?? fakeAttendance(const []),
+  teachers: teachers ?? FakeTeacherService(classes: classes),
+  currentUid: () => testAdminUid,
+  now: () => testNow,
+);

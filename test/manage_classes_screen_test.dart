@@ -101,6 +101,23 @@ Future<void> _submitName(WidgetTester tester, Finder open, String name) async {
 void main() {
   setUpAll(loadTestFont);
 
+  testWidgets('deleting an empty class goes back to the list without it', (
+    tester,
+  ) async {
+    final s = await _pump(tester);
+    await tester.tap(_row('1-amanah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-class')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClassDetailScreen), findsNothing);
+    expect(find.text('Class deleted.'), findsOneWidget);
+    expect(_row('1-amanah'), findsNothing);
+    expect(_row('5-bijak'), findsOneWidget);
+    expect(s.classes['1-amanah'], isNull);
+  });
+
   testWidgets('lists every class by name with its class teacher and '
       'active students', (tester) async {
     await _pump(tester);

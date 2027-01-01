@@ -11,6 +11,8 @@ import 'package:sts_kehadiran/services/school_admin_service.dart';
 class FakeSchoolAdminService extends InMemorySchoolAdminService {
   FakeSchoolAdminService({
     required super.classes,
+    required super.attendance,
+    required super.teachers,
     required super.currentUid,
     super.now,
   });
@@ -102,4 +104,18 @@ class FakeSchoolAdminService extends InMemorySchoolAdminService {
   @override
   Future<SaveResult> restoreStudent(String studentId) =>
       _write('restore', studentId, () => super.restoreStudent(studentId));
+
+  @override
+  Future<void> deleteClass(String classId) =>
+      _write('deleteClass', classId, () async {
+        await super.deleteClass(classId);
+        return SaveResult.sent;
+      });
+
+  @override
+  Future<void> deleteStudent(String studentId) =>
+      _write('deleteStudent', studentId, () async {
+        await super.deleteStudent(studentId);
+        return SaveResult.sent;
+      });
 }

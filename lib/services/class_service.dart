@@ -181,6 +181,18 @@ class InMemoryClassService with LiveStore implements ClassService {
     notifyChanged();
   }
 
+  /// Deletes the class with [id], if any.
+  void removeClass(String id) {
+    _classes.remove(id);
+    notifyChanged();
+  }
+
+  /// Deletes the student with [id], if any.
+  void removeStudent(String id) {
+    _students.remove(id);
+    notifyChanged();
+  }
+
   @override
   Stream<List<SchoolClass>> watchClasses() =>
       live(() => sortClasses(_classes.values));
