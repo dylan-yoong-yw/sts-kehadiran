@@ -51,6 +51,10 @@ class _AdminShellState extends State<AdminShell> {
   bool _submissionsOpened = false;
   bool _classesOpened = false;
 
+  /// Whether the Classes tab is first built with Manage Classes already
+  /// open on its menu.
+  bool _classesStartAtManage = false;
+
   GlobalKey<NavigatorState>? _navigatorOf(int tab) => switch (tab) {
     submissionsTab => _attendanceNavigator,
     classesTab => _classesNavigator,
@@ -81,24 +85,30 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   /// From the home screen's "Manage Classes": the Classes tab, at Manage
-  /// Classes on top of its menu, so Back leads to the menu.
+  /// Classes on top of its menu, so Back leads to the menu. Manage Classes
+  /// is there from the tab's first frame, so the menu never shows first.
   void _openClasses() {
+    final navigator = _classesNavigator.currentState;
     _popToFirst(classesTab);
+    navigator?.push(ManageClassesScreen.instantRoute());
     setState(() {
       _selectedTab = classesTab;
       _classesOpened = true;
-    });
-    // The first time, the tab's navigator is only built in this frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final navigator = _classesNavigator.currentState;
-      if (mounted && navigator != null) ManageClassesScreen.open(navigator);
+      // The first time, the tab has no navigator yet: it starts with the
+      // page open.
+      if (navigator == null) _classesStartAtManage = true;
     });
   }
 
-  /// [tab]'s own page stack, starting at [firstPage]. The system back
+  /// [tab]'s own page stack, starting at [firstPage], with [openPage] on
+  /// top if given. The system back
   /// gesture closes the tab's pages first; only while the tab is showing,
   /// as the other tabs stay built.
-  Widget _tabNavigator(int tab, WidgetBuilder firstPage) {
+  Widget _tabNavigator(
+    int tab,
+    WidgetBuilder firstPage, {
+    Route<void> Function()? openPage,
+  }) {
     final navigator = _navigatorOf(tab)!;
     return NavigatorPopHandler(
       enabled: _selectedTab == tab,
@@ -110,7 +120,11 @@ class _AdminShellState extends State<AdminShell> {
       },
       child: Navigator(
         key: navigator,
-        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: firstPage),
+        // Only used when the navigator is first built.
+        onGenerateInitialRoutes: (_, _) => [
+          MaterialPageRoute<void>(builder: firstPage),
+          ?openPage?.call(),
+        ],
       ),
     );
   }
@@ -137,7 +151,13 @@ class _AdminShellState extends State<AdminShell> {
           else
             const SizedBox.shrink(),
           if (_classesOpened)
-            _tabNavigator(classesTab, (_) => const ClassesMenuScreen())
+            _tabNavigator(
+              classesTab,
+              (_) => const ClassesMenuScreen(),
+              openPage: _classesStartAtManage
+                  ? ManageClassesScreen.instantRoute
+                  : null,
+            )
           else
             const SizedBox.shrink(),
           const ProfileScreen(role: UserRole.admin),
