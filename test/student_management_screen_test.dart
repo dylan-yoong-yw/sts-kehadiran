@@ -343,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(StudentDetailsScreen), findsOneWidget);
-      expect(find.text('Student details'), findsOneWidget);
+      expect(find.text('Student Details'), findsOneWidget);
       expect(find.text('4 Cemerlang'), findsOneWidget);
       expect(find.text('Kamal bin Yusof'), findsOneWidget);
 
