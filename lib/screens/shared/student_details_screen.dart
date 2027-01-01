@@ -112,7 +112,7 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: SectionAppBar(
-      title: 'Student details',
+      title: 'Student Details',
       actions: [
         PopupMenuButton<void>(
           key: const Key('student-menu'),

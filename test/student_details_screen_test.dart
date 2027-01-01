@@ -154,7 +154,7 @@ void main() {
 
   testWidgets('shows name, class and emergency contact', (tester) async {
     await _pump(tester);
-    expect(find.text('Student details'), findsOneWidget);
+    expect(find.text('Student Details'), findsOneWidget);
     expect(find.text('Aisyah binti Kamal'), findsOneWidget);
     expect(find.text('5 Bijak'), findsOneWidget);
     expect(find.text('Emergency contact'), findsOneWidget);
