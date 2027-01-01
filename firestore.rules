@@ -42,6 +42,7 @@ service cloud.firestore {
       return request.auth != null && isAdminProfile(
         /databases/$(database)/documents/users/$(request.auth.uid));
     }
+  
 
     function isAdminProfile(path) {
       return exists(path)
@@ -268,6 +269,7 @@ service cloud.firestore {
       // Editing, archiving or restoring an own class's student. Never
       // classId: moving a student is the admin's transfer (FR-09).
       allow update: if ownsClass(resource.data.get('classId', null))
+        && resource.data.get('status', null) != 'past_student'
         && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
                                   'status', 'updatedAt', 'updatedBy'])
         && request.resource.data.updatedAt == request.time
@@ -324,6 +326,41 @@ service cloud.firestore {
 
       // Students are archived, never deleted, so old registers keep their
       // names.
+      
+      // Year-end promotion & undo (admin only): moves students to next
+      // year's class, or archives Form 5 as 'past_student' with cohort
+      // metadata (and reverts both on Undo).
+      allow update: if isAdmin()
+        && changedKeys().hasOnly([
+             'classId', 'status', 'graduationYear', 'archiveLabel',
+             'archivedAt', 'lastClassId', 'lastPromotionBatchId',
+             'updatedAt', 'updatedBy'
+           ])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && (!('classId' in changedKeys())
+          || (request.resource.data.get('classId', null) == null
+            && request.resource.data.get('status', null) == 'past_student')
+          || (request.resource.data.classId is string
+            && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId))))
+        && (!('status' in changedKeys())
+          || request.resource.data.status in ['active', 'archived', 'past_student'])
+        && (!('graduationYear' in changedKeys())
+          || !('graduationYear' in request.resource.data)
+          || request.resource.data.graduationYear == null
+          || request.resource.data.graduationYear is int)
+        && (!('archiveLabel' in changedKeys())
+          || !('archiveLabel' in request.resource.data)
+          || request.resource.data.archiveLabel is string)
+        && (!('archivedAt' in changedKeys())
+          || !('archivedAt' in request.resource.data)
+          || request.resource.data.archivedAt == request.time)
+        && (!('lastClassId' in changedKeys())
+          || !('lastClassId' in request.resource.data)
+          || request.resource.data.lastClassId is string)
+        && (!('lastPromotionBatchId' in changedKeys())
+          || !('lastPromotionBatchId' in request.resource.data)
+          || request.resource.data.lastPromotionBatchId is string);
       allow delete: if false;
     }
 
@@ -461,7 +498,15 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+    match /promotion_batches/{batchId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false; // preserve audit history
 
+      match /snapshots/{studentId} {
+        allow read, create: if isAdmin();
+        allow update, delete: if false;
+      }
+    }
     // Everything else stays denied until it is needed.
   }
 }

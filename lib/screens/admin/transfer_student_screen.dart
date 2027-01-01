@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/year_end_promotion_service.dart';
+import '../../widgets/confirmation_dialog.dart';
+import 'year_end_promotion_flow.dart';
 import '../../../core/theme.dart';
 import '../../../core/transfer_hours.dart';
 import '../../../models/school_class.dart';
@@ -73,6 +78,17 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
   bool _saving = false;
   String? _error;
 
+  bool _yearEndBusy = false;
+  String? _latestCompletedBatchId;
+  int? _latestCompletedBatchYear;
+  int? _latestCompletedBatchCount;
+
+  /// In Jan–Feb, closing year is the previous calendar year (e.g. Jan 2027 -> 2026).
+  int get _closingYear {
+    final now = widget.now();
+    return now.month <= 2 ? now.year - 1 : now.year;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +101,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
     });
     _watchClasses();
     if (_fromClassId != null) _watchStudents(_fromClassId!);
+    _loadLatestPromotionBatch();
   }
 
   @override
@@ -127,6 +144,150 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
         );
   }
 
+  int _timestampMillis(Object? value) =>
+      value is Timestamp ? value.millisecondsSinceEpoch : 0;
+
+  Future<void> _loadLatestPromotionBatch() async {
+    try {
+      if (FirebaseAuth.instance.currentUser == null) return;
+
+      // Single-field filter avoids needing a composite Firestore index.
+      final snap = await FirebaseFirestore.instance
+          .collection('promotion_batches')
+          .where('status', isEqualTo: 'completed')
+          .get();
+
+      if (!mounted) return;
+      if (snap.docs.isEmpty) {
+        setState(() {
+          _latestCompletedBatchId = null;
+          _latestCompletedBatchYear = null;
+          _latestCompletedBatchCount = null;
+        });
+        return;
+      }
+
+      var latest = snap.docs.first;
+      var latestMillis = _timestampMillis(latest.data()['completedAt']);
+      for (final doc in snap.docs.skip(1)) {
+        final millis = _timestampMillis(doc.data()['completedAt']);
+        if (millis >= latestMillis) {
+          latest = doc;
+          latestMillis = millis;
+        }
+      }
+
+      final data = latest.data();
+      setState(() {
+        _latestCompletedBatchId = latest.id;
+        _latestCompletedBatchYear = data['academicYear'] as int?;
+        _latestCompletedBatchCount = data['totalStudents'] as int?;
+      });
+    } on Object catch (error) {
+      // Prevents widget tests without Firebase initialized from crashing.
+      debugPrint('Could not load promotion batches: $error');
+    }
+  }
+
+  Future<void> _runYearEndPromotion() async {
+    setState(() => _yearEndBusy = true);
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in as an admin first.')),
+        );
+        return;
+      }
+
+      final service = YearEndPromotionService(FirebaseFirestore.instance, uid);
+      await runYearEndPromotionFlow(
+        context: context,
+        service: service,
+        isAdmin: true,
+        closingYear: _closingYear,
+      );
+      if (mounted) await _loadLatestPromotionBatch();
+    } catch (error) {
+      debugPrint('Year-end transfer failed: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Year-end transfer failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _yearEndBusy = false);
+    }
+  }
+
+  Future<void> _undoYearEndPromotion() async {
+    final batchId = _latestCompletedBatchId;
+    final batchYear = _latestCompletedBatchYear;
+    if (batchId == null) return;
+
+    final yearLabel = batchYear != null ? 'Year $batchYear' : 'the last';
+
+    final step1 = await showConfirmationDialog(
+      context: context,
+      title: 'Step 1 of 2: Undo $yearLabel Transfer?',
+      message:
+          'This will restore all moved students back to their previous classes '
+          'and unarchive the Form 5 past students from $yearLabel.\n\n'
+          'Proceed to the final Undo confirmation?',
+      yesLabel: 'Yes, Continue',
+      noLabel: 'No, Keep Transfer',
+    );
+    if (!step1 || !mounted) return;
+
+    final step2 = await showConfirmationDialog(
+      context: context,
+      title: 'Step 2 of 2: Confirm Undo',
+      message:
+          'Undo the entire $yearLabel transfer now? This only works if no new '
+          'Form 1 students have been enrolled yet.',
+      yesLabel: 'Yes, Undo',
+      noLabel: 'No, Cancel',
+    );
+    if (!step2 || !mounted) return;
+
+    setState(() => _yearEndBusy = true);
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in as an admin first.')),
+        );
+        return;
+      }
+
+      final service = YearEndPromotionService(FirebaseFirestore.instance, uid);
+      await service.undoPromotion(batchId);
+      if (!mounted) return;
+      await _loadLatestPromotionBatch();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '$yearLabel transfer undone. All students have been restored.',
+          ),
+        ),
+      );
+    } on StateError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      debugPrint('Could not undo year-end transfer: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not undo transfer: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _yearEndBusy = false);
+    }
+  }
+
   SchoolClass? _classById(String? id) {
     final classes = _classes;
     if (id == null || classes == null) return null;
@@ -156,6 +317,7 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
 
   bool get _canTransfer =>
       !_saving &&
+      !_yearEndBusy &&
       _allowedNow &&
       _classById(_fromClassId) != null &&
       _student != null &&
@@ -371,6 +533,82 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
         : _form(),
   );
 
+  Widget _yearEndSection(TextTheme text) {
+    final closingYear = _closingYear;
+    final nextYear = closingYear + 1;
+    final batchId = _latestCompletedBatchId;
+    final batchYear = _latestCompletedBatchYear;
+    final batchCount = _latestCompletedBatchCount;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Year-End Transfer (All Students)',
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Promotes all active Form 1–4 students up one year (e.g. 2A → 3A), '
+            'archives Form 5 as Past Students (Year $closingYear), and leaves '
+            'Form 1 classes empty for $nextYear.',
+            style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const Key('year-end-transfer-button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: kYesBlue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _saving || _yearEndBusy ? null : _runYearEndPromotion,
+            icon: _yearEndBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.upgrade_rounded),
+            label: Text(
+              _yearEndBusy
+                  ? 'Processing…'
+                  : 'Transfer All Students ($closingYear → $nextYear)',
+            ),
+          ),
+          if (batchId != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Last completed transfer: Year ${batchYear ?? closingYear}'
+              '${batchCount != null ? ' ($batchCount students)' : ''}',
+              style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('year-end-undo-button'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: kNoRed,
+                side: const BorderSide(color: kNoRed),
+              ),
+              onPressed: _saving || _yearEndBusy ? null : _undoYearEndPromotion,
+              icon: const Icon(Icons.undo_rounded),
+              label: Text('Undo Year ${batchYear ?? closingYear} Transfer'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _form() {
     final text = Theme.of(context).textTheme;
     final fromClass = _classById(_fromClassId);
@@ -442,6 +680,10 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
                 ),
               ],
               if (_error != null) ...[gap, FormErrorBanner(message: _error!)],
+              gap,
+              const Divider(),
+              gap,
+              _yearEndSection(text),
             ],
           ),
         ),
