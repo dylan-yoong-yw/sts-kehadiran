@@ -307,7 +307,9 @@ void main() {
     Future<List<(Uint8List, String, String)>> pump(
       WidgetTester tester, {
       List<AttendanceRegister>? registers,
+      AppThemeMode mode = AppThemeMode.light,
     }) async {
+      addTearDown(() => AppTheme.forMode(AppThemeMode.light));
       final saved = <(Uint8List, String, String)>[];
       await tester.pumpWidget(
         MultiProvider(
@@ -320,7 +322,7 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.forMode(mode),
             home: MonthlyReportScreen(
               now: () => DateTime(2026, 12, 21, 10),
               save: (bytes, name, type) async => saved.add((bytes, name, type)),
@@ -344,6 +346,19 @@ void main() {
       await tester.tap(find.byTooltip('Previous month'));
       await tester.pump();
       expect(find.text('November 2026'), findsOneWidget);
+    });
+
+    testWidgets('the month arrows stand out in the dark', (tester) async {
+      await pump(tester, mode: AppThemeMode.dark);
+      for (final month in ['Previous month', 'Next month']) {
+        final button = tester.widget<IconButton>(
+          find.ancestor(
+            of: find.byTooltip(month),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(button.color, AppPalette.dark.navy, reason: month);
+      }
     });
 
     testWidgets('Generate Excel Report saves the month as an .xlsx', (

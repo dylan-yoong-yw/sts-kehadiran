@@ -227,7 +227,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('View Reports opens Monthly AI summary and returns', (
+  testWidgets('View Reports opens Monthly AI Summary and returns', (
     tester,
   ) async {
     await pumpApp(tester, FakeAuthService.signedIn());
@@ -239,6 +239,7 @@ void main() {
     await tester.tap(find.text('View Reports'));
     await tester.pumpAndSettle();
     expect(find.byType(MonthlySummaryScreen), findsOneWidget);
+    expect(find.text('Monthly AI Summary'), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

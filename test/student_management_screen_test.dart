@@ -8,10 +8,12 @@ import 'package:sts_kehadiran/models/teacher.dart';
 import 'package:sts_kehadiran/screens/admin/student_management_screen.dart';
 import 'package:sts_kehadiran/screens/shared/student_details_screen.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
+import 'package:sts_kehadiran/services/school_admin_service.dart';
 import 'package:sts_kehadiran/services/teacher_service.dart';
 import 'package:sts_kehadiran/widgets/search_picker.dart';
 
 import 'fakes/fake_class_service.dart';
+import 'fakes/fake_school_admin_service.dart';
 import 'fakes/fake_teacher_service.dart';
 import 'helpers/admin_test_app.dart';
 import 'helpers/test_app.dart';
@@ -80,7 +82,11 @@ const _cemerlangOrder = [
   'Fong Mei Yee',
 ];
 
-typedef _Services = ({FakeClassService classes, FakeTeacherService teachers});
+typedef _Services = ({
+  FakeClassService classes,
+  FakeTeacherService teachers,
+  FakeSchoolAdminService admin,
+});
 
 _Services _services({
   List<SchoolClass> classes = _classes,
@@ -90,6 +96,7 @@ _Services _services({
   return (
     classes: classService,
     teachers: FakeTeacherService(classes: classService, teachers: [_ali]),
+    admin: fakeSchoolAdmin(classService),
   );
 }
 
@@ -100,6 +107,7 @@ Future<_Services> _pump(WidgetTester tester, [_Services? services]) async {
       providers: [
         Provider<ClassService>.value(value: s.classes),
         Provider<TeacherService>.value(value: s.teachers),
+        Provider<SchoolAdminService>.value(value: s.admin),
       ],
       child: MaterialApp(
         theme: AppTheme.light(),
@@ -337,7 +345,7 @@ void main() {
       expect(find.byType(StudentDetailsScreen), findsOneWidget);
       expect(find.text('Student details'), findsOneWidget);
       expect(find.text('4 Cemerlang'), findsOneWidget);
-      expect(find.text('Guardian: Kamal bin Yusof'), findsOneWidget);
+      expect(find.text('Kamal bin Yusof'), findsOneWidget);
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -347,6 +355,39 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Dewi Anggraini binti Kamal'), findsOneWidget);
+    });
+
+    testWidgets('editing a student updates their details and the list', (
+      tester,
+    ) async {
+      final s = await _pump(tester);
+      await _choose(tester, '4 Cemerlang');
+      await tester.tap(find.text('Dewi Anggraini binti Kamal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('student-form-name')),
+        'Dewi Lestari',
+      );
+      await tester.enterText(
+        find.byKey(const Key('student-form-phone')),
+        '012-345 6789',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Student information saved.'), findsOneWidget);
+      expect(find.text('Dewi Lestari'), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Dewi Lestari'), findsOneWidget);
+      expect(find.text('Dewi Anggraini binti Kamal'), findsNothing);
+      final (kind, id) = s.admin.changes.single;
+      expect(kind, 'update');
+      expect(s.classes.student(id)!.guardianPhone, '+60123456789');
     });
   });
 

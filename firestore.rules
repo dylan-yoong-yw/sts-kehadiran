@@ -209,8 +209,8 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Classes and students (docs/data-model.md). Admins read them, add and
-    // rename classes, assign class teachers and manage any class's
+    // Classes and students (docs/data-model.md). Admins read them, add,
+    // rename and delete classes, assign class teachers and manage any class's
     // students. Class teachers read their own classes and manage their own
     // classes' students (FR-02).
     match /classes/{classId} {
@@ -243,8 +243,10 @@ service cloud.firestore {
         && changedKeys().hasOnly(['name'])
         && validClassName(request.resource.data.name);
 
-      // Registers refer to classes, so classes are never deleted.
-      allow delete: if false;
+      // Deleting a class added by mistake. The app first checks it has no
+      // students and no registers, which rules cannot check, and takes it
+      // out of its teacher's classIds in the same transaction.
+      allow delete: if isAdmin();
     }
 
     match /students/{studentId} {
@@ -361,7 +363,10 @@ service cloud.firestore {
         && (!('lastPromotionBatchId' in changedKeys())
           || !('lastPromotionBatchId' in request.resource.data)
           || request.resource.data.lastPromotionBatchId is string);
-      allow delete: if false;
+      // Deleting a student added by mistake: admins only. The app first
+      // checks no register marks them, which rules cannot check; students
+      // who leave are archived, so old registers keep their names.
+      allow delete: if isAdmin();
     }
 
     // Attendance registers, one per class per day:

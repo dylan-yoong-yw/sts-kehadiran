@@ -65,7 +65,9 @@ class AppPalette {
     required this.errorBackground,
     required this.errorText,
     required this.present,
+    required this.presentTint,
     required this.late,
+    required this.lateTint,
     required this.amber,
     required this.processedSurface,
     required this.processedText,
@@ -96,7 +98,9 @@ class AppPalette {
   final Color errorBackground;
   final Color errorText;
   final Color present;
+  final Color presentTint;
   final Color late;
+  final Color lateTint;
   final Color amber;
   final Color processedSurface;
   final Color processedText;
@@ -147,7 +151,9 @@ class AppPalette {
     errorBackground: Color(0xFFFDECEA),
     errorText: Color(0xFF8C1D18),
     present: Color(0xFF00694C),
+    presentTint: Color(0xFFE1F3EB),
     late: Color(0xFF8A5300),
+    lateTint: Color(0xFFFBF0DB),
     amber: Color(0xFFDCAB4D),
     processedSurface: Color(0xFFECEEF1),
     processedText: Color(0xFF4E535D),
@@ -184,7 +190,9 @@ class AppPalette {
     errorBackground: Color(0xFF4A1C18),
     errorText: Color(0xFFFFDAD6),
     present: Color(0xFF6FD9AC),
+    presentTint: Color(0xFF17332A),
     late: Color(0xFFF3BB6A),
+    lateTint: Color(0xFF3A2C14),
     amber: Color(0xFFDCAB4D),
     processedSurface: Color(0xFF24272C),
     processedText: Color(0xFFB4B9C2),
@@ -258,6 +266,11 @@ abstract final class AppColors {
   static Color get present => _p.present;
   static Color get absent => _p.error;
   static Color get late => _p.late;
+
+  // Behind a mark's word in its meaning colour, e.g. a "Present" tag.
+  static Color get presentTint => _p.presentTint;
+  static Color get absentTint => _p.errorBackground;
+  static Color get lateTint => _p.lateTint;
 
   /// "Not taken" yet.
   static Color get amber => _p.amber;

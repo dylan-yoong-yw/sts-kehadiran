@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../models/school_class.dart';
 import '../../models/student.dart';
 import '../../services/class_service.dart';
+import '../../services/school_admin_service.dart';
 import '../../widgets/attendance_widgets.dart';
 import '../../widgets/search_picker.dart';
 import '../../widgets/section_app_bar.dart';
@@ -17,11 +18,11 @@ import 'teachers_and_classes_data.dart';
 /// The admin's student list (FR-02, designs 5_myStudents and
 /// 10_studentMgmtAdmin3), opened from the Classes tab's menu ("View
 /// Student List"): choose any class in the school, see its active students
-/// A-Z under letter headings, and open one to see their details, read-only.
+/// A-Z under letter headings, and open one to see and edit their details.
 ///
 /// The chosen class is kept in this screen's state while it is open, also
-/// while the admin visits other tabs. Students are added, edited and
-/// archived in Manage Classes, and transferred from the menu.
+/// while the admin visits other tabs. Students are added, archived and
+/// deleted in Manage Classes, and transferred from the menu.
 class StudentManagementScreen extends StatefulWidget {
   const StudentManagementScreen({super.key});
 
@@ -77,12 +78,20 @@ class _StudentManagementScreenState extends State<StudentManagementScreen>
     });
   }
 
-  void _open(Student student, SchoolClass schoolClass) =>
-      StudentDetailsScreen.open(
-        Navigator.of(context),
-        student: student,
-        className: schoolClass.name,
-      );
+  void _open(Student student, SchoolClass schoolClass) {
+    final admin = context.read<SchoolAdminService>();
+    StudentDetailsScreen.open(
+      Navigator.of(context),
+      student: student,
+      className: schoolClass.name,
+      onEdit: (values) => admin.updateStudent(
+        student.id,
+        name: values.name,
+        guardianName: values.guardianName,
+        guardianPhone: values.guardianPhone,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(

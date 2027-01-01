@@ -4,7 +4,7 @@ import '../models/monthly_summary.dart';
 import '../models/school_class.dart';
 import '../services/ai_summary_service.dart';
 
-/// State of the Monthly AI summary screen (FR-AI-01, FR-AI-03): the chosen
+/// State of the Monthly AI Summary screen (FR-AI-01, FR-AI-03): the chosen
 /// class, month and language, and the result of the last request.
 class AiSummaryController extends ChangeNotifier {
   AiSummaryController({

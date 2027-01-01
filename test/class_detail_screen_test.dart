@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sts_kehadiran/core/theme.dart';
+import 'package:sts_kehadiran/models/attendance_status.dart';
 import 'package:sts_kehadiran/models/school_class.dart';
 import 'package:sts_kehadiran/models/student.dart';
 import 'package:sts_kehadiran/models/teacher.dart';
@@ -9,9 +12,11 @@ import 'package:sts_kehadiran/screens/admin/class_detail_screen.dart';
 import 'package:sts_kehadiran/screens/admin/teacher_assignment_screen.dart';
 import 'package:sts_kehadiran/services/class_service.dart';
 import 'package:sts_kehadiran/services/school_admin_service.dart';
+import 'package:sts_kehadiran/services/teacher_exceptions.dart';
 import 'package:sts_kehadiran/services/teacher_service.dart';
 import 'package:sts_kehadiran/widgets/student_form_dialog.dart';
 
+import 'fakes/fake_attendance_service.dart';
 import 'fakes/fake_class_service.dart';
 import 'fakes/fake_school_admin_service.dart';
 import 'fakes/fake_teacher_service.dart';
@@ -76,15 +81,23 @@ class _StudentsControl extends FakeClassService {
 typedef _Services = ({
   _StudentsControl classes,
   FakeTeacherService teachers,
+  FakeAttendanceService attendance,
   FakeSchoolAdminService admin,
 });
 
 _Services _services({List<Student> students = _students}) {
   final classService = _StudentsControl(classes: _classes, students: students);
+  final teachers = FakeTeacherService(classes: classService, teachers: [_ali]);
+  final attendance = fakeAttendance(const []);
   return (
     classes: classService,
-    teachers: FakeTeacherService(classes: classService, teachers: [_ali]),
-    admin: fakeSchoolAdmin(classService),
+    teachers: teachers,
+    attendance: attendance,
+    admin: fakeSchoolAdmin(
+      classService,
+      attendance: attendance,
+      teachers: teachers,
+    ),
   );
 }
 
@@ -389,6 +402,128 @@ void main() {
     });
   });
 
+  group('delete student', () {
+    final deleteAisyah = find.byKey(const Key('delete-b1'));
+    final confirm = find.byKey(const Key('confirm-delete'));
+
+    testWidgets('Cancel keeps the student', (tester) async {
+      final s = await _pump(tester);
+      await tester.tap(deleteAisyah);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete student?'), findsOneWidget);
+      expect(
+        find.textContaining('Aisyah binti Kamal will be deleted permanently.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(s.admin.changes, isEmpty);
+      expect(find.text('Aisyah binti Kamal'), findsOneWidget);
+    });
+
+    testWidgets('deletes a student with no attendance', (tester) async {
+      final s = await _pump(tester);
+      await tester.tap(deleteAisyah);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.text('Student deleted.'), findsOneWidget);
+      expect(s.classes.student('b1'), isNull);
+      expect(find.text('Aisyah binti Kamal'), findsNothing);
+      expect(find.text('1 student'), findsOneWidget);
+    });
+
+    testWidgets("says why a student marked in another class's register "
+        'cannot be deleted', (tester) async {
+      final s = _services();
+      s.attendance.put(
+        testRegister('5-mesra', entries: {'b1': AttendanceStatus.present}),
+      );
+      await _pump(tester, services: s);
+      await tester.tap(deleteAisyah);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(const StudentHasAttendanceException('b1').message),
+        findsOneWidget,
+      );
+      // Trying again would not help.
+      expect(confirm, findsNothing);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aisyah binti Kamal'), findsOneWidget);
+      expect(s.classes.student('b1'), isNotNull);
+    });
+
+    testWidgets('offline, it can be tried again', (tester) async {
+      final s = await _pump(tester);
+      s.admin.writeError = const DeleteNeedsInternetException();
+      await tester.tap(deleteAisyah);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Deleting needs the internet. Connect and try again.'),
+        findsOneWidget,
+      );
+      s.admin.writeError = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Student deleted.'), findsOneWidget);
+    });
+
+    testWidgets('cannot be closed or repeated while deleting', (tester) async {
+      final s = await _pump(tester);
+      final gate = s.admin.writeGate = Completer<void>();
+      await tester.tap(deleteAisyah);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pump();
+      expect(find.bySemanticsLabel('Deleting'), findsOneWidget);
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Delete student?'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Delete student?'), findsNothing);
+      expect(s.admin.changes, [('deleteStudent', 'b1')]);
+    });
+  });
+
+  testWidgets('a class with archived students only cannot be deleted', (
+    tester,
+  ) async {
+    final s = await _pump(
+      tester,
+      services: _services(
+        students: [
+          for (final student in _students)
+            if (student.id == 'b3') student,
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const Key('delete-class')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete class?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text(ClassInUse.students.message), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClassDetailScreen), findsOneWidget);
+    expect(s.classes['5-bijak']!.teacherId, 'ali');
+  });
+
+  testWidgets('a class that no longer exists has no delete button', (
+    tester,
+  ) async {
+    await _pump(tester, classId: 'gone');
+    expect(find.text('This class could not be found.'), findsOneWidget);
+    expect(find.byKey(const Key('delete-class')), findsNothing);
+  });
+
   testWidgets('the class teacher link opens Teacher assignment with this '
       'class chosen', (tester) async {
     await _pump(tester, classId: '1-amanah');
@@ -458,6 +593,8 @@ void main() {
       );
       expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
       expect(find.byTooltip('Archive Aisyah binti Kamal'), findsOneWidget);
+      expect(find.byTooltip('Delete Aisyah binti Kamal'), findsOneWidget);
+      expect(find.byTooltip('Delete 5 Bijak'), findsOneWidget);
       for (final heading in ['5 Bijak', 'Student list', 'A', 'C']) {
         expect(
           tester.getSemantics(find.text(heading)),

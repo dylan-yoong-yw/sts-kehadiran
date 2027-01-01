@@ -3,11 +3,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/validators.dart';
 import '../models/school_class.dart';
 import '../models/student.dart';
+import 'attendance_service.dart';
 import 'class_service.dart';
 import 'current_uid.dart';
 import 'save_result.dart';
 import 'student_service.dart';
 import 'teacher_exceptions.dart';
+import 'teacher_service.dart';
 
 /// [name] trimmed, after checking it is a valid class name not already
 /// used by one of [existing] (ignoring case and surrounding spaces). The
@@ -47,15 +49,16 @@ bool isClassNameTaken(
 }
 
 /// The admin's setting up of classes and their students (FR-02, admin
-/// side): add and rename classes, and add, edit, archive and restore the
-/// students of any class. Assigning class teachers is [TeacherService].
+/// side): add, rename and delete classes, and add, edit, archive, restore
+/// and delete the students of any class. Assigning class teachers is
+/// [TeacherService].
 ///
-/// Classes and students are never deleted, since registers refer to them.
-/// New classes have no class teacher. Student changes record `updatedAt`
+/// Only classes and students added by mistake can be deleted: never one
+/// with attendance records, since registers refer to them. New classes have no class teacher. Student changes record `updatedAt`
 /// and `updatedBy` (the admin's uid), as the teacher's do, and never change
 /// a student's class.
 ///
-/// Changes work offline: they return [SaveResult.queued] when saved on the
+/// Changes other than deleting work offline: they return [SaveResult.queued] when saved on the
 /// phone but not yet on the server. Admin screens depend on this interface
 /// so tests and the in-app sample can stand in for Firestore.
 abstract class SchoolAdminService {
@@ -69,6 +72,12 @@ abstract class SchoolAdminService {
   /// Changes a class's name. Registers already saved keep the old name.
   /// Throws a [ClassValidationException] or [ClassNotFoundException].
   Future<SaveResult> renameClass(String classId, String name);
+
+  /// Deletes a class with no attendance registers and no students, active
+  /// or archived. Its class teacher, if any, loses it in the same step.
+  /// Throws a [ClassInUseException], [ClassNotFoundException] or, offline,
+  /// [DeleteNeedsInternetException].
+  Future<void> deleteClass(String classId);
 
   /// Adds an active student to [classId], returning its new ID. Throws a
   /// [StudentValidationException] or [ClassNotFoundException].
@@ -94,6 +103,13 @@ abstract class SchoolAdminService {
 
   /// Undoes [archiveStudent]. Throws a [StudentNotFoundException].
   Future<SaveResult> restoreStudent(String studentId);
+
+  /// Deletes a student who is not marked in any attendance register, of any
+  /// class: a transferred student's marks stay in their old class's
+  /// registers (FR-09). Throws a [StudentHasAttendanceException],
+  /// [StudentNotFoundException] or, offline,
+  /// [DeleteNeedsInternetException].
+  Future<void> deleteStudent(String studentId);
 }
 
 class FirestoreSchoolAdminService implements SchoolAdminService {
@@ -115,6 +131,9 @@ class FirestoreSchoolAdminService implements SchoolAdminService {
 
   CollectionReference<Map<String, dynamic>> get _students =>
       _db.collection('students');
+
+  CollectionReference<Map<String, dynamic>> get _registers =>
+      _db.collection('attendance');
 
   /// Runs [read], which gets from the server or the phone's copy; throws
   /// [NotAvailableOfflineException] when offline with no copy.
@@ -255,21 +274,100 @@ class FirestoreSchoolAdminService implements SchoolAdminService {
   @override
   Future<SaveResult> restoreStudent(String studentId) =>
       _setStatus(studentId, StudentStatus.active);
+
+  /// Whether [query] matches anything on the server. Never answered from
+  /// the phone's copy, which may not have every register.
+  Future<bool> _anyOnServer(Query<Map<String, dynamic>> query) async {
+    final found = await query
+        .limit(1)
+        .get(const GetOptions(source: Source.server));
+    return found.docs.isNotEmpty;
+  }
+
+  /// Runs [delete]; throws [DeleteNeedsInternetException] when offline.
+  Future<void> _online(Future<void> Function() delete) async {
+    try {
+      await delete();
+    } on FirebaseException catch (error) {
+      if (error.code == 'unavailable') {
+        throw const DeleteNeedsInternetException();
+      }
+      rethrow;
+    }
+  }
+
+  // The checks below are queries, which a transaction on the phone cannot
+  // make, and the rules cannot make them either. A register submitted in
+  // the moment between the check and the delete would be missed.
+
+  @override
+  Future<void> deleteClass(String classId) => _online(() async {
+    if (await _anyOnServer(_registers.where('classId', isEqualTo: classId))) {
+      throw ClassInUseException(classId, ClassInUse.registers);
+    }
+    if (await _anyOnServer(_students.where('classId', isEqualTo: classId))) {
+      throw ClassInUseException(classId, ClassInUse.students);
+    }
+    // One transaction, so the class and its teacher's classIds change
+    // together (docs/data-model.md). It fails offline rather than waiting
+    // to be sent, when the checks above would be out of date.
+    await _db.runTransaction((transaction) async {
+      final ref = _classes.doc(classId);
+      final data = (await transaction.get(ref)).data();
+      if (data == null) throw ClassNotFoundException(classId);
+      final teacherId = SchoolClass.fromMap(classId, data).teacherId;
+      final teacher = teacherId == null
+          ? null
+          : await transaction.get(_db.collection('users').doc(teacherId));
+
+      transaction.delete(ref);
+      if (teacher != null && teacher.exists) {
+        transaction.update(teacher.reference, {
+          'classIds': FieldValue.arrayRemove([classId]),
+        });
+      }
+    });
+  });
+
+  @override
+  Future<void> deleteStudent(String studentId) => _online(() async {
+    // Every register of every class, not only the student's class now.
+    final marked = _registers.where(
+      FieldPath(['entries', studentId]),
+      isNull: false,
+    );
+    if (await _anyOnServer(marked)) {
+      throw StudentHasAttendanceException(studentId);
+    }
+    // A transaction, so it fails offline rather than waiting to be sent,
+    // when the check above would be out of date.
+    await _db.runTransaction((transaction) async {
+      final ref = _students.doc(studentId);
+      final snapshot = await transaction.get(ref);
+      if (!snapshot.exists) throw StudentNotFoundException(studentId);
+      transaction.delete(ref);
+    });
+  });
 }
 
 /// [SchoolAdminService] over the classes and students of [classes], for
 /// the in-app sample ([MockSchoolAdminService]) and tests. They are the
 /// same classes and students every other screen shows, so a change here
-/// shows there at once. Times come from [now].
+/// shows there at once. Deleting checks the registers of [attendance] and
+/// takes the class from its teacher in [teachers]. Times come from [now].
 class InMemorySchoolAdminService implements SchoolAdminService {
   InMemorySchoolAdminService({
     required this.classes,
+    required this.attendance,
+    required this.teachers,
     required CurrentUid currentUid,
     DateTime Function()? now,
   }) : _uid = currentUid,
        _now = now ?? DateTime.now;
 
   final InMemoryClassService classes;
+  final InMemoryAttendanceService attendance;
+  final InMemoryTeacherService teachers;
   final CurrentUid _uid;
   final DateTime Function() _now;
   var _nextClassId = 1;
@@ -391,4 +489,26 @@ class InMemorySchoolAdminService implements SchoolAdminService {
   @override
   Future<SaveResult> restoreStudent(String studentId) =>
       _setStatus(studentId, StudentStatus.active);
+
+  @override
+  Future<void> deleteClass(String classId) async {
+    _existingClass(classId);
+    if (attendance.registers.any((r) => r.classId == classId)) {
+      throw ClassInUseException(classId, ClassInUse.registers);
+    }
+    if (classes.students.any((s) => s.classId == classId)) {
+      throw ClassInUseException(classId, ClassInUse.students);
+    }
+    await teachers.removeClassTeacher(classId);
+    classes.removeClass(classId);
+  }
+
+  @override
+  Future<void> deleteStudent(String studentId) async {
+    _existingStudent(studentId);
+    if (attendance.registers.any((r) => r.entries.containsKey(studentId))) {
+      throw StudentHasAttendanceException(studentId);
+    }
+    classes.removeStudent(studentId);
+  }
 }

@@ -121,6 +121,21 @@ class _StudentsScreenState extends State<StudentsScreen> {
     }
   }
 
+  void _open(Student student, SchoolClass schoolClass) {
+    final service = context.read<StudentService>();
+    StudentDetailsScreen.open(
+      Navigator.of(context),
+      student: student,
+      className: schoolClass.name,
+      onEdit: (values) => service.updateStudent(
+        student.id,
+        name: values.name,
+        guardianName: values.guardianName,
+        guardianPhone: values.guardianPhone,
+      ),
+    );
+  }
+
   Future<void> _archive(Student student) async {
     final yes = await showDialog<bool>(
       context: context,
@@ -267,15 +282,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(student.name),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => StudentDetailsScreen(
-                      student: student,
-                      className: schoolClass.name,
-                      canEdit: true,
-                    ),
-                  ),
-                ),
+                onTap: () => _open(student, schoolClass),
                 onLongPress: () => showModalBottomSheet<void>(
                   context: context,
                   builder: (context) => SafeArea(
