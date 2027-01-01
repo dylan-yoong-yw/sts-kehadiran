@@ -296,7 +296,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  /// Opens the Monthly AI summary for the chosen class (FR-AI-01).
+  /// Opens the Monthly AI Summary for the chosen class (FR-AI-01).
   void _openMonthlySummary() {
     // Read here: the new page sits above the signed-in user's providers.
     final uid = context.read<UserProfileController>().uid;

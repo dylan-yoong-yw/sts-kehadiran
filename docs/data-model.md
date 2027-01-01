@@ -71,7 +71,13 @@ Renaming a class changes only `name`. **Attendance registers already saved
 keep the `className` they were saved with**, so old registers still show
 the class's name at the time; new registers use the new name.
 
-Classes are never deleted from the app, since registers refer to them.
+**Deleting a class** (Classes → Manage Classes → a class → Delete) is for
+one added by mistake. The app refuses if any `attendance` document has its
+`classId`, or any student does, active or archived. Otherwise one
+transaction deletes the class and removes it from its class teacher's
+`classIds`. Deleting needs the internet. The rules let any admin delete a
+class: they cannot search other collections, so only the app makes these
+checks.
 
 `classes.teacherId` is **the** record of which teacher takes a class. Each
 class has at most one class teacher; a teacher may have several classes.
@@ -103,7 +109,12 @@ Do not edit either field by hand in the console without editing the other.
 
 Archived students (e.g. who have left the school) are kept so old registers
 still show their names. New registers include only `active` students.
-Students are never deleted from the app; archive them instead.
+
+**Deleting a student** is for one added by mistake, by an admin only. The
+app refuses if any register of **any** class has a mark for them
+(`entries.{studentId}`), so a transferred student (FR-09) whose marks are
+all in their old class's registers is kept too; archive them instead. As
+with classes, it needs the internet, and only the app makes this check.
 
 Teachers add students to their own classes; admins add them to any class
 that exists (Classes → Manage Classes → a class). Both use an automatic
@@ -267,14 +278,14 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | Collection   | Teacher                                       | Admin                                   |
 | ------------ | --------------------------------------------- | --------------------------------------- |
 | `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
-| `classes`    | Read own classes only                         | Read; create with exactly a valid `name` and `teacherId: null`; update either only `teacherId` (to `null` or a teacher's uid) or only `name` (valid); never delete |
-| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read; in any class that exists: create and update with the same fields and checks as a teacher (`updatedBy` = own uid), never `classId`; transfer (FR-09): update only `classId` (to another class that exists), `updatedAt` (server time) and `updatedBy` (own uid) |
+| `classes`    | Read own classes only                         | Read; create with exactly a valid `name` and `teacherId: null`; update either only `teacherId` (to `null` or a teacher's uid) or only `name` (valid); delete (the app first checks it has no students or registers) |
+| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read; in any class that exists: create and update with the same fields and checks as a teacher (`updatedBy` = own uid), never `classId`; transfer (FR-09): update only `classId` (to another class that exists), `updatedAt` (server time) and `updatedBy` (own uid); delete (the app first checks no register marks them) |
 | `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (server time) | Read; update `status`, `processedAt`, `processedBy` only, never the marks: a transferred student's (FR-09) stay in their old class's registers |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
 | `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | None: the AI summary is for teachers only |
 | `aiUsage` | Own only: read by ID; create at `{uid}_{date}` with `requestCount` 1; update only `requestCount`, by +1, up to 5 | None |
 | `aiFeedback` | Create or replace own rating at `{summaryId}_{uid}` (`up`/`down`, `createdAt` = server time) | Read only |
 
-Nobody deletes classes, students or registers from the app. Anything not listed is
-denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests
+Only admins delete classes and students; nobody deletes registers from the
+app. Anything not listed is denied. See `firestore.rules`, and `tools/rules-test` for the emulator tests
 that check it.

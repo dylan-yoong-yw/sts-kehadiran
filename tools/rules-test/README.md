@@ -60,11 +60,13 @@ must refuse; each `assertSucceeds` case one they must allow.
 - **admin: classes**: only admins add a class, with exactly a valid name
   (2 to 30 characters, no surrounding spaces) and `teacherId: null`;
   renaming changes only a valid name; assigning a class teacher still
-  works; nobody deletes a class.
+  works; only admins delete a class, also together with taking it from its
+  teacher's `classIds`.
 - **admin: students**: admins add a student to any class that exists
   (with the teacher's field checks, `updatedBy` = their uid, sent now),
   and edit, archive and restore any student; an edit never changes
-  `classId`; no deletes.
+  `classId`; only admins delete a student, after a query for their marks in
+  every class's registers.
 - **admin: transfer (FR-09)**: only an admin moves a student, changing
   only `classId` (to a class that exists), `updatedAt` and `updatedBy`;
   teachers cannot, even between their own classes. Marks stay in the old

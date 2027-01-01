@@ -20,8 +20,8 @@ import 'teachers_and_classes_data.dart';
 
 /// Manage Classes (FR-02, admin side): every class with its class teacher
 /// and number of active students, adding a class and renaming one. A
-/// class opens [ClassDetailScreen], where its students are managed. Classes
-/// are never deleted, since registers refer to them.
+/// class opens [ClassDetailScreen], where its students are managed and a
+/// class added by mistake can be deleted.
 class ManageClassesScreen extends StatefulWidget {
   const ManageClassesScreen({super.key});
 

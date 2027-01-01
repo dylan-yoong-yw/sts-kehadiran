@@ -10,7 +10,7 @@ class SectionAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   final String title;
 
-  /// Buttons at the right of the bar, e.g. Attendance → Monthly AI summary.
+  /// Buttons at the right of the bar, e.g. Attendance → Monthly AI Summary.
   final List<Widget>? actions;
 
   @override

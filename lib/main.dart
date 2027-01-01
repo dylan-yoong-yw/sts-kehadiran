@@ -158,7 +158,7 @@ class MyApp extends StatelessWidget {
   /// students in [classService].
   final StudentService? studentService;
 
-  /// The admin's adding and renaming of classes and managing of any
+  /// The admin's adding, renaming and deleting of classes and managing of any
   /// class's students (FR-02); when null, the sample admin changing the
   /// classes and students of [classService].
   final SchoolAdminService? schoolAdminService;
@@ -187,6 +187,28 @@ class MyApp extends StatelessWidget {
           'Pass a $of together with a Firestore classService.',
         ),
       };
+
+  /// The sample admin's changes, checked against the same registers and
+  /// teachers the other screens show.
+  static SchoolAdminService _sampleSchoolAdmin(
+    ClassService classes,
+    AttendanceService attendance,
+    TeacherService teachers,
+  ) => switch ((attendance, teachers)) {
+    (
+      final InMemoryAttendanceService attendance,
+      final InMemoryTeacherService teachers,
+    ) =>
+      MockSchoolAdminService(
+        classes: _sampleClasses(classes, 'schoolAdminService'),
+        attendance: attendance,
+        teachers: teachers,
+      ),
+    _ => throw StateError(
+      'Pass a schoolAdminService together with a Firestore '
+      'attendanceService or teacherService.',
+    ),
+  };
 
   static TeacherService _sampleTeachers(ClassService classes) =>
       MockTeacherService(classes: _sampleClasses(classes, 'teacherService'));
@@ -249,11 +271,10 @@ class MyApp extends StatelessWidget {
       Provider<SchoolAdminService>(
         create: (context) =>
             schoolAdminService ??
-            MockSchoolAdminService(
-              classes: _sampleClasses(
-                context.read<ClassService>(),
-                'schoolAdminService',
-              ),
+            _sampleSchoolAdmin(
+              context.read<ClassService>(),
+              context.read<AttendanceService>(),
+              context.read<TeacherService>(),
             ),
       ),
       // Counts from the same services as the submissions screen, so "Done"

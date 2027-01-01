@@ -1,6 +1,6 @@
 # The AI in development builds (App Check)
 
-The Monthly AI summary (FR-AI-01) calls Gemini through Firebase AI Logic,
+The Monthly AI Summary (FR-AI-01) calls Gemini through Firebase AI Logic,
 which **requires Firebase App Check**: Firebase rejects every request that
 does not come from the genuine app.
 
