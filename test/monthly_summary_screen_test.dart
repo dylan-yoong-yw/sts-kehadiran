@@ -18,7 +18,9 @@ Future<void> _pumpScreen(
   required AiClient ai,
   List<AttendanceRegister> Function()? registers,
   List<Student> roll = students,
+  AppThemeMode mode = AppThemeMode.light,
 }) async {
+  addTearDown(() => AppTheme.forMode(AppThemeMode.light));
   // Tall enough that the whole result is built.
   tester.view.physicalSize = const Size(1080, 3200);
   tester.view.devicePixelRatio = 1.5;
@@ -37,7 +39,7 @@ Future<void> _pumpScreen(
         Provider<SummaryRepository>.value(value: InMemorySummaryRepository()),
       ],
       child: MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.forMode(mode),
         home: MonthlySummaryScreen(
           uid: 'teacher-1',
           now: () => DateTime(2026, 10, 25, 9),
@@ -66,6 +68,23 @@ void main() {
       expect(find.textContaining('Bob Lee'), findsOneWidget);
       expect(find.text('Copy'), findsOneWidget);
       expect(find.byTooltip('Helpful'), findsOneWidget);
+    });
+
+    testWidgets('the month arrows stand out in the dark', (tester) async {
+      await _pumpScreen(
+        tester,
+        ai: FakeAiClient(delay: Duration.zero),
+        mode: AppThemeMode.dark,
+      );
+      for (final month in ['Previous month', 'Next month']) {
+        final button = tester.widget<IconButton>(
+          find.ancestor(
+            of: find.byTooltip(month),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(button.color, AppPalette.dark.navy, reason: month);
+      }
     });
 
     testWidgets('offline: a message, the statistics and Retry', (tester) async {

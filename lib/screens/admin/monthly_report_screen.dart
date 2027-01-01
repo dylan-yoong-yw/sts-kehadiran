@@ -143,6 +143,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                 children: [
                   IconButton(
                     tooltip: 'Previous month',
+                    color: AppColors.navy,
                     icon: const Icon(Icons.chevron_left_rounded),
                     onPressed: _busy ? null : () => _moveMonth(-1),
                   ),
@@ -156,6 +157,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                   ),
                   IconButton(
                     tooltip: 'Next month',
+                    color: AppColors.navy,
                     icon: const Icon(Icons.chevron_right_rounded),
                     onPressed: _busy || !_canGoForward
                         ? null

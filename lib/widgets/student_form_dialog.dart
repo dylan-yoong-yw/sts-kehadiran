@@ -73,6 +73,8 @@ class _StudentFormDialogState extends State<StudentFormDialog> {
     content: Form(
       key: _form,
       child: SingleChildScrollView(
+        // Room for the first field's label, which sits on its outline.
+        padding: const EdgeInsets.only(top: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -85,6 +87,7 @@ class _StudentFormDialogState extends State<StudentFormDialog> {
                   ? 'Enter the student name.'
                   : null,
             ),
+            const SizedBox(height: 16),
             TextFormField(
               key: const Key('student-form-guardian'),
               initialValue: _guardian,
@@ -94,6 +97,7 @@ class _StudentFormDialogState extends State<StudentFormDialog> {
                   ? 'Enter a parent or guardian.'
                   : null,
             ),
+            const SizedBox(height: 16),
             TextFormField(
               key: const Key('student-form-phone'),
               initialValue: _phone,

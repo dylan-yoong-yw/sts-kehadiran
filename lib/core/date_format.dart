@@ -33,6 +33,14 @@ abstract final class DateFormats {
   static String dayMonth(DateTime date) =>
       '${date.day} ${_months[date.month - 1].substring(0, 3)}';
 
+  /// e.g. "Wed, 21 Oct".
+  static String weekdayDayMonth(DateTime date) =>
+      '${_days[date.weekday - 1].substring(0, 3)}, ${dayMonth(date)}';
+
+  /// e.g. "October 2026".
+  static String monthYear(DateTime date) =>
+      '${_months[date.month - 1]} ${date.year}';
+
   /// e.g. "21 October 2026".
   static String dayMonthYear(DateTime date) =>
       '${date.day} ${_months[date.month - 1]} ${date.year}';

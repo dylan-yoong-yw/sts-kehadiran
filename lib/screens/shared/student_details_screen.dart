@@ -1,39 +1,62 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/date_format.dart';
 import '../../core/theme.dart';
+import '../../core/validators.dart';
 import '../../models/attendance_register.dart';
 import '../../models/attendance_status.dart';
 import '../../models/student.dart';
 import '../../services/register_service.dart';
-import '../../services/student_service.dart';
+import '../../services/save_result.dart';
+import '../../widgets/attendance_widgets.dart';
+import '../../widgets/dashboard_widgets.dart';
 import '../../widgets/section_app_bar.dart';
+import '../../widgets/student_form_dialog.dart';
+import 'profile_screen.dart';
 
-/// Student profile and monthly attendance history (FR-02, FR-04).
+/// Student profile and monthly attendance history (FR-02, FR-04): who they
+/// are, who to contact, and their marks for one month at a time.
+///
+/// Teachers and admins can edit the student's details from the menu; each
+/// saves through their own service ([onEdit]). The admin's other actions
+/// (archive, transfer, delete) are in Manage Classes and the Classes menu.
 class StudentDetailsScreen extends StatefulWidget {
   const StudentDetailsScreen({
     super.key,
     required this.student,
     required this.className,
-    this.canEdit = false,
+    required this.onEdit,
+    this.now = DateTime.now,
   });
 
   final Student student;
   final String className;
-  final bool canEdit;
+
+  /// Saves the edited details; throws when they are refused.
+  final Future<SaveResult> Function(StudentFormValues values) onEdit;
+
+  /// Clock for the current month; overridable in tests.
+  final DateTime Function() now;
 
   static const notRecorded = 'Not recorded';
+
+  /// How many years before this one the month switcher goes back.
+  static const yearsBack = 5;
 
   static Future<void> open(
     NavigatorState navigator, {
     required Student student,
     required String className,
+    required Future<SaveResult> Function(StudentFormValues values) onEdit,
   }) => navigator.push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          StudentDetailsScreen(student: student, className: className),
+      builder: (_) => StudentDetailsScreen(
+        student: student,
+        className: className,
+        onEdit: onEdit,
+      ),
     ),
   );
 
@@ -46,17 +69,17 @@ class StudentDetailsScreen extends StatefulWidget {
 
 class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
   late Student _student;
-  late int _month;
-  late int _year;
+
+  /// The month shown, as its first day.
+  late DateTime _month;
   late Stream<List<AttendanceRegister>> _registers;
 
   @override
   void initState() {
     super.initState();
     _student = widget.student;
-    final now = DateTime.now();
-    _month = now.month;
-    _year = now.year;
+    final now = widget.now();
+    _month = DateTime(now.year, now.month);
     _watch();
   }
 
@@ -64,369 +87,167 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
     try {
       _registers = context.read<RegisterService>().watchRegisters(
         widget.student.classId,
-        DateTime(_year, _month),
+        _month,
       );
     } on ProviderNotFoundException {
       _registers = Stream.value(const []);
     }
   }
 
-  void _selectMonth(int? value) {
-    if (value == null) return;
-    setState(() {
-      _month = value;
-      _watch();
-    });
+  /// Future months have no attendance.
+  bool get _canGoForward {
+    final now = widget.now();
+    return _month.isBefore(DateTime(now.year, now.month));
   }
 
-  void _selectYear(int? value) {
-    if (value == null) return;
-    setState(() {
-      _year = value;
-      _watch();
-    });
-  }
+  bool get _canGoBack => _month.isAfter(
+    DateTime(widget.now().year - StudentDetailsScreen.yearsBack),
+  );
+
+  void _moveMonth(int by) => setState(() {
+    _month = DateTime(_month.year, _month.month + by);
+    _watch();
+  });
 
   @override
-  Widget build(BuildContext context) {
-    final student = _student;
-    final phone = student.guardianPhone.trim();
-    final months = const [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    final now = DateTime.now();
-    final years = [for (var y = now.year; y >= now.year - 5; y--) y];
-    return Scaffold(
-      appBar: const SectionAppBar(title: 'Student details'),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            key: const Key('student-details-scroll'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: SectionAppBar(
+      title: 'Student details',
+      actions: [
+        PopupMenuButton<void>(
+          key: const Key('student-menu'),
+          tooltip: 'More options',
+          icon: Icon(Icons.more_vert_rounded, color: AppColors.navy),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              key: const Key('edit-student-information'),
+              onTap: _editStudent,
+              child: const Row(
                 children: [
-                  Container(
-                    width: 92,
-                    height: 92,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.divider),
-                    ),
-                    child: Icon(
-                      Icons.person_outline,
-                      size: 54,
-                      color: AppColors.navyMuted,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          container: true,
-                          header: true,
-                          child: Text(
-                            student.name,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.className,
-                          semanticsLabel: 'Class ${widget.className}',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
+                  Icon(Icons.edit_outlined),
+                  SizedBox(width: 12),
+                  Flexible(child: Text('Edit')),
                 ],
               ),
-              const SizedBox(height: 12),
-              const _RuleHeading(
-                'Additional Information',
-                semanticHeader: true,
-              ),
-              const SizedBox(height: 4),
-              const SizedBox(height: 6),
-              const _RuleHeading('Emergency contact', semanticHeader: true),
-              const SizedBox(height: 4),
-              _InfoText(
-                label: 'Guardian',
-                value: student.guardianName.trim().isEmpty
-                    ? StudentDetailsScreen.notRecorded
-                    : student.guardianName.trim(),
-              ),
-              const SizedBox(height: 4),
-              _InfoText(
-                label: 'Phone',
-                value: phone.isEmpty ? StudentDetailsScreen.notRecorded : phone,
-                onValueTap: phone.isEmpty
-                    ? null
-                    : () => _copyPhone(context, phone),
-                semanticsValue: phone.isEmpty
-                    ? null
-                    : StudentDetailsScreen.spokenDigits(phone),
-              ),
-              if (widget.canEdit) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: SizedBox(
-                    height: 48,
-                    child: FilledButton(
-                      key: const Key('edit-student-information'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.present,
-                        foregroundColor: Theme.of(context)
-                            .colorScheme
-                            .onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(3),
-                          side: BorderSide(color: AppColors.present),
-                        ),
-                      ),
-                      onPressed: _editStudent,
-                      child: const Text('Edit'),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              const _RuleHeading('Attendance Record'),
-              const SizedBox(height: 8),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final monthPicker = _picker<int>(
-                    value: _month,
-                    options: [for (var m = 1; m <= 12; m++) m],
-                    label: (m) => months[m - 1],
-                    onChanged: _selectMonth,
-                  );
-                  final yearPicker = _picker<int>(
-                    value: _year,
-                    options: years,
-                    label: (y) => '$y',
-                    onChanged: _selectYear,
-                  );
-                  if (constraints.maxWidth < 400) {
-                    return Column(
-                      children: [
-                        monthPicker,
-                        const SizedBox(height: 8),
-                        yearPicker,
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: monthPicker),
-                      const SizedBox(width: 8),
-                      SizedBox(width: 112, child: yearPicker),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              StreamBuilder<List<AttendanceRegister>>(
-                stream: _registers,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('Attendance history is unavailable.'),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  final rows = [
-                    for (final register in snapshot.data!)
-                      if (register.entries.containsKey(student.id)) register,
-                  ]..sort((a, b) => b.date.compareTo(a.date));
-                  final present = rows
-                      .where(
-                        (r) => r.entries[student.id] != AttendanceStatus.absent,
-                      )
-                      .length;
-                  final absent = rows
-                      .where(
-                        (r) => r.entries[student.id] == AttendanceStatus.absent,
-                      )
-                      .length;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final presentCard = _CountCard(
-                            label: 'Days Present',
-                            count: present,
-                            color: AppColors.present,
-                          );
-                          final absentCard = _CountCard(
-                            label: 'Days Absent',
-                            count: absent,
-                            color: AppColors.absent,
-                          );
-                          if (constraints.maxWidth < 400) {
-                            return Column(
-                              children: [
-                                presentCard,
-                                const SizedBox(height: 8),
-                                absentCard,
-                              ],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Expanded(child: presentCard),
-                              const SizedBox(width: 12),
-                              Expanded(child: absentCard),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Recent Attendance Log',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      if (rows.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 14),
-                          child: Text('No attendance records for this month.'),
-                        ),
-                      for (final register in rows.take(10))
-                        _AttendanceRow(student: student, register: register),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+            ),
+          ],
+        ),
+      ],
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView(
+          key: const Key('student-details-scroll'),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            _HeaderCard(student: _student, className: widget.className),
+            const SizedBox(height: AppSpacing.section),
+            _ContactCard(
+              student: _student,
+              onCopy: () => _copyPhone(context, _student.guardianPhone.trim()),
+            ),
+            const SizedBox(height: AppSpacing.section),
+            StreamBuilder<List<AttendanceRegister>>(
+              stream: _registers,
+              builder: _attendance,
+            ),
+          ],
         ),
       ),
+    ),
+  );
+
+  /// The month's counts and, once loaded, its log.
+  Widget _attendance(
+    BuildContext context,
+    AsyncSnapshot<List<AttendanceRegister>> snapshot,
+  ) {
+    // After a change of month the snapshot still holds the last month's
+    // registers until the new ones arrive.
+    final loading = snapshot.connectionState == ConnectionState.waiting;
+    final days = loading || snapshot.hasError
+        ? null
+        : <_Day>[
+            for (final register
+                in snapshot.data ?? const <AttendanceRegister>[])
+              if (register.entries[_student.id] case final status?)
+                (date: register.date, status: status),
+          ];
+    days?.sort((a, b) => b.date.compareTo(a.date));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionCard(
+          label: 'Attendance',
+          trailing: _MonthSwitcher(
+            month: _month,
+            onPrevious: _canGoBack ? () => _moveMonth(-1) : null,
+            onNext: _canGoForward ? () => _moveMonth(1) : null,
+          ),
+          children: [
+            if (days != null)
+              _MonthCounts(days: days)
+            else if (loading)
+              const LoadingIndicator(label: 'Loading attendance')
+            else
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Attendance history is unavailable.'),
+              ),
+          ],
+        ),
+        if (days != null) ...[
+          const SizedBox(height: AppSpacing.section),
+          _SectionCard(
+            label: 'Recent log',
+            children: [
+              if (days.isEmpty)
+                const EmptyMessage(
+                  icon: Icons.event_busy_rounded,
+                  message: 'No attendance records for this month.',
+                )
+              else
+                for (final (i, day) in days.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _DayRow(day: day),
+                ],
+            ],
+          ),
+        ],
+      ],
     );
   }
 
   Future<void> _editStudent() async {
-    final form = GlobalKey<FormState>();
-    final name = TextEditingController(text: _student.name);
-    final guardian = TextEditingController(text: _student.guardianName);
-    final phone = TextEditingController(text: _student.guardianPhone);
-    try {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Edit student'),
-          content: Form(
-            key: form,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: name,
-                    decoration: const InputDecoration(
-                      labelText: 'Student name',
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Enter the student name.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: guardian,
-                    decoration: const InputDecoration(
-                      labelText: 'Parent / guardian',
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Enter a parent or guardian.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Emergency phone',
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Enter a phone number.'
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!form.currentState!.validate()) return;
-                try {
-                  await context.read<StudentService>().updateStudent(
-                    _student.id,
-                    name: name.text,
-                    guardianName: guardian.text,
-                    guardianPhone: phone.text,
-                  );
-                  if (!dialogContext.mounted) return;
-                  setState(() {
-                    _student = Student(
-                      id: _student.id,
-                      classId: _student.classId,
-                      name: name.text.trim(),
-                      guardianName: guardian.text.trim(),
-                      guardianPhone: phone.text.trim(),
-                      status: _student.status,
-                    );
-                  });
-                  final messenger = ScaffoldMessenger.of(dialogContext);
-                  Navigator.pop(dialogContext);
-                  messenger.showSnackBar(
-                    const SnackBar(content: Text('Student information saved.')),
-                  );
-                } catch (error) {
-                  if (dialogContext.mounted) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      SnackBar(content: Text('Could not save student: $error')),
-                    );
-                  }
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      name.dispose();
-      guardian.dispose();
-      phone.dispose();
-    }
+    late SaveResult result;
+    final saved = await StudentFormDialog.show(
+      context,
+      student: _student,
+      onSave: (values) async {
+        result = await widget.onEdit(values);
+        if (!mounted) return;
+        // Shown as the service stores it.
+        setState(() {
+          _student = Student(
+            id: _student.id,
+            classId: _student.classId,
+            name: values.name.trim(),
+            guardianName: values.guardianName.trim(),
+            guardianPhone:
+                normaliseMalaysianPhone(values.guardianPhone) ??
+                values.guardianPhone.trim(),
+            status: _student.status,
+          );
+        });
+      },
+    );
+    if (!saved || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(savedMessage(result, sent: 'Student information saved.')),
+      ),
+    );
   }
 
   Future<void> _copyPhone(BuildContext context, String phone) async {
@@ -435,227 +256,494 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Emergency phone copied.')));
   }
-
-  Widget _picker<T>({
-    required T value,
-    required List<T> options,
-    required String Function(T) label,
-    required ValueChanged<T?> onChanged,
-  }) => DropdownButtonFormField<T>(
-    initialValue: value,
-    isExpanded: true,
-    decoration: const InputDecoration(
-      isDense: true,
-      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-      border: OutlineInputBorder(),
-    ),
-    items: [
-      for (final option in options)
-        DropdownMenuItem(
-          value: option,
-          child: Text(label(option), overflow: TextOverflow.ellipsis),
-        ),
-    ],
-    onChanged: onChanged,
-  );
 }
 
-class _RuleHeading extends StatelessWidget {
-  const _RuleHeading(this.title, {this.semanticHeader = false});
-  final String title;
-  final bool semanticHeader;
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Flexible(
-        child: Semantics(
-          header: semanticHeader,
-          child: Text(title, style: Theme.of(context).textTheme.labelLarge),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(child: Divider(color: AppColors.divider, height: 1)),
-    ],
-  );
-}
+/// The student's mark on one school day.
+typedef _Day = ({DateTime date, AttendanceStatus status});
 
-class _InfoText extends StatefulWidget {
-  const _InfoText({
+/// Text this much larger than normal is stacked rather than side by side.
+bool _stacks(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
+/// A card with a small grey [label], which is a heading for screen readers,
+/// and [trailing] at the right of it, or under it when they do not fit.
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
     required this.label,
-    required this.value,
-    this.semanticsValue,
-    this.onValueTap,
+    required this.children,
+    this.trailing,
   });
+
   final String label;
-  final String value;
-  final String? semanticsValue;
-  final VoidCallback? onValueTap;
+  final Widget? trailing;
+  final List<Widget> children;
 
   @override
-  State<_InfoText> createState() => _InfoTextState();
-}
-
-class _InfoTextState extends State<_InfoText> {
-  TapGestureRecognizer? _tapRecognizer;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncRecognizer();
-  }
-
-  @override
-  void didUpdateWidget(covariant _InfoText oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncRecognizer();
-  }
-
-  void _syncRecognizer() {
-    if (widget.onValueTap == null) {
-      _tapRecognizer?.dispose();
-      _tapRecognizer = null;
-    } else {
-      _tapRecognizer ??= TapGestureRecognizer();
-      _tapRecognizer!.onTap = widget.onValueTap;
-    }
-  }
-
-  @override
-  void dispose() {
-    _tapRecognizer?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = Text.rich(
-      TextSpan(
-        style: Theme.of(context).textTheme.bodyMedium,
-        children: [
-          TextSpan(
-            text: '${widget.label}: ',
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          TextSpan(
-            text: widget.value,
-            recognizer: _tapRecognizer,
-            style: widget.onValueTap == null
-                ? null
-                : TextStyle(
-                    color: AppColors.blue,
-                    decoration: TextDecoration.underline,
-                  ),
-          ),
-        ],
-      ),
-    );
-    return widget.semanticsValue == null
-        ? shown
-        : Semantics(
-            label: '${widget.label}: ${widget.semanticsValue}',
-            onTap: widget.onValueTap,
-            child: ExcludeSemantics(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Align(alignment: Alignment.centerLeft, child: shown),
+  Widget build(BuildContext context) => DashboardCard(
+    color: AppColors.surface,
+    padding: const EdgeInsets.all(AppSpacing.section),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(
+              container: true,
+              header: true,
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.navyMuted,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          );
-  }
-}
-
-class _CountCard extends StatelessWidget {
-  const _CountCard({
-    required this.label,
-    required this.count,
-    required this.color,
-  });
-  final String label;
-  final int count;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    decoration: BoxDecoration(
-      border: Border.all(color: AppColors.divider),
-      borderRadius: BorderRadius.circular(3),
-    ),
-    child: Column(
-      children: [
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+            ?trailing,
+          ],
         ),
-        Text('$count', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        ...children,
       ],
     ),
   );
 }
 
-class _AttendanceRow extends StatelessWidget {
-  const _AttendanceRow({required this.student, required this.register});
+/// The student's initials (there is no photo), name, class and status.
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard({required this.student, required this.className});
+
   final Student student;
-  final AttendanceRegister register;
+  final String className;
+
   @override
   Widget build(BuildContext context) {
-    final status = register.entries[student.id]!;
-    final color = status == AttendanceStatus.absent
-        ? AppColors.absent
-        : status == AttendanceStatus.late
-        ? AppColors.late
-        : AppColors.present;
-    const monthNames = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    final dateLabel =
-        '${register.date.day} ${monthNames[register.date.month - 1]} ${register.date.year}';
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
+    final active = student.status == StudentStatus.active;
+    return DashboardCard(
+      color: AppColors.surface,
+      padding: const EdgeInsets.all(AppSpacing.section),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              key: const Key('student-initials'),
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.blueTint,
+                shape: BoxShape.circle,
+              ),
+              // Scaled to fit the circle at any system font size.
+              child: FittedBox(
+                child: Text(
+                  ProfileScreen.initialsOf(student.name),
+                  style: TextStyle(
+                    color: AppColors.blue,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    student.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _Tag(
+                      text: className,
+                      semanticsLabel: 'Class $className',
+                      color: AppColors.processedText,
+                      background: AppColors.processedSurface,
+                    ),
+                    _Tag(
+                      key: const Key('student-status'),
+                      text: active ? 'Active' : 'Archived',
+                      icon: active
+                          ? Icons.check_circle_rounded
+                          : Icons.archive_outlined,
+                      color: active
+                          ? AppColors.present
+                          : AppColors.processedText,
+                      background: active
+                          ? AppColors.presentTint
+                          : AppColors.processedSurface,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A short word on a tinted background, with an icon where the colour
+/// carries a meaning, so it never depends on colour alone.
+class _Tag extends StatelessWidget {
+  const _Tag({
+    super.key,
+    required this.text,
+    required this.color,
+    required this.background,
+    this.icon,
+    this.semanticsLabel,
+  });
+
+  /// A mark, e.g. "Absent".
+  _Tag.status(AttendanceStatus status)
+    : this(
+        text: status.label,
+        icon: status.icon,
+        color: status.color,
+        background: status.tint,
+      );
+
+  final String text;
+  final String? semanticsLabel;
+  final IconData? icon;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon case final icon?) ...[
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              semanticsLabel: semanticsLabel,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+extension on AttendanceStatus {
+  Color get tint => switch (this) {
+    AttendanceStatus.present => AppColors.presentTint,
+    AttendanceStatus.absent => AppColors.absentTint,
+    AttendanceStatus.late => AppColors.lateTint,
+  };
+}
+
+/// The guardian and their phone number, with a button to copy it.
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({required this.student, required this.onCopy});
+
+  final Student student;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    const notRecorded = StudentDetailsScreen.notRecorded;
+    final text = Theme.of(context).textTheme;
+    final guardian = student.guardianName.trim();
+    final phone = student.guardianPhone.trim();
+    final copy = IconButton.outlined(
+      key: const Key('copy-phone'),
+      tooltip: 'Copy phone number',
+      onPressed: onCopy,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(48),
+        foregroundColor: AppColors.navy,
+        side: BorderSide(color: AppColors.fieldBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: const Icon(Icons.copy_rounded, size: 20),
+    );
+    final number = _ContactLine(
+      icon: Icons.phone_outlined,
+      semanticsLabel:
+          'Phone: ${phone.isEmpty ? notRecorded : StudentDetailsScreen.spokenDigits(phone)}',
+      child: Text(
+        phone.isEmpty ? notRecorded : displayMalaysianPhone(phone),
+        style: text.bodyLarge,
+      ),
+    );
+    return _SectionCard(
+      label: 'Emergency contact',
+      children: [
+        _ContactLine(
+          icon: Icons.person_outline_rounded,
+          semanticsLabel:
+              'Guardian: ${guardian.isEmpty ? notRecorded : guardian}',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                guardian.isEmpty ? notRecorded : guardian,
+                style: text.bodyLarge,
+              ),
+              Text(
+                'Guardian',
+                style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (phone.isEmpty)
+          number
+        else if (_stacks(context)) ...[
+          number,
+          const SizedBox(height: 8),
+          Align(alignment: AlignmentDirectional.centerEnd, child: copy),
+        ] else
+          Row(
+            children: [
+              Expanded(child: number),
+              const SizedBox(width: 8),
+              copy,
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// An icon and [child], read by screen readers as [semanticsLabel].
+class _ContactLine extends StatelessWidget {
+  const _ContactLine({
+    required this.icon,
+    required this.semanticsLabel,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String semanticsLabel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: semanticsLabel,
+    excludeSemantics: true,
+    child: Row(
+      children: [
+        Icon(icon, color: AppColors.navyMuted),
+        const SizedBox(width: 16),
+        Expanded(child: child),
+      ],
+    ),
+  );
+}
+
+/// The month shown, between buttons to the previous and next one; a button
+/// is off when its callback is null.
+class _MonthSwitcher extends StatelessWidget {
+  const _MonthSwitcher({
+    required this.month,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final DateTime month;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: 'Previous month',
+        color: AppColors.navy,
+        onPressed: onPrevious,
+        icon: const Icon(Icons.chevron_left_rounded),
+      ),
+      Flexible(
+        // Read out again when the month changes.
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            DateFormats.monthYear(month),
+            key: const Key('student-month'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+      ),
+      IconButton(
+        tooltip: 'Next month',
+        color: AppColors.navy,
+        onPressed: onNext,
+        icon: const Icon(Icons.chevron_right_rounded),
+      ),
+    ],
+  );
+}
+
+/// How many days the student was present, late and absent, and their
+/// attendance rate: late counts as attended, as in the monthly report.
+class _MonthCounts extends StatelessWidget {
+  const _MonthCounts({required this.days});
+
+  final List<_Day> days;
+
+  int _count(AttendanceStatus status) =>
+      days.where((day) => day.status == status).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final tiles = [
+      for (final status in const [
+        AttendanceStatus.present,
+        AttendanceStatus.late,
+        AttendanceStatus.absent,
+      ])
+        _CountTile(status: status, count: _count(status)),
+    ];
+    final total = days.length;
+    final attended = total - _count(AttendanceStatus.absent);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_stacks(context))
+          for (final (i, tile) in tiles.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            tile,
+          ]
+        else
+          Row(
+            children: [
+              for (final (i, tile) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: tile),
+              ],
+            ],
+          ),
+        if (total > 0) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            container: true,
+            child: Text.rich(
+              key: const Key('attendance-rate'),
+              TextSpan(
+                style: text.bodySmall?.copyWith(color: AppColors.navyMuted),
+                children: [
+                  const TextSpan(text: 'Attendance rate '),
+                  TextSpan(
+                    text: '${(attended * 100 / total).round()}%',
+                    style: TextStyle(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' · $total school ${total == 1 ? 'day' : 'days'}',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// e.g. "18" over "Present", read as "Present: 18".
+class _CountTile extends StatelessWidget {
+  _CountTile({required this.status, required this.count})
+    : super(key: Key('count-${status.name}'));
+
+  final AttendanceStatus status;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      container: true,
+      label: '${status.label}: $count',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        decoration: BoxDecoration(
+          color: status.tint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '$count',
+              style: text.titleLarge?.copyWith(color: status.color),
+            ),
+            Text(
+              status.label,
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: status.color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A school day and the student's mark, the mark under the date when they
+/// do not fit side by side.
+class _DayRow extends StatelessWidget {
+  const _DayRow({required this.day});
+
+  final _Day day;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         runSpacing: 4,
         children: [
-          Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                status == AttendanceStatus.absent
-                    ? Icons.cancel
-                    : status == AttendanceStatus.late
-                    ? Icons.schedule
-                    : Icons.check_circle,
-                color: color,
-                size: 18,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                status.label,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: color, fontWeight: FontWeight.w600),
-              ),
-            ],
+          Text(
+            DateFormats.weekdayDayMonth(day.date),
+            semanticsLabel: DateFormats.long(day.date),
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
+          _Tag.status(day.status),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
