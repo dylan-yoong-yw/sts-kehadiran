@@ -117,6 +117,20 @@ String? normaliseMalaysianPhone(String? value) {
   return malaysianPhonePattern.hasMatch(phone) ? phone : null;
 }
 
+/// A stored phone number spaced for reading, e.g. `+60123456789` as
+/// "+60 12-345 6789" and `+6082123456` as "+60 82-123 456". For display
+/// only. A number not in the stored form is returned unchanged.
+String displayMalaysianPhone(String phone) {
+  if (!malaysianPhonePattern.hasMatch(phone)) return phone;
+  final digits = phone.substring(3);
+  // Mobiles (1x) and East Malaysia (8x) have two-digit prefixes.
+  final prefix = digits.startsWith(RegExp('[18]')) ? 2 : 1;
+  final number = digits.substring(prefix);
+  final split = number.length == 6 ? 3 : number.length - 4;
+  return '+60 ${digits.substring(0, prefix)}-'
+      '${number.substring(0, split)} ${number.substring(split)}';
+}
+
 String? validateGuardianPhone(String? value) {
   if ((value ?? '').trim().isEmpty) {
     return 'Please enter the parent or guardian’s phone number.';

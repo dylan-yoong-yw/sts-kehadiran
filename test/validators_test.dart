@@ -127,6 +127,23 @@ void main() {
       });
     });
 
+    test('stored numbers are spaced for display, others left alone', () {
+      const cases = {
+        '+60123456789': '+60 12-345 6789',
+        '+601123456789': '+60 11-2345 6789',
+        '+60321612345': '+60 3-2161 2345',
+        '+6041234567': '+60 4-123 4567',
+        '+6082123456': '+60 82-123 456',
+        // Not in the stored form, e.g. typed in the console.
+        '012-345 6789': '012-345 6789',
+        '+6591234567': '+6591234567',
+        '': '',
+      };
+      cases.forEach((stored, shown) {
+        expect(displayMalaysianPhone(stored), shown, reason: stored);
+      });
+    });
+
     test('other numbers are refused', () {
       for (final input in [
         '12345',

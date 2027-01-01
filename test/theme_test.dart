@@ -115,6 +115,14 @@ void main() {
             expect(contrast(mark, surface), greaterThanOrEqualTo(4.5));
           }
         }
+        // Tags and count tiles: each mark on its own tint.
+        for (final (mark, tint) in [
+          (AppColors.present, AppColors.presentTint),
+          (AppColors.absent, AppColors.absentTint),
+          (AppColors.late, AppColors.lateTint),
+        ]) {
+          expect(contrast(mark, tint), greaterThanOrEqualTo(4.5));
+        }
         // Greyed, processed registers stay readable.
         expect(
           contrast(AppColors.processedText, AppColors.processedSurface),

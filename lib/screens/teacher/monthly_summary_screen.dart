@@ -154,6 +154,7 @@ class _MonthlySummaryScreenState extends State<MonthlySummaryScreen> {
           children: [
             IconButton(
               tooltip: 'Previous month',
+              color: AppColors.navy,
               icon: const Icon(Icons.chevron_left_rounded),
               onPressed: controller.loading
                   ? null
@@ -169,6 +170,7 @@ class _MonthlySummaryScreenState extends State<MonthlySummaryScreen> {
             ),
             IconButton(
               tooltip: 'Next month',
+              color: AppColors.navy,
               icon: const Icon(Icons.chevron_right_rounded),
               onPressed: controller.loading || !controller.canGoForward
                   ? null

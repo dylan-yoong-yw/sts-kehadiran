@@ -9,6 +9,8 @@ void main() {
     expect(DateFormats.dayMonthYear(date), '21 October 2026');
     expect(DateFormats.short(date), '21 Oct 2026');
     expect(DateFormats.dayMonth(date), '21 Oct');
+    expect(DateFormats.weekdayDayMonth(date), 'Wed, 21 Oct');
+    expect(DateFormats.monthYear(date), 'October 2026');
   });
 
   test('formats 12-hour times', () {
