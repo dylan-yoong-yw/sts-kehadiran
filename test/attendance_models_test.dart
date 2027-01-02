@@ -96,6 +96,19 @@ void main() {
       expect(read.updatedBy, 'teacher-1');
     });
 
+    test('a past student is stored as "past_student" and never read as '
+        'active', () {
+      const past = Student(
+        id: 's4',
+        name: 'Ali',
+        classId: 'c1',
+        status: StudentStatus.pastStudent,
+      );
+      expect(past.toMap()['status'], 'past_student');
+      expect(Student.fromMap('s4', past.toMap()), past);
+      expect(StudentStatus.parse(' Past_Student '), StudentStatus.pastStudent);
+    });
+
     test('an unknown status counts as active', () {
       final read = Student.fromMap('s1', {
         ...student.toMap(),

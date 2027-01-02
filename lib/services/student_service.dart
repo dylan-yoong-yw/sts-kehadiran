@@ -50,7 +50,7 @@ Map<String, Object> newStudentFields({
   'classId': classId,
   'guardianName': details.guardianName,
   'guardianPhone': details.guardianPhone,
-  'status': StudentStatus.active.name,
+  'status': StudentStatus.active.stored,
   'updatedAt': at,
   'updatedBy': uid,
 };
@@ -74,7 +74,7 @@ Map<String, Object> studentStatusUpdate({
   required StudentStatus status,
   required String uid,
   required Object at,
-}) => {'status': status.name, 'updatedAt': at, 'updatedBy': uid};
+}) => {'status': status.stored, 'updatedAt': at, 'updatedBy': uid};
 
 /// The class teacher's own students (FR-02, teacher side): list, add, edit,
 /// archive and restore. Students are never deleted, so old registers still
@@ -88,7 +88,7 @@ Map<String, Object> studentStatusUpdate({
 /// can stand in for Firestore.
 abstract class StudentService {
   /// The students of [classId], by name: only active ones unless
-  /// [includeArchived]. Emits again whenever one changes.
+  /// [includeArchived], which adds archived and past students. Emits again whenever one changes.
   Stream<List<Student>> watchStudents(
     String classId, {
     bool includeArchived = false,
@@ -104,8 +104,8 @@ abstract class StudentService {
   });
 
   /// Changes a student's name and guardian. Throws a
-  /// [StudentValidationException], [StudentNotFoundException] or
-  /// [NotYourClassException].
+  /// [StudentValidationException], [StudentNotFoundException],
+  /// [NotYourClassException] or [StudentGraduatedException].
   Future<SaveResult> updateStudent(
     String studentId, {
     required String name,
@@ -114,9 +114,11 @@ abstract class StudentService {
   });
 
   /// Marks the student as having left: hidden from new registers but kept.
+  /// Throws a [StudentGraduatedException] for a past student.
   Future<SaveResult> archiveStudent(String studentId);
 
-  /// Undoes [archiveStudent].
+  /// Undoes [archiveStudent]. Throws a [StudentGraduatedException] for a
+  /// past student.
   Future<SaveResult> restoreStudent(String studentId);
 }
 
@@ -194,7 +196,8 @@ class FirestoreStudentService implements StudentService {
     }
   }
 
-  /// The student's document, after checking [uid] owns their class.
+  /// The student's document, after checking [uid] owns their class and they
+  /// have not graduated.
   Future<DocumentReference<Map<String, dynamic>>> _ownStudent(
     String studentId,
     String uid,
@@ -211,6 +214,9 @@ class FirestoreStudentService implements StudentService {
       throw StudentNotFoundException(studentId);
     }
     await _checkOwns(student.classId, uid);
+    if (student.status == StudentStatus.pastStudent) {
+      throw StudentGraduatedException(studentId);
+    }
     return ref;
   }
 
@@ -329,6 +335,9 @@ class InMemoryStudentService implements StudentService {
         classes.student(studentId) ??
         (throw StudentNotFoundException(studentId));
     _checkOwns(student.classId, uid);
+    if (student.status == StudentStatus.pastStudent) {
+      throw StudentGraduatedException(studentId);
+    }
     return student;
   }
 

@@ -180,6 +180,20 @@ void main() {
     expect(find.text('Active'), findsNothing);
   });
 
+  testWidgets('a graduate is tagged as a past student', (tester) async {
+    await _pump(
+      tester,
+      student: const Student(
+        id: 's2',
+        name: 'Bella Tiong',
+        classId: '5-bijak',
+        status: StudentStatus.pastStudent,
+      ),
+    );
+    expect(find.text('Past student'), findsOneWidget);
+    expect(find.text('Active'), findsNothing);
+  });
+
   testWidgets('says "Not recorded" for a blank guardian name or phone', (
     tester,
   ) async {

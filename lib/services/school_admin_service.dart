@@ -89,7 +89,8 @@ abstract class SchoolAdminService {
   });
 
   /// Changes a student's name and guardian. Throws a
-  /// [StudentValidationException] or [StudentNotFoundException].
+  /// [StudentValidationException], [StudentNotFoundException] or
+  /// [StudentGraduatedException].
   Future<SaveResult> updateStudent(
     String studentId, {
     required String name,
@@ -98,10 +99,11 @@ abstract class SchoolAdminService {
   });
 
   /// Marks the student as having left: hidden from new registers but kept.
-  /// Throws a [StudentNotFoundException].
+  /// Throws a [StudentNotFoundException] or [StudentGraduatedException].
   Future<SaveResult> archiveStudent(String studentId);
 
-  /// Undoes [archiveStudent]. Throws a [StudentNotFoundException].
+  /// Undoes [archiveStudent]. Throws a [StudentNotFoundException] or
+  /// [StudentGraduatedException].
   Future<SaveResult> restoreStudent(String studentId);
 
   /// Deletes a student who is not marked in any attendance register, of any
@@ -162,13 +164,18 @@ class FirestoreSchoolAdminService implements SchoolAdminService {
     if (!snapshot.exists) throw ClassNotFoundException(classId);
   }
 
-  /// The student's document, after checking it exists.
-  Future<DocumentReference<Map<String, dynamic>>> _existingStudent(
+  /// The student's document, after checking it exists and the student has
+  /// not graduated.
+  Future<DocumentReference<Map<String, dynamic>>> _changeableStudent(
     String studentId,
   ) async {
     final ref = _students.doc(studentId);
     final snapshot = await _read(ref.get);
     if (!snapshot.exists) throw StudentNotFoundException(studentId);
+    if (StudentStatus.parse(snapshot.data()?['status']) ==
+        StudentStatus.pastStudent) {
+      throw StudentGraduatedException(studentId);
+    }
     return ref;
   }
 
@@ -239,7 +246,7 @@ class FirestoreSchoolAdminService implements SchoolAdminService {
       guardianPhone: guardianPhone,
     );
     final uid = _uid();
-    final ref = await _existingStudent(studentId);
+    final ref = await _changeableStudent(studentId);
     return sendOrQueue(
       ref.update(
         studentDetailsUpdate(
@@ -254,7 +261,7 @@ class FirestoreSchoolAdminService implements SchoolAdminService {
 
   Future<SaveResult> _setStatus(String studentId, StudentStatus status) async {
     final uid = _uid();
-    final ref = await _existingStudent(studentId);
+    final ref = await _changeableStudent(studentId);
     return sendOrQueue(
       ref.update(
         studentStatusUpdate(
@@ -393,6 +400,14 @@ class InMemorySchoolAdminService implements SchoolAdminService {
   Student _existingStudent(String studentId) =>
       classes.student(studentId) ?? (throw StudentNotFoundException(studentId));
 
+  Student _changeableStudent(String studentId) {
+    final student = _existingStudent(studentId);
+    if (student.status == StudentStatus.pastStudent) {
+      throw StudentGraduatedException(studentId);
+    }
+    return student;
+  }
+
   Student _with(
     Student student, {
     StudentDetails? details,
@@ -470,14 +485,14 @@ class InMemorySchoolAdminService implements SchoolAdminService {
       guardianPhone: guardianPhone,
     );
     final uid = _uid();
-    final student = _existingStudent(studentId);
+    final student = _changeableStudent(studentId);
     classes.putStudent(_with(student, details: details, uid: uid));
     return SaveResult.sent;
   }
 
   Future<SaveResult> _setStatus(String studentId, StudentStatus status) async {
     final uid = _uid();
-    final student = _existingStudent(studentId);
+    final student = _changeableStudent(studentId);
     classes.putStudent(_with(student, status: status, uid: uid));
     return SaveResult.sent;
   }

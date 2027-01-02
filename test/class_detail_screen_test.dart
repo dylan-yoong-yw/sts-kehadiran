@@ -190,6 +190,45 @@ void main() {
     expect(find.text('Bella Tiong'), findsNothing);
   });
 
+  testWidgets('past students show with the archived ones, read-only', (
+    tester,
+  ) async {
+    setScreen(tester, const Size(412, 915));
+    await _pump(
+      tester,
+      services: _services(
+        students: const [
+          ..._students,
+          Student(
+            id: 'b9',
+            name: 'Gopal Raj',
+            classId: '5-bijak',
+            guardianName: 'Raj Kumar',
+            status: StudentStatus.pastStudent,
+          ),
+        ],
+      ),
+    );
+    expect(find.text('2 students'), findsOneWidget);
+    expect(find.text('Gopal Raj'), findsNothing);
+
+    await tester.tap(_showArchived);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Gopal Raj'),
+      200,
+      scrollable: find.descendant(of: _list, matching: find.byType(Scrollable)),
+    );
+    expect(find.byKey(const Key('past-heading')), findsOneWidget);
+    expect(find.text('Guardian: Raj Kumar'), findsOneWidget);
+    for (final action in ['archive', 'restore', 'delete']) {
+      expect(find.byKey(Key('$action-b9')), findsNothing);
+    }
+    await tester.tap(find.text('Gopal Raj'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(StudentFormDialog), findsNothing);
+  });
+
   testWidgets('a class with no students or class teacher says so', (
     tester,
   ) async {

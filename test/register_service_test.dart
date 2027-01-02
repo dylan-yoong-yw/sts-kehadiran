@@ -36,6 +36,12 @@ const _students = [
     classId: '5-bijak',
     status: StudentStatus.archived,
   ),
+  Student(
+    id: 'b5',
+    name: 'Farah',
+    classId: '5-bijak',
+    status: StudentStatus.pastStudent,
+  ),
   Student(id: 'm1', name: 'Emily', classId: '5-mesra'),
 ];
 
@@ -346,6 +352,15 @@ void main() {
         await ali.submitRegister('5-bijak', _day, {..._marks, 'b4': _a});
         expect((await world.stored('5-bijak', _day))!.entries['b4'], _a);
       });
+
+      test(
+        'past students need no mark, and keep the marks they have',
+        () async {
+          await ali.submitRegister('5-bijak', _day, {..._marks, 'b5': _a});
+          await ali.submitRegister('5-bijak', _day, _marks);
+          expect((await world.stored('5-bijak', _day))!.entries['b5'], _a);
+        },
+      );
 
       test("resubmitting keeps a transferred student's mark", () async {
         await ali.submitRegister('5-bijak', _day, _marks);

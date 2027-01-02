@@ -42,6 +42,16 @@ const _students = [
   ),
 ];
 
+/// Graduated from 5 Bijak in a year-end promotion.
+const _past = Student(
+  id: 'b9',
+  name: 'Gopal Raj',
+  classId: '5-bijak',
+  guardianName: 'Raj Kumar',
+  guardianPhone: '+60120000009',
+  status: StudentStatus.pastStudent,
+);
+
 final _now = DateTime(2026, 10, 21, 7, 30);
 
 const _ali = Teacher(
@@ -76,6 +86,9 @@ abstract class _World {
   Future<SchoolClass?> storedClass(String id);
   Future<Student?> storedStudent(String id);
   Future<void> putRegister(AttendanceRegister register);
+
+  /// Stores [student] directly.
+  Future<void> putStudent(Student student);
 
   /// Moves a student to another class, as the transfer does (FR-09).
   Future<void> transfer(String studentId, String classId);
@@ -118,6 +131,9 @@ class _InMemoryWorld implements _World {
       attendance.put(register);
 
   @override
+  Future<void> putStudent(Student student) async => classes.putStudent(student);
+
+  @override
   Future<void> transfer(String studentId, String classId) async {
     final student = classes.student(studentId)!;
     classes.putStudent(
@@ -150,6 +166,10 @@ class _FirestoreWorld implements _World {
   @override
   Future<void> putRegister(AttendanceRegister register) =>
       db.collection('attendance').doc(register.id).set(register.toMap());
+
+  @override
+  Future<void> putStudent(Student student) =>
+      db.collection('students').doc(student.id).set(student.toMap());
 
   @override
   Future<void> transfer(String studentId, String classId) =>
@@ -582,6 +602,35 @@ void main() {
             );
           }
           expect(await world.storedStudent('nobody'), isNull);
+        });
+
+        test('a past student is not counted, and is locked', () async {
+          await world.putStudent(_past);
+          expect(await world.reader.watchActiveStudentCounts().first, {
+            '5-bijak': 1,
+          });
+          for (final change in [
+            () => admin.archiveStudent('b9'),
+            () => admin.restoreStudent('b9'),
+            () => admin.updateStudent(
+              'b9',
+              name: 'Gopal',
+              guardianName: 'Raj Kumar',
+              guardianPhone: '0123456789',
+            ),
+          ]) {
+            await expectLater(
+              change(),
+              throwsA(
+                isA<StudentGraduatedException>().having(
+                  (e) => e.studentId,
+                  'studentId',
+                  'b9',
+                ),
+              ),
+            );
+          }
+          expect(await world.storedStudent('b9'), _past);
         });
 
         test('active counts follow changes', () async {

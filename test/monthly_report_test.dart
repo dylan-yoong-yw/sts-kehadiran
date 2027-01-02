@@ -115,6 +115,24 @@ void main() {
       );
     });
 
+    test('lists past students only when marked, and says so', () {
+      Student past(String id, String name) => Student(
+        id: id,
+        name: name,
+        classId: '5-bijak',
+        status: StudentStatus.pastStudent,
+      );
+      final report = ClassReport.build(
+        schoolClass: _bijak,
+        registers: _bijakRegisters,
+        classStudents: [past('s1', 'Tan Mei Ling'), past('s9', 'Gopal Raj')],
+      );
+      expect([
+        for (final r in report.rows) (r.name, r.note),
+      ], contains(('Tan Mei Ling', 'past student')));
+      expect(report.rows.map((r) => r.name), isNot(contains('Gopal Raj')));
+    });
+
     test('marks per day, counts and attendance % (late counts as '
         'attending)', () {
       final alvin = report.rows.first;
