@@ -2,8 +2,8 @@
 
 Checks `firestore.rules` in the Firestore emulator: the teacher side
 (classes, students, attendance; FR-02, FR-03), the admin's classes and
-students (FR-02), the admin's student transfer (FR-09) and that the other
-admin rules still work. **Not part of
+students (FR-02), the admin's student transfer (FR-09), the year-end
+promotion and that the other admin rules still work. **Not part of
 Flutter CI**: run it by hand after changing the rules, before publishing
 them.
 
@@ -73,3 +73,8 @@ must refuse; each `assertSucceeds` case one they must allow.
   class's registers: an admin cannot move or change one, with a transfer
   or without. The old class's teacher can still resubmit with the
   transferred student's mark kept.
+- **admin: year-end promotion**: only an admin promotes students, and only
+  as part of a batch that is `in_progress`, including 200 students into 30
+  classes in one write; only a `completed` batch can be undone. Nobody edits,
+  archives, restores or transfers a past student. Batches are never deleted,
+  and their snapshots never changed.

@@ -1,6 +1,6 @@
 // Firestore security rules tests for the teacher side (FR-02, FR-03), the
 // admin's classes and students (FR-02), the admin's student transfer
-// (FR-09) and a regression check of the rest
+// (FR-09), the year-end promotion and a regression check of the rest
 // of the admin side. Runs in the Firestore emulator; see README.md. Not part
 // of Flutter CI.
 
@@ -31,6 +31,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -661,6 +662,250 @@ describe('admin: transfer (FR-09)', () => {
 
 // Profile → App Settings: users/{uid}/settings/app, and a user's own title
 // and name (Personal Information).
+// Year-end promotion, written as YearEndPromotionService writes it. Every
+// change to a student names a batch in promotion_batches.
+describe('admin: year-end promotion', () => {
+  const by = (uid = 'admin') => ({ updatedAt: serverTimestamp(), updatedBy: uid });
+  const student = (db, id) => doc(db, `students/${id}`);
+  const seed = (writes) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const batch = writeBatch(ctx.firestore());
+      for (const [path, data] of Object.entries(writes)) batch.set(doc(ctx.firestore(), path), data);
+      await batch.commit();
+    });
+  const active = (classId, changes = {}) => ({
+    name: 'Student',
+    classId,
+    guardianName: 'Guardian',
+    guardianPhone: '+60120000001',
+    status: 'active',
+    ...changes,
+  });
+  const batchDoc = (status, classIds = ['4-bijak', '5-bijak', '5-mesra', '1-amanah']) => ({
+    academicYear: 2026,
+    status,
+    classCountsAfter: Object.fromEntries(classIds.map((id) => [id, 0])),
+  });
+
+  const move = (from, to, changes = {}) => ({
+    classId: to,
+    lastClassId: from,
+    lastPromotionBatchId: 'running',
+    ...by(),
+    ...changes,
+  });
+  const graduate = (from, changes = {}) => ({
+    status: 'past_student',
+    graduationYear: 2026,
+    archiveLabel: 'Year 2026',
+    archivedAt: serverTimestamp(),
+    lastClassId: from,
+    lastPromotionBatchId: 'running',
+    ...by(),
+    ...changes,
+  });
+  const undo = (to, changes = {}) => ({
+    classId: to,
+    status: 'active',
+    graduationYear: deleteField(),
+    archiveLabel: deleteField(),
+    archivedAt: deleteField(),
+    lastClassId: deleteField(),
+    lastPromotionBatchId: deleteField(),
+    ...by(),
+    ...changes,
+  });
+
+  // f4 is still to be promoted. moved and grad were promoted by the batch
+  // "done"; movedNow and gradNow by "running", which has not finished.
+  beforeEach(() => {
+    const moved = (batch) => active('5-bijak', { lastClassId: '4-bijak', lastPromotionBatchId: batch });
+    const grad = (batch) =>
+      active('5-bijak', {
+        status: 'past_student',
+        graduationYear: 2026,
+        archiveLabel: 'Year 2026',
+        archivedAt: Timestamp.now(),
+        lastClassId: '5-bijak',
+        lastPromotionBatchId: batch,
+      });
+    return seed({
+      'classes/4-bijak': { name: '4 Bijak', teacherId: 'ali' },
+      'promotion_batches/running': batchDoc('in_progress'),
+      'promotion_batches/done': batchDoc('completed'),
+      'promotion_batches/undone': batchDoc('undone'),
+      'promotion_batches/done/snapshots/moved': { studentId: 'moved', previousClassId: '4-bijak' },
+      'students/f4': active('4-bijak'),
+      'students/left': active('4-bijak', { status: 'archived' }),
+      'students/moved': moved('done'),
+      'students/movedNow': moved('running'),
+      'students/grad': grad('done'),
+      'students/gradNow': grad('running'),
+    });
+  });
+
+  test('an admin moves a student up and graduates Form 5 in a running batch', async () => {
+    const db = as('admin');
+    await assertSucceeds(updateDoc(student(db, 'f4'), move('4-bijak', '5-bijak')));
+    await assertSucceeds(updateDoc(student(db, 'b1'), graduate('5-bijak')));
+  });
+
+  test('a student promoted last year is promoted again', () =>
+    assertSucceeds(updateDoc(student(as('admin'), 'moved'), graduate('5-bijak'))));
+
+  test('teachers and signed-out users cannot promote, graduate or undo', async () => {
+    for (const db of [as('ali'), anon()]) {
+      await assertFails(updateDoc(student(db, 'f4'), move('4-bijak', '5-bijak', by('ali'))));
+      await assertFails(updateDoc(student(db, 'b1'), graduate('5-bijak', by('ali'))));
+      await assertFails(updateDoc(student(db, 'moved'), undo('4-bijak', by('ali'))));
+      await assertFails(updateDoc(student(db, 'grad'), undo('5-bijak', by('ali'))));
+    }
+  });
+
+  test('a promotion needs a batch that is running', async () => {
+    const db = as('admin');
+    for (const lastPromotionBatchId of ['done', 'undone', 'missing', 5]) {
+      await assertFails(updateDoc(student(db, 'f4'), move('4-bijak', '5-bijak', { lastPromotionBatchId })));
+      await assertFails(updateDoc(student(db, 'b1'), graduate('5-bijak', { lastPromotionBatchId })));
+    }
+    const { lastPromotionBatchId: _, ...noBatch } = graduate('5-bijak');
+    await assertFails(updateDoc(student(db, 'b1'), noBatch));
+  });
+
+  test('a move is to a class in the batch, with the old class, who and when', async () => {
+    const ref = student(as('admin'), 'f4');
+    await assertFails(updateDoc(ref, move('4-bijak', '9-missing')));
+    await assertFails(updateDoc(ref, move('4-bijak', null)));
+    await assertFails(updateDoc(ref, move('5-mesra', '5-bijak')));
+    await assertFails(updateDoc(ref, move('4-bijak', '5-bijak', { updatedBy: 'ali' })));
+    await assertFails(updateDoc(ref, move('4-bijak', '5-bijak', { updatedAt: Timestamp.fromDate(new Date('2026-01-01')) })));
+    await assertFails(updateDoc(ref, move('4-bijak', '5-bijak', { name: 'Renamed' })));
+    await assertFails(updateDoc(ref, move('4-bijak', '5-bijak', { status: 'archived' })));
+  });
+
+  test("graduating records the batch's year and the time, and keeps the class", async () => {
+    const ref = student(as('admin'), 'b1');
+    await assertFails(updateDoc(ref, graduate('5-bijak', { graduationYear: 2025 })));
+    await assertFails(updateDoc(ref, graduate('5-bijak', { graduationYear: '2026' })));
+    await assertFails(updateDoc(ref, graduate('5-bijak', { archiveLabel: 2026 })));
+    await assertFails(updateDoc(ref, graduate('5-bijak', { archivedAt: Timestamp.fromDate(new Date('2026-01-01')) })));
+    await assertFails(updateDoc(ref, graduate('5-bijak', { classId: '5-mesra' })));
+    await assertFails(updateDoc(ref, graduate('5-bijak', { classId: null })));
+  });
+
+  test('only active students are promoted', async () => {
+    const db = as('admin');
+    await assertFails(updateDoc(student(db, 'left'), move('4-bijak', '5-bijak')));
+    await assertFails(updateDoc(student(db, 'grad'), move('5-bijak', '5-mesra')));
+    await assertFails(updateDoc(student(db, 'grad'), graduate('5-bijak')));
+  });
+
+  test('a past student cannot be edited, archived, restored or transferred', async () => {
+    for (const uid of ['admin', 'ali']) {
+      for (const id of ['grad', 'gradNow']) {
+        const ref = student(as(uid), id);
+        await assertFails(updateDoc(ref, { name: 'Renamed', ...by(uid) }));
+        await assertFails(updateDoc(ref, { guardianPhone: '+60198765432', ...by(uid) }));
+        await assertFails(updateDoc(ref, { status: 'archived', ...by(uid) }));
+        await assertFails(updateDoc(ref, { status: 'active', ...by(uid) }));
+        await assertFails(updateDoc(ref, { classId: '5-mesra', ...by(uid) }));
+      }
+    }
+  });
+
+  test('nobody makes a past student by an ordinary edit', async () => {
+    await assertFails(updateDoc(student(as('admin'), 'b1'), { status: 'past_student', ...by() }));
+    await assertFails(updateDoc(student(as('ali'), 'b1'), { status: 'past_student', ...by('ali') }));
+  });
+
+  test("a past student's teacher can still read them", () =>
+    assertSucceeds(getDoc(student(as('ali'), 'grad'))));
+
+  test('an admin undoes a completed batch, and can repeat it', async () => {
+    const db = as('admin');
+    for (const [id, classId] of [['moved', '4-bijak'], ['grad', '5-bijak']]) {
+      await assertSucceeds(updateDoc(student(db, id), undo(classId)));
+      // Pressing Undo again after it stopped partway.
+      await assertSucceeds(updateDoc(student(db, id), undo(classId)));
+      const data = (await getDoc(student(db, id))).data();
+      assert.equal(data.status, 'active');
+      assert.equal(data.classId, classId);
+      assert.equal('graduationYear' in data, false);
+    }
+  });
+
+  test("undoing puts back the year before's promotion fields", () =>
+    assertSucceeds(
+      updateDoc(student(as('admin'), 'moved'), undo('4-bijak', { lastClassId: '1-amanah', lastPromotionBatchId: 'undone' })),
+    ));
+
+  test('a batch that is not completed cannot be undone', async () => {
+    await assertFails(updateDoc(student(as('admin'), 'gradNow'), undo('5-bijak')));
+    await assertFails(updateDoc(student(as('admin'), 'movedNow'), undo('4-bijak')));
+  });
+
+  test('an undo changes nothing else, and leaves the student active', async () => {
+    const ref = student(as('admin'), 'grad');
+    await assertFails(updateDoc(ref, undo('9-missing')));
+    await assertFails(updateDoc(ref, undo('5-bijak', { status: 'archived' })));
+    await assertFails(updateDoc(ref, undo('5-bijak', { name: 'Renamed' })));
+    await assertFails(updateDoc(ref, undo('5-bijak', { archivedAt: serverTimestamp() })));
+    await assertFails(updateDoc(ref, undo('5-bijak', { updatedBy: 'ali' })));
+  });
+
+  test('a full write of 200 students into 30 classes is allowed, and undone', async () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `s${i}`);
+    const classIds = Array.from({ length: 30 }, (_, i) => `c${i}`);
+    const from = (i) => classIds[i % 30];
+    const to = (i) => classIds[(i + 1) % 30];
+    await seed({
+      ...Object.fromEntries(classIds.map((id) => [`classes/${id}`, { name: id, teacherId: null }])),
+      ...Object.fromEntries(ids.map((id, i) => [`students/${id}`, active(from(i))])),
+      'promotion_batches/running': batchDoc('in_progress', classIds),
+    });
+    const db = as('admin');
+    const run = writeBatch(db);
+    ids.forEach((id, i) => {
+      run.set(doc(db, `promotion_batches/running/snapshots/${id}`), { studentId: id, previousClassId: from(i) });
+      run.update(student(db, id), i % 5 === 0 ? graduate(from(i)) : move(from(i), to(i)));
+    });
+    await assertSucceeds(run.commit());
+
+    await assertSucceeds(updateDoc(doc(db, 'promotion_batches/running'), { status: 'completed' }));
+    const back = writeBatch(db);
+    ids.forEach((id, i) => back.update(student(db, id), undo(from(i))));
+    await assertSucceeds(back.commit());
+  });
+
+  test('batches: admins read, create and update; nobody deletes', async () => {
+    const db = as('admin');
+    await assertSucceeds(getDocs(query(collection(db, 'promotion_batches'), where('status', '==', 'completed'))));
+    await assertSucceeds(setDoc(doc(db, 'promotion_batches/new'), batchDoc('in_progress')));
+    await assertSucceeds(updateDoc(doc(db, 'promotion_batches/new'), { status: 'completed' }));
+    await assertFails(deleteDoc(doc(db, 'promotion_batches/new')));
+  });
+
+  test('snapshots: admins read and create; nobody changes or deletes one', async () => {
+    const db = as('admin');
+    await assertSucceeds(getDocs(collection(db, 'promotion_batches/done/snapshots')));
+    await assertSucceeds(setDoc(doc(db, 'promotion_batches/running/snapshots/f4'), { studentId: 'f4' }));
+    await assertFails(updateDoc(doc(db, 'promotion_batches/done/snapshots/moved'), { previousClassId: '5-mesra' }));
+    await assertFails(deleteDoc(doc(db, 'promotion_batches/done/snapshots/moved')));
+  });
+
+  test('teachers and signed-out users cannot use batches or snapshots', async () => {
+    for (const db of [as('ali'), anon()]) {
+      for (const path of ['promotion_batches/done', 'promotion_batches/done/snapshots/moved']) {
+        await assertFails(getDoc(doc(db, path)));
+        await assertFails(updateDoc(doc(db, path), { status: 'undone' }));
+        await assertFails(deleteDoc(doc(db, path)));
+      }
+      await assertFails(setDoc(doc(db, 'promotion_batches/new'), batchDoc('in_progress')));
+      await assertFails(setDoc(doc(db, 'promotion_batches/running/snapshots/f4'), { studentId: 'f4' }));
+    }
+  });
+});
+
 describe('app settings and personal information', () => {
   const settings = (overrides = {}) => ({
     themeMode: 'dark',

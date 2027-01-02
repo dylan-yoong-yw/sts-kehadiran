@@ -2,17 +2,26 @@ import 'map_fields.dart';
 
 /// Whether a student is still enrolled.
 enum StudentStatus {
-  active,
+  active('active'),
 
   /// Kept so old registers still show the student's name.
-  archived;
+  archived('archived'),
 
-  /// Reads a stored value. Anything other than "archived" counts as active,
-  /// so a typo never hides a student from a register.
-  static StudentStatus parse(Object? value) =>
-      value is String && value.trim().toLowerCase() == 'archived'
-      ? archived
-      : active;
+  /// Graduated from Form 5 in a year-end promotion. Hidden like an archived
+  /// student, but locked: only undoing the promotion makes them active again.
+  pastStudent('past_student');
+
+  const StudentStatus(this.stored);
+
+  /// The value in `students/{id}.status`; not always the same as [name].
+  final String stored;
+
+  /// Reads a stored value. Anything unknown counts as active, so a typo
+  /// never hides a student from a register.
+  static StudentStatus parse(Object? value) {
+    final key = value is String ? value.trim().toLowerCase() : null;
+    return values.firstWhere((s) => s.stored == key, orElse: () => active);
+  }
 }
 
 /// A student, stored at `students/{id}`. See docs/data-model.md.
@@ -77,7 +86,7 @@ class Student {
     'classId': classId,
     'guardianName': guardianName,
     'guardianPhone': guardianPhone,
-    'status': status.name,
+    'status': status.stored,
     'updatedAt': updatedAt,
     'updatedBy': updatedBy,
   };

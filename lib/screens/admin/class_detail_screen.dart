@@ -47,7 +47,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     with TeachersAndClassesData {
   StreamSubscription<List<Student>>? _studentsSub;
 
-  /// The class's students, active and archived; null while loading.
+  /// The class's students, active, archived and past; null while loading.
   List<Student>? _students;
   Object? _studentsError;
 
@@ -320,6 +320,10 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
       for (final s in students)
         if (s.status == StudentStatus.archived) s,
     ];
+    final past = [
+      for (final s in students)
+        if (s.status == StudentStatus.pastStudent) s,
+    ];
     return [
       _ListHeading(title: 'Student list', count: active.length),
       if (active.isEmpty)
@@ -346,6 +350,21 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
           )
         else
           ..._rows(archived),
+        if (past.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.section),
+          _ListHeading(
+            key: const Key('past-heading'),
+            title: 'Past students',
+            count: past.length,
+          ),
+          for (final (i, student) in past.indexed) ...[
+            if (i > 0) const Divider(height: 1),
+            _PastStudentTile(
+              key: Key('student-${student.id}'),
+              student: student,
+            ),
+          ],
+        ],
       ],
     ];
   }
@@ -419,9 +438,7 @@ class _StudentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final archived = student.status == StudentStatus.archived;
-    final guardian = student.guardianName.trim();
     return Row(
       children: [
         Expanded(
@@ -433,26 +450,7 @@ class _StudentTile extends StatelessWidget {
             excludeSemantics: true,
             child: InkWell(
               onTap: onEdit,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(student.name, style: text.bodyLarge),
-                      if (guardian.isNotEmpty)
-                        Text(
-                          'Guardian: $guardian',
-                          style: text.bodyMedium?.copyWith(
-                            color: AppColors.navyMuted,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              child: _StudentNames(student: student),
             ),
           ),
         ),
@@ -472,6 +470,52 @@ class _StudentTile extends StatelessWidget {
           icon: Icon(Icons.delete_outline_rounded, color: AppColors.navyMuted),
         ),
       ],
+    );
+  }
+}
+
+/// A student who graduated. Read-only: only undoing the year-end promotion
+/// changes them.
+class _PastStudentTile extends StatelessWidget {
+  const _PastStudentTile({super.key, required this.student});
+
+  final Student student;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Row(
+      children: [Expanded(child: _StudentNames(student: student))],
+    ),
+  );
+}
+
+/// A student's name over their guardian's, if recorded.
+class _StudentNames extends StatelessWidget {
+  const _StudentNames({required this.student});
+
+  final Student student;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final guardian = student.guardianName.trim();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(student.name, style: text.bodyLarge),
+            if (guardian.isNotEmpty)
+              Text(
+                'Guardian: $guardian',
+                style: text.bodyMedium?.copyWith(color: AppColors.navyMuted),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

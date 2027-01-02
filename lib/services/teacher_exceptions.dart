@@ -81,6 +81,18 @@ class StudentNotFoundException extends TeacherDataException {
   final String studentId;
 }
 
+/// The student graduated in a year-end promotion, so they can no longer be
+/// edited, archived or restored. Firestore rules refuse the same.
+class StudentGraduatedException extends TeacherDataException {
+  const StudentGraduatedException(this.studentId)
+    : super(
+        'This student has graduated, so their record can no longer be '
+        'changed.',
+      );
+
+  final String studentId;
+}
+
 /// What is wrong with a class name (Manage Classes, FR-02). The length
 /// messages are those of [validateClassName].
 enum ClassNameProblem {

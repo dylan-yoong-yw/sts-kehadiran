@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/student.dart';
+
 class StudentMove {
   const StudentMove({
     required this.studentId,
@@ -56,6 +58,11 @@ class YearEndPromotionService {
   final FirebaseFirestore _db;
   final String _currentAdminUid;
   static final RegExp _classPattern = RegExp(r'^([1-5])\s*(.*)$');
+
+  /// A class name without case or spaces, so "4 Bijak" and "4bijak" match.
+  static String _nameKey(String name) =>
+      name.toUpperCase().replaceAll(RegExp(r'\s+'), '');
+
   static const int _maxPromoteStudentsPerBatch = 200; // 2 writes each = 400 ops
   static const int _maxUndoOpsPerBatch =
       400; // safely below Firestore's 500 limit
@@ -82,14 +89,16 @@ class YearEndPromotionService {
 
     final classesSnap = await _db.collection('classes').get();
     final classById = <String, Map<String, dynamic>>{};
-    final classIdByNormalizedName = <String, String>{};
+    final classIdByName = <String, String>{};
+    final classIdByNameKey = <String, String>{};
     final expectedCounts = <String, int>{};
 
     for (final doc in classesSnap.docs) {
       final data = doc.data();
       final name = (data['name'] as String? ?? '').trim();
       classById[doc.id] = data;
-      classIdByNormalizedName[name.toUpperCase()] = doc.id;
+      classIdByName[name.toUpperCase()] = doc.id;
+      classIdByNameKey[_nameKey(name)] = doc.id;
       expectedCounts[doc.id] = 0; // Form 1 classes naturally stay at 0
     }
 
@@ -113,7 +122,6 @@ class YearEndPromotionService {
       if (match == null) continue;
 
       final fromForm = int.parse(match.group(1)!);
-      final suffix = match.group(2)!.trim();
       formCounts[fromForm] = (formCounts[fromForm] ?? 0) + 1;
 
       if (fromForm == 5) {
@@ -134,10 +142,12 @@ class YearEndPromotionService {
           ),
         );
       } else {
-        final nextClassName = suffix.isEmpty
-            ? '${fromForm + 1}'
-            : '${fromForm + 1}$suffix';
-        final toClassId = classIdByNormalizedName[nextClassName.toUpperCase()];
+        // The same name in the next form, e.g. "4 Bijak" to "5 Bijak". A
+        // class spelled the same way wins over one spaced differently.
+        final nextClassName = '${fromForm + 1}${fromClassName.substring(1)}';
+        final toClassId =
+            classIdByName[nextClassName.toUpperCase()] ??
+            classIdByNameKey[_nameKey(nextClassName)];
 
         if (toClassId == null) {
           missingTargets.add(nextClassName);
@@ -216,7 +226,7 @@ class YearEndPromotionService {
           // Keeps classId pointing to the old Form 5 class so teachers can
           // still read historical registers; status 'past_student' locks edits.
           writeBatch.update(studentRef, {
-            'status': 'past_student',
+            'status': StudentStatus.pastStudent.stored,
             'graduationYear': plan.closingYear,
             'archiveLabel': 'Year ${plan.closingYear}',
             'archivedAt': FieldValue.serverTimestamp(),

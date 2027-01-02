@@ -375,7 +375,11 @@ class _HeaderCard extends StatelessWidget {
                     ),
                     _Tag(
                       key: const Key('student-status'),
-                      text: active ? 'Active' : 'Archived',
+                      text: switch (student.status) {
+                        StudentStatus.active => 'Active',
+                        StudentStatus.archived => 'Archived',
+                        StudentStatus.pastStudent => 'Past student',
+                      },
                       icon: active
                           ? Icons.check_circle_rounded
                           : Icons.archive_outlined,

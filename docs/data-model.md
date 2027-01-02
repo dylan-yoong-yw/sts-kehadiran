@@ -73,7 +73,7 @@ the class's name at the time; new registers use the new name.
 
 **Deleting a class** (Classes → Manage Classes → a class → Delete) is for
 one added by mistake. The app refuses if any `attendance` document has its
-`classId`, or any student does, active or archived. Otherwise one
+`classId`, or any student does, active, archived or past. Otherwise one
 transaction deletes the class and removes it from its class teacher's
 `classIds`. Deleting needs the internet. The rules let any admin delete a
 class: they cannot search other collections, so only the app makes these
@@ -103,12 +103,24 @@ Do not edit either field by hand in the console without editing the other.
 | `classId`       | string | yes      | The student's current class.             |
 | `guardianName`  | string | yes      | Parent or guardian to contact (FR-02).   |
 | `guardianPhone` | string | yes      | Malaysian number in one form: `+60` and the number without its leading 0, e.g. `"+60123456789"` (typed as `012-345 6789`). Mobiles have 9 or 10 digits after `+60`, landlines 8 or 9. |
-| `status`        | string | yes      | `active` or `archived`.                  |
+| `status`        | string | yes      | `active`, `archived` or `past_student` (graduated, below). Anything else counts as `active`. |
 | `updatedAt`     | timestamp | set by the app | Server time a teacher or admin last added or changed the student in the app. Missing on students entered in the console. |
 | `updatedBy`     | string | set by the app | uid of that teacher or admin. Missing on students entered in the console. |
+| `lastPromotionBatchId` | string | no | The year-end promotion that last moved the student (`promotion_batches`, below). |
+| `lastClassId`   | string | no       | Their class before that promotion.       |
+| `graduationYear` | number | no      | Past students only: the year they finished Form 5, e.g. `2026`. |
+| `archiveLabel`  | string | no       | Past students only, e.g. `"Year 2026"`.  |
+| `archivedAt`    | timestamp | no    | Past students only: server time they graduated. |
 
 Archived students (e.g. who have left the school) are kept so old registers
 still show their names. New registers include only `active` students.
+
+**Past students** (`past_student`) finished Form 5 in a year-end promotion.
+They keep their last `classId`, so that class's old registers still name
+them, and are left out of lists, new registers and counts like archived
+students. They are also locked: nobody can edit, archive, restore or
+transfer them. Only undoing the promotion makes them active again. Manage
+Classes lists them, read-only, under "Show archived students".
 
 **Deleting a student** is for one added by mistake, by an admin only. The
 app refuses if any register of **any** class has a mark for them
@@ -122,6 +134,56 @@ document ID and edit `name`, `guardianName`, `guardianPhone` and `status`.
 Neither changes `classId` this way: moving a student to another class is
 the admin's transfer (FR-09). Names are 1 to 100 characters with no
 surrounding spaces.
+
+## `promotion_batches/{batchId}`
+
+One year-end promotion (Classes → Transfer Student Record), run by an admin with
+`YearEndPromotionService`. Every active student in Forms 1 to 4 moves to the
+class of the same name in the next form, ignoring case and spaces (`4 Bijak`
+to `5 Bijak`); Form 5 become past students. The form is the first character
+of the class name.
+
+| Field              | Type      | Notes                                       |
+| ------------------ | --------- | ------------------------------------------- |
+| `academicYear`     | number    | The year being closed, e.g. `2026`. A year with an `in_progress` or `completed` batch cannot be run again. |
+| `status`           | string    | `in_progress`, then `completed`, then `undone` if undone. |
+| `executedBy`, `executedAt` | string, timestamp | The admin's uid and the server time it started. |
+| `completedAt`      | timestamp | When it finished. The app offers Undo for the latest. |
+| `undoneBy`, `undoneAt` | string, timestamp | Who undid it, and when.       |
+| `totalStudents`    | number    | How many students it moves.                 |
+| `formCounts`       | map       | Form (`"1"` to `"5"`) to number of students. |
+| `classCountsAfter` | map       | Every class ID to its number of students afterwards. The rules check students' new classes against it. |
+
+`promotion_batches/{batchId}/snapshots/{studentId}` keeps what Undo puts
+back: `previousClassId`, `previousStatus` and the student's earlier
+promotion fields. Each is written in the same step as the student's move, so
+a student has a snapshot only if they were moved.
+
+### Recovering a batch stuck at `in_progress`
+
+If a run stops partway (e.g. the connection drops), its batch stays
+`in_progress`, and the app can neither run that year again nor undo it. An
+admin fixes it in the Firebase console, outside school hours, once sure that
+nobody is still running it:
+
+1. Open Firestore → `promotion_batches` and the document whose `status` is
+   `in_progress`. Note its `totalStudents`, and count the documents in its
+   `snapshots` (query builder → Count).
+2. **No snapshots:** nobody was moved. Change `status` to `undone`, then run
+   the promotion again in the app. Done.
+3. **Otherwise** change `status` to `completed` and add `completedAt`, a
+   timestamp of now. If the count equals `totalStudents`, everyone was
+   moved. Done.
+4. **Fewer snapshots than `totalStudents`:** undo it. Undo refuses while a
+   Form 1 class has active students, and here some have not moved yet. So
+   first rename every Form 1 class in the app to not start with `1`, e.g.
+   `1 Amanah` to `F1 Amanah`.
+5. Reopen Classes → Transfer Student Record and press Undo. Check that the
+   batch is now `undone`.
+6. Rename the Form 1 classes back, then run the promotion again.
+
+Do not edit students by hand, and do not run the promotion again before the
+undo: students already moved would move up twice.
 
 ## `attendance/{classId}_{yyyy-MM-dd}`
 
@@ -279,7 +341,8 @@ A teacher **owns** a class when `classes/{classId}.teacherId` is their uid.
 | ------------ | --------------------------------------------- | --------------------------------------- |
 | `users`      | Read own; edit own title and name only        | Read own; read teachers; update only a teacher's `classIds` |
 | `classes`    | Read own classes only                         | Read; create with exactly a valid `name` and `teacherId: null`; update either only `teacherId` (to `null` or a teacher's uid) or only `name` (valid); delete (the app first checks it has no students or registers) |
-| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId` | Read; in any class that exists: create and update with the same fields and checks as a teacher (`updatedBy` = own uid), never `classId`; transfer (FR-09): update only `classId` (to another class that exists), `updatedAt` (server time) and `updatedBy` (own uid); delete (the app first checks no register marks them) |
+| `students`   | In own classes only: read; create (`status: active`, valid fields, `updatedAt` = server time, `updatedBy` = own uid); update only `name`, `guardianName`, `guardianPhone`, `status` (`active`/`archived`), `updatedAt`, `updatedBy`, never `classId`; never a past student | Read; in any class that exists: create and update with the same fields and checks as a teacher (`updatedBy` = own uid), never `classId`; transfer (FR-09): update only `classId` (to another class that exists), `updatedAt` (server time) and `updatedBy` (own uid); none of these for a past student; promote only as part of an `in_progress` batch, and undo only for a `completed` one; delete (the app first checks no register marks them) |
+| `promotion_batches` | None | Read, create and update; its `snapshots`: read and create only |
 | `attendance` | In own classes only: read (by ID, or a query on `classId`); create at `{classId}_{date}` with `teacherId` = own uid, `status: submitted`, `submittedAt` = server time, `processedAt`, `processedBy` and `editedAt` `null`; update only while `submitted`, and only `entries`, `submittedAt` and `editedAt` (server time) | Read; update `status`, `processedAt`, `processedBy` only, never the marks: a transferred student's (FR-09) stay in their old class's registers |
 | `users/{uid}/settings/app` | Read and write own only, with exactly the fields above | Same as teacher |
 | `aiSummaries` | For own classes only: read by ID; create or replace at `{classId}_{yyyy-MM}_{language}` with exactly the fields above, `generatedBy` = own uid, `generatedAt` = server time | None: the AI summary is for teachers only |

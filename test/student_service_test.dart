@@ -50,6 +50,16 @@ const _students = [
 
 final _now = DateTime(2026, 10, 21, 7, 30);
 
+/// Graduated from 5 Bijak in a year-end promotion.
+const _past = Student(
+  id: 'b9',
+  name: 'Gopal Raj',
+  classId: '5-bijak',
+  guardianName: 'Raj Kumar',
+  guardianPhone: '+60120000009',
+  status: StudentStatus.pastStudent,
+);
+
 /// The same scenarios run against each implementation, so the in-app
 /// sample behaves like Firestore.
 abstract class _World {
@@ -57,6 +67,9 @@ abstract class _World {
 
   /// The stored student, read the way the admin's screens read it.
   Future<Student?> stored(String id);
+
+  /// Stores [student] directly.
+  Future<void> put(Student student);
 }
 
 class _InMemoryWorld implements _World {
@@ -71,6 +84,9 @@ class _InMemoryWorld implements _World {
 
   @override
   Future<Student?> stored(String id) async => classes.student(id);
+
+  @override
+  Future<void> put(Student student) async => classes.putStudent(student);
 }
 
 class _FirestoreWorld implements _World {
@@ -94,6 +110,10 @@ class _FirestoreWorld implements _World {
     final data = (await db.collection('students').doc(id).get()).data();
     return data == null ? null : Student.fromMap(id, data);
   }
+
+  @override
+  Future<void> put(Student student) =>
+      db.collection('students').doc(student.id).set(student.toMap());
 }
 
 Matcher _fieldErrors(Map<String, Object> errors) => throwsA(
@@ -303,6 +323,42 @@ void main() {
         expect(restored.status, StudentStatus.active);
         expect(restored.name, 'chong Wei Jie');
         expect(restored.updatedBy, 'ali');
+      });
+
+      test('a past student is not listed as active, and is locked', () async {
+        await world.put(_past);
+        expect((await ali.watchStudents('5-bijak').first).map((s) => s.id), [
+          'b2',
+          'b1',
+        ]);
+        expect(
+          (await ali.watchStudents('5-bijak', includeArchived: true).first).map(
+            (s) => s.id,
+          ),
+          contains('b9'),
+        );
+        for (final change in [
+          () => ali.archiveStudent('b9'),
+          () => ali.restoreStudent('b9'),
+          () => ali.updateStudent(
+            'b9',
+            name: 'Gopal',
+            guardianName: 'Raj Kumar',
+            guardianPhone: '0123456789',
+          ),
+        ]) {
+          await expectLater(
+            change(),
+            throwsA(
+              isA<StudentGraduatedException>().having(
+                (e) => e.studentId,
+                'studentId',
+                'b9',
+              ),
+            ),
+          );
+        }
+        expect(await world.stored('b9'), _past);
       });
 
       test('another teacher\'s class or student is refused', () async {

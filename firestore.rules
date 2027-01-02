@@ -301,8 +301,10 @@ service cloud.firestore {
 
       // Transferring a student (FR-09): only an admin, changing only
       // classId, to another class that exists, recording who and when.
-      // Marks already taken stay in the old class's registers.
+      // Marks already taken stay in the old class's registers. Not for past
+      // students, who stay in their last class.
       allow update: if isAdmin()
+        && resource.data.get('status', null) != 'past_student'
         && changedKeys().hasOnly(['classId', 'updatedAt', 'updatedBy'])
         && request.resource.data.get('classId', null) is string
         && request.resource.data.classId != resource.data.get('classId', null)
@@ -310,9 +312,11 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
 
-      // Admins edit, archive or restore any student. Never classId: moving
-      // a student is the transfer (FR-09, above).
+      // Admins edit, archive or restore any student except past students,
+      // whom only undoing the promotion (below) changes. Never classId:
+      // moving a student is the transfer (FR-09, above).
       allow update: if isAdmin()
+        && resource.data.get('status', null) != 'past_student'
         && changedKeys().hasOnly(['name', 'guardianName', 'guardianPhone',
                                   'status', 'updatedAt', 'updatedBy'])
         && request.resource.data.updatedAt == request.time
@@ -326,43 +330,67 @@ service cloud.firestore {
         && (!('status' in changedKeys())
           || request.resource.data.status in ['active', 'archived']);
 
-      // Students are archived, never deleted, so old registers keep their
-      // names.
-      
-      // Year-end promotion & undo (admin only): moves students to next
-      // year's class, or archives Form 5 as 'past_student' with cohort
-      // metadata (and reverts both on Undo).
+      // Year-end promotion (admin only), as YearEndPromotionService writes
+      // it: every change names a promotion batch, and that batch must be
+      // running. Its classCountsAfter lists every class, so the class is
+      // checked there: an exists() for each class would pass the limit on
+      // document reads for one batched write when there are many classes.
+      function promotionBatch(batchId) {
+        return get(/databases/$(database)/documents/promotion_batches/$(batchId)).data;
+      }
+
+      // Running it: an active student moves to another class, or a Form 5
+      // student becomes a 'past_student', keeping their class.
       allow update: if isAdmin()
+        && 'lastPromotionBatchId' in changedKeys()
+        && resource.data.get('status', null) == 'active'
+        && request.resource.data.get('lastPromotionBatchId', null) is string
+        && promotionBatch(request.resource.data.lastPromotionBatchId).status == 'in_progress'
+        && request.resource.data.get('lastClassId', null) == resource.data.classId
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && ((changedKeys().hasOnly(['classId', 'lastClassId',
+                                    'lastPromotionBatchId', 'updatedAt',
+                                    'updatedBy'])
+            && request.resource.data.classId in
+                 promotionBatch(request.resource.data.lastPromotionBatchId).classCountsAfter)
+          || (changedKeys().hasOnly(['status', 'graduationYear',
+                                     'archiveLabel', 'archivedAt',
+                                     'lastClassId', 'lastPromotionBatchId',
+                                     'updatedAt', 'updatedBy'])
+            && request.resource.data.status == 'past_student'
+            && request.resource.data.graduationYear ==
+                 promotionBatch(request.resource.data.lastPromotionBatchId).academicYear
+            && request.resource.data.archiveLabel is string
+            && request.resource.data.archivedAt == request.time));
+
+      // Undoing it: only while the batch that last moved the student is
+      // completed. The only way a 'past_student' becomes active again. The
+      // old class is not checked to still exist, only to have existed then.
+      allow update: if isAdmin()
+        && 'lastPromotionBatchId' in changedKeys()
+        && resource.data.get('lastPromotionBatchId', null) is string
+        && promotionBatch(resource.data.lastPromotionBatchId).status == 'completed'
         && changedKeys().hasOnly([
              'classId', 'status', 'graduationYear', 'archiveLabel',
              'archivedAt', 'lastClassId', 'lastPromotionBatchId',
              'updatedAt', 'updatedBy'
            ])
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.updatedBy == request.auth.uid
-        && (!('classId' in changedKeys())
-          || (request.resource.data.get('classId', null) == null
-            && request.resource.data.get('status', null) == 'past_student')
-          || (request.resource.data.classId is string
-            && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId))))
-        && (!('status' in changedKeys())
-          || request.resource.data.status in ['active', 'archived', 'past_student'])
-        && (!('graduationYear' in changedKeys())
-          || !('graduationYear' in request.resource.data)
-          || request.resource.data.graduationYear == null
+        && request.resource.data.classId in
+             promotionBatch(resource.data.lastPromotionBatchId).classCountsAfter
+        && request.resource.data.status == 'active'
+        && !('archivedAt' in request.resource.data)
+        && (!('graduationYear' in request.resource.data)
           || request.resource.data.graduationYear is int)
-        && (!('archiveLabel' in changedKeys())
-          || !('archiveLabel' in request.resource.data)
+        && (!('archiveLabel' in request.resource.data)
           || request.resource.data.archiveLabel is string)
-        && (!('archivedAt' in changedKeys())
-          || !('archivedAt' in request.resource.data)
-          || request.resource.data.archivedAt == request.time)
-        && (!('lastClassId' in changedKeys())
-          || !('lastClassId' in request.resource.data)
+        && (!('lastClassId' in request.resource.data)
           || request.resource.data.lastClassId is string)
-        && (!('lastPromotionBatchId' in changedKeys())
-          || !('lastPromotionBatchId' in request.resource.data)
-          || request.resource.data.lastPromotionBatchId is string);
+        && (!('lastPromotionBatchId' in request.resource.data)
+          || request.resource.data.lastPromotionBatchId is string)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+
       // Deleting a student added by mistake: admins only. The app first
       // checks no register marks them, which rules cannot check; students
       // who leave are archived, so old registers keep their names.

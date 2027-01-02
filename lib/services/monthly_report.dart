@@ -16,7 +16,8 @@ class ReportRow {
   final String name;
 
   /// Why the student is listed although not active in the class, e.g.
-  /// "archived" or "transferred"; null for an active student.
+  /// "archived", "past student" or "transferred"; null for an active
+  /// student.
   final String? note;
 
   /// The student's mark on each of the report's dates, in order; null when
@@ -75,7 +76,7 @@ class ClassReport {
   ///
   /// Lists the class's active students, and also anyone marked in one of
   /// the registers who is no longer active in the class: archived students
-  /// ("archived"), students since moved to another class ("transferred",
+  /// ("archived"), graduates ("past student"), students since moved to another class ("transferred",
   /// found in [allStudents]), and unknown IDs ("no longer on record").
   factory ClassReport.build({
     required SchoolClass schoolClass,
@@ -105,6 +106,8 @@ class ClassReport {
           name: inClass[id]?.name ?? allStudents[id]?.name ?? 'Student $id',
           note: switch ((inClass[id], allStudents[id])) {
             (final s?, _) when s.status == StudentStatus.active => null,
+            (final s?, _) when s.status == StudentStatus.pastStudent =>
+              'past student',
             (_?, _) => 'archived',
             (null, _?) => 'transferred',
             (null, null) => 'no longer on record',
