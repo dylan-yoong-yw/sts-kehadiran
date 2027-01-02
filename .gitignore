@@ -6,7 +6,8 @@
 .buildlog/
 .history
 
-
+# Generated test output (never commit)
+test_report.json
 
 # Flutter repo-specific
 /bin/cache/
